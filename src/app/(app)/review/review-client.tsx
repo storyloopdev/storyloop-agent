@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 
-import FieldSection from '@/components/FieldSection'
-import VoteControls from '@/components/VoteControls'
-import ContextPanel from '@/components/ContextPanel'
+import FieldSection from '@/components/field-section'
+import VoteControls from '@/components/vote-controls'
+import ContextPanel from '@/components/context-panel'
 import { Card, CardContent } from '@/components/card'
 import { registerKeyBindings } from '@/lib/a11y'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'

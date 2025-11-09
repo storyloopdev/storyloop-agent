@@ -3,7 +3,7 @@
 import { auth } from '@/lib/auth/config'
 import { setupService } from '@shared/services/setup.service'
 
-import RegisterClient from './RegisterClient'
+import RegisterClient from './register-client'
 
 export default async function RegisterPage() {
   const needsOnboarding = await setupService.needsOnboarding()

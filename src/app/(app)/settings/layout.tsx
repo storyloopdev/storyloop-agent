@@ -1,6 +1,6 @@
 ﻿import { redirect } from 'next/navigation'
 
-import { SideNav } from '@/components/layout/SideNav'
+import { SideNav } from '@/components/layout/side-nav'
 import { auth } from '@/lib/auth/config'
 
 const adminNav = [

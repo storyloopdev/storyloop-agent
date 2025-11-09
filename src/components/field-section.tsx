@@ -1,4 +1,4 @@
-﻿import FieldPill from '@/components/FieldPill'
+﻿import FieldPill from '@/components/field-pill'
 import { Badge } from '@/components/badge'
 import { Button } from '@/components/button'
 import { cn } from '@shared/utils'

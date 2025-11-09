@@ -1,7 +1,7 @@
 ﻿import { auth } from '@/lib/auth/config'
 import { redirect } from 'next/navigation'
 import { setupService } from '@shared/services/setup.service'
-import ADOConfigTab from '../tabs/ADOConfigTab'
+import ADOConfigTab from '../tabs/ado-config-tab'
 import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
 
 export const dynamic = 'force-dynamic'

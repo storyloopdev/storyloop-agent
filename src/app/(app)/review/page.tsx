@@ -11,7 +11,7 @@ import { setupService } from '@shared/services/setup.service'
 import type { ReviewCandidate } from '@shared/types'
 import { DEFAULT_METADATA_FIELDS, type MetadataFieldId, isMetadataFieldId } from '@shared/metadata'
 
-import ReviewClient from './ReviewClient'
+import ReviewClient from './review-client'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {

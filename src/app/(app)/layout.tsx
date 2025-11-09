@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth/config'
-import { TopBar } from '@/components/TopBar'
+import { TopBar } from '@/components/top-bar'
 
 export const dynamic = 'force-dynamic'
 

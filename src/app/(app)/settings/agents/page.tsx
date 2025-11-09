@@ -1,6 +1,6 @@
 import { agentManagementService } from '@shared/services/agent-management.service'
 
-import AgentsTab from './AgentsTab'
+import AgentsTab from './agents-tab'
 
 export const dynamic = 'force-dynamic'
 
