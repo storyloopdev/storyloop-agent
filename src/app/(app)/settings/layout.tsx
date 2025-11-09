@@ -27,7 +27,7 @@ export default async function SettingsLayout({
     <div className="min-h-screen bg-neutral-50">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-8 lg:flex-row">
         <aside className="lg:w-60 lg:shrink-0">
-          <div className="lg:sticky lg:top-24">
+          <div className="lg:sticky lg:top-[calc(3.5rem+2rem)]">
             <SideNav items={navItems} />
           </div>
         </aside>
