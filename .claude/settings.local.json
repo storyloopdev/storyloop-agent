@@ -38,7 +38,10 @@
       "Bash(node dist/worker/job-worker.js:*)",
       "Bash(nul)",
       "Bash(cmd /c \"taskkill /F /IM node.exe\")",
-      "Bash(cmd /c \"taskkill /F /PID 27740\")"
+      "Bash(cmd /c \"taskkill /F /PID 27740\")",
+      "Bash(cmd /c \"rd /s /q .next\")",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []

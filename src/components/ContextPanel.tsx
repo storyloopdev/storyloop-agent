@@ -64,7 +64,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
         <section className="space-y-2">
           <FieldPill field="DESCRIPTION" className="text-[10px]" />
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
+            remarkPlugins={[remarkGfm] as any}
             components={contextComponents}
           >
             {candidate.description}
@@ -76,7 +76,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
         <section className="space-y-2">
           <FieldPill field="ACCEPTANCE_CRITERIA" className="text-[10px]" />
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
+            remarkPlugins={[remarkGfm] as any}
             components={contextListComponents}
           >
             {candidate.acceptanceCriteria}

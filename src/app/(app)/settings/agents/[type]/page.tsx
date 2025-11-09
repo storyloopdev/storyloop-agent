@@ -83,13 +83,14 @@ const isValidAgentType = (value: string): value is AgentType => {
 }
 
 interface AgentDetailsPageProps {
-  params: {
+  params: Promise<{
     type: string
-  }
+  }>
 }
 
 export default async function AgentDetailsPage({ params }: AgentDetailsPageProps) {
-  const rawType = params.type?.toUpperCase()
+  const { type: rawTypeParam } = await params
+  const rawType = rawTypeParam?.toUpperCase()
 
   if (!rawType || !isValidAgentType(rawType)) {
     notFound()

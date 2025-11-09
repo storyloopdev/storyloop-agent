@@ -78,7 +78,7 @@ export default function FieldSection({
             )}
           >
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={[remarkGfm] as any}
               components={markdownComponents}
             >
               {candidate.activeFieldValue}
