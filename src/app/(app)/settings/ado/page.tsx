@@ -4,6 +4,8 @@ import { setupService } from '@shared/services/setup.service'
 import ADOConfigTab from '../tabs/ADOConfigTab'
 import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
 
+export const dynamic = 'force-dynamic'
+
 export default async function ADOSettingsPage() {
   const session = await auth()
   const isAdmin = session?.user?.role === 'ADMIN'

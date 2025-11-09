@@ -41,7 +41,9 @@
       "Bash(cmd /c \"taskkill /F /PID 27740\")",
       "Bash(cmd /c \"rd /s /q .next\")",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(cmd /c \"rd /s /q src\\app\\(app)\\admin\")",
+      "Bash(powershell -Command \"Remove-Item -Path ''src\\app\\(app)\\admin'' -Recurse -Force\")"
     ],
     "deny": [],
     "ask": []

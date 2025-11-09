@@ -8,10 +8,10 @@ import { FormSection } from '@/components/shared/FormSection'
 import { FieldBlock } from '@/components/shared/FieldBlock'
 import { RevealableInput } from '@/components/shared/RevealableInput'
 import { ToggleTile } from '@/components/shared/ToggleTile'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
+import { Button } from '@/components/button'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
+import { Input } from '@/components/input'
+import { Switch } from '@/components/switch'
 import {
   DEFAULT_METADATA_FIELDS,
   METADATA_FIELDS,

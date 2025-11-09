@@ -2,6 +2,8 @@ import { agentManagementService } from '@shared/services/agent-management.servic
 
 import AgentsTab from './AgentsTab'
 
+export const dynamic = 'force-dynamic'
+
 export default async function AgentsSettingsPage() {
   const stats = await agentManagementService.getDashboardStats()
 

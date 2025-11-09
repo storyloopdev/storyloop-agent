@@ -3,8 +3,8 @@
 import { useMemo, useState, useTransition } from 'react'
 import { RefreshCwIcon } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/button'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 
 import { manualSync } from '../actions'
 

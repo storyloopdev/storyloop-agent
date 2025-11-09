@@ -3,10 +3,12 @@ import { notFound } from 'next/navigation'
 import { ActivityIcon, AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
 import type { AgentType, BackgroundJob } from '@prisma/client'
 
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
+import { Button } from '@/components/button'
 import { agentManagementService } from '@shared/services/agent-management.service'
+
+export const dynamic = 'force-dynamic'
 
 const SUPPORTED_AGENT_TYPES: AgentType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC']
 
