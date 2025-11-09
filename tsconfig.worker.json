@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist/worker",
+    "rootDir": ".",
+    "module": "CommonJS",
+    "target": "ES2019",
+    "moduleResolution": "Node",
+    "baseUrl": ".",
+    "tsBuildInfoFile": ".tsbuildinfo/worker.tsbuildinfo",
+    "isolatedModules": false
+  },
+  "include": ["src/worker/**/*.ts", "src/shared/**/*.ts"],
+  "exclude": ["src/web", "node_modules", "dist", "src/**/*.test.ts"]
+}
+

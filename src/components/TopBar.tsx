@@ -1,0 +1,45 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { cn } from '@shared/utils'
+
+export function TopBar() {
+  const pathname = usePathname()
+
+  return (
+    <header className="border-b border-border bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-6">
+          <Link href="/review" className="text-xl font-bold text-zinc-900 hover:text-zinc-700">
+            adno
+          </Link>
+          <nav className="hidden sm:flex items-center gap-4">
+            <Link
+              href="/review"
+              className={cn(
+                'text-sm font-medium transition-colors hover:text-zinc-900',
+                pathname.startsWith('/review')
+                  ? 'text-zinc-900'
+                  : 'text-zinc-600'
+              )}
+            >
+              Review
+            </Link>
+            <Link
+              href="/settings"
+              className={cn(
+                'text-sm font-medium transition-colors hover:text-zinc-900',
+                pathname.startsWith('/settings')
+                  ? 'text-zinc-900'
+                  : 'text-zinc-600'
+              )}
+            >
+              Settings
+            </Link>
+          </nav>
+        </div>
+      </div>
+    </header>
+  )
+}

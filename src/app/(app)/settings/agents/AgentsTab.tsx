@@ -1,0 +1,357 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import Link from 'next/link'
+import {
+  ActivityIcon,
+  CheckCircle2Icon,
+  PlayIcon,
+  PowerIcon,
+  PowerOffIcon,
+  RefreshCwIcon,
+  XCircleIcon,
+} from 'lucide-react'
+import type { AgentType } from '@prisma/client'
+
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+
+import {
+  toggleAgentEnabled,
+  triggerAgentRun,
+  retryFailedJobs,
+} from '../actions'
+
+interface AgentStats {
+  type: AgentType
+  enabled: boolean
+  totalAgents: number
+  activeAgents: number
+  processingAgents: number
+  offlineAgents: number
+  totalJobsProcessed: number
+  totalJobsSucceeded: number
+  totalJobsFailed: number
+  avgProcessingMs: number | null
+  lastHeartbeatAt: Date | null
+  queue: {
+    PENDING: number
+    RUNNING: number
+    COMPLETED: number
+    FAILED: number
+  }
+}
+
+interface AgentsTabProps {
+  stats: AgentStats[]
+}
+
+const formatAgentType = (type: AgentType): string => {
+  switch (type) {
+    case 'CLARITY_SUGGESTION':
+      return 'Clarity Suggestion'
+    case 'ADO_SYNC':
+      return 'ADO Sync'
+    default:
+      return type
+  }
+}
+
+const formatDateTime = (date: Date | null): string => {
+  if (!date) return 'Never'
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(date))
+}
+
+const formatDuration = (ms: number | null): string => {
+  if (ms === null || Number.isNaN(ms)) return '—'
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  const seconds = Math.round(ms / 1000)
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const remainingSeconds = seconds % 60
+  return `${minutes}m ${remainingSeconds}s`
+}
+
+export default function AgentsTab({ stats }: AgentsTabProps) {
+  const [pendingAgent, setPendingAgent] = useState<AgentType | null>(null)
+  const [isPending, startTransition] = useTransition()
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [localStats, setLocalStats] = useState(stats)
+
+  const handleToggleEnabled = (type: AgentType, currentEnabled: boolean) => {
+    setPendingAgent(type)
+    setSuccessMessage(null)
+    setErrorMessage(null)
+
+    startTransition(async () => {
+      try {
+        const result = await toggleAgentEnabled({ type, enabled: !currentEnabled })
+
+        if (!result.data?.success) {
+          setErrorMessage(result.serverError || 'Failed to toggle agent')
+          return
+        }
+
+        setSuccessMessage(result.data.message)
+
+        // Update local state
+        setLocalStats((prev) =>
+          prev.map((stat) =>
+            stat.type === type ? { ...stat, enabled: !currentEnabled } : stat,
+          ),
+        )
+
+        setTimeout(() => setSuccessMessage(null), 3000)
+      } catch (error) {
+        setErrorMessage('An unexpected error occurred')
+      } finally {
+        setPendingAgent(null)
+      }
+    })
+  }
+
+  const handleTriggerRun = (type: AgentType) => {
+    setPendingAgent(type)
+    setSuccessMessage(null)
+    setErrorMessage(null)
+
+    startTransition(async () => {
+      try {
+        const result = await triggerAgentRun({ type })
+
+        if (!result.data?.success) {
+          setErrorMessage(result.serverError || 'Failed to trigger run')
+          return
+        }
+
+        setSuccessMessage(`Job enqueued for ${formatAgentType(type)}`)
+        setTimeout(() => {
+          window.location.reload()
+        }, 1500)
+      } catch (error) {
+        setErrorMessage('An unexpected error occurred')
+      } finally {
+        setPendingAgent(null)
+      }
+    })
+  }
+
+  const handleRetryFailed = (type: AgentType) => {
+    setPendingAgent(type)
+    setSuccessMessage(null)
+    setErrorMessage(null)
+
+    startTransition(async () => {
+      try {
+        const result = await retryFailedJobs({ type })
+
+        if (!result.data?.success) {
+          setErrorMessage(result.serverError || 'Failed to retry jobs')
+          return
+        }
+
+        setSuccessMessage(result.data.message)
+        setTimeout(() => {
+          window.location.reload()
+        }, 1500)
+      } catch (error) {
+        setErrorMessage('An unexpected error occurred')
+      } finally {
+        setPendingAgent(null)
+      }
+    })
+  }
+
+  if (localStats.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>No agents configured</CardTitle>
+          <CardDescription>
+            No background worker agents are currently registered.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {successMessage && (
+        <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          {successMessage}
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {errorMessage}
+        </div>
+      )}
+
+      {localStats.map((stat) => {
+        const isPendingForAgent = pendingAgent === stat.type
+        const hasFailedJobs = stat.queue.FAILED > 0
+
+        return (
+          <Card key={stat.type}>
+            <CardHeader>
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <CardTitle>{formatAgentType(stat.type)}</CardTitle>
+                    <Badge variant={stat.enabled ? 'default' : 'secondary'}>
+                      {stat.enabled ? 'Enabled' : 'Disabled'}
+                    </Badge>
+                  </div>
+                  <CardDescription>
+                    {stat.activeAgents} active • {stat.totalAgents} total workers
+                  </CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleToggleEnabled(stat.type, stat.enabled)}
+                  disabled={isPendingForAgent}
+                  className="gap-2"
+                >
+                  {stat.enabled ? (
+                    <>
+                      <PowerOffIcon className="h-4 w-4" />
+                      Disable
+                    </>
+                  ) : (
+                    <>
+                      <PowerIcon className="h-4 w-4" />
+                      Enable
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Worker Stats */}
+              <div className="grid gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-sm text-neutral-500">Active Workers</p>
+                  <p className="mt-1 text-2xl font-semibold text-neutral-900">
+                    {stat.activeAgents}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    {stat.processingAgents} processing
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-neutral-500">Jobs Processed</p>
+                  <p className="mt-1 text-2xl font-semibold text-neutral-900">
+                    {stat.totalJobsProcessed.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    {stat.totalJobsSucceeded.toLocaleString()} succeeded •{' '}
+                    {stat.totalJobsFailed.toLocaleString()} failed
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-neutral-500">Avg Processing Time</p>
+                  <p className="mt-1 text-2xl font-semibold text-neutral-900">
+                    {formatDuration(stat.avgProcessingMs)}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    Last: {formatDateTime(stat.lastHeartbeatAt)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Queue Stats */}
+              <div>
+                <p className="mb-2 text-sm font-medium text-neutral-700">
+                  Job Queue
+                </p>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div className="rounded-md border border-neutral-200 bg-white p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+                      Pending
+                    </p>
+                    <p className="mt-1 text-lg font-semibold text-blue-600">
+                      {stat.queue.PENDING}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-neutral-200 bg-white p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+                      Running
+                    </p>
+                    <p className="mt-1 text-lg font-semibold text-yellow-600">
+                      {stat.queue.RUNNING}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-neutral-200 bg-white p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+                      Completed
+                    </p>
+                    <p className="mt-1 text-lg font-semibold text-green-600">
+                      {stat.queue.COMPLETED}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-neutral-200 bg-white p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+                      Failed
+                    </p>
+                    <p className="mt-1 text-lg font-semibold text-red-600">
+                      {stat.queue.FAILED}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2 border-t border-neutral-200 pt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleTriggerRun(stat.type)}
+                  disabled={isPendingForAgent || !stat.enabled}
+                  className="gap-2"
+                >
+                  <PlayIcon className="h-4 w-4" />
+                  Run Now
+                </Button>
+
+                {hasFailedJobs && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRetryFailed(stat.type)}
+                    disabled={isPendingForAgent}
+                    className="gap-2"
+                  >
+                    <RefreshCwIcon className="h-4 w-4" />
+                    Retry Failed ({stat.queue.FAILED})
+                  </Button>
+                )}
+
+                <Link
+                  href={`/settings/agents/${stat.type}`}
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+                >
+                  <ActivityIcon className="h-4 w-4" />
+                  View Details
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        )
+      })}
+    </div>
+  )
+}

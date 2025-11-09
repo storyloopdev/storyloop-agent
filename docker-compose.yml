@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: adno-db
+    environment:
+      POSTGRES_USER: adno
+      POSTGRES_PASSWORD: development
+      POSTGRES_DB: adno_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adno -d adno_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    container_name: adno-web
+    command: npm run start:web
+    environment:
+      DATABASE_URL: postgresql://adno:development@postgres:5432/adno_dev
+      NODE_ENV: production
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Clarity Suggestion Worker
+  worker-clarity:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    container_name: adno-worker-clarity
+    command: npm run start:worker
+    environment:
+      DATABASE_URL: postgresql://adno:development@postgres:5432/adno_dev
+      NODE_ENV: production
+      # Worker configuration
+      WORKER_ID: worker-clarity-1
+      WORKER_TYPES: CLARITY_SUGGESTION
+      POLL_INTERVAL_MS: 5000
+      LOCK_TIMEOUT_MS: 300000
+      # OpenAI rate limiting
+      OPENAI_MAX_TOKENS_PER_MINUTE: 90000
+      OPENAI_MAX_REQUESTS_PER_MINUTE: 60
+      OPENAI_MAX_COST_PER_HOUR: 5.0
+      OPENAI_TOKEN_COST_PER_1K: 0.06
+      # Encryption (copy from .env.local)
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - default
+
+  # ADO Sync Worker
+  worker-sync:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    container_name: adno-worker-sync
+    command: npm run start:worker
+    environment:
+      DATABASE_URL: postgresql://adno:development@postgres:5432/adno_dev
+      NODE_ENV: production
+      # Worker configuration
+      WORKER_ID: worker-sync-1
+      WORKER_TYPES: ADO_SYNC
+      POLL_INTERVAL_MS: 10000
+      LOCK_TIMEOUT_MS: 600000  # 10 min timeout for sync jobs
+      # Encryption (copy from .env.local)
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - default
+
+volumes:
+  postgres_data:
+    driver: local

@@ -1,0 +1,8 @@
+.prose-ul {
+  list-style-type: disc;
+}
+
+.prose-li::marker {
+  color: theme('colors.zinc.400');
+}
+
