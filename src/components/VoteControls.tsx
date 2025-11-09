@@ -40,7 +40,7 @@ export default function VoteControls({
           disabled={disabled}
           onClick={() => onVote('NO')}
           aria-label={`Mark ${fieldLabel} as unclear`}
-          className="min-w-[9rem] justify-between px-4"
+          className="min-w-[9rem] cursor-pointer justify-between px-4"
         >
           <span className="flex items-center gap-2">
             <X className="size-4" aria-hidden />
@@ -57,7 +57,7 @@ export default function VoteControls({
           disabled={disabled}
           onClick={() => onVote('YES')}
           aria-label={`Mark ${fieldLabel} as clear`}
-          className="min-w-[9rem] justify-between px-4"
+          className="min-w-[9rem] cursor-pointer justify-between px-4"
         >
           <span className="flex items-center gap-2">
             <Check className="size-4" aria-hidden />

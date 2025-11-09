@@ -3,7 +3,6 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 
-import ContextPanel from '@/components/ContextPanel'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { auth } from '@/lib/auth/config'
@@ -93,18 +92,13 @@ export default async function ReviewPage() {
   return (
     <div className="min-h-screen bg-zinc-100 pb-16 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 lg:flex-row lg:items-start">
-        <div className="flex w-full flex-1 justify-center">
-          <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
-            <CardContent className="p-8">
-              <Suspense fallback={<ReviewLoading />}>
-                <ReviewBody candidate={candidate} clarityEnabled={clarityEnabled} />
-              </Suspense>
-            </CardContent>
-          </Card>
-        </div>
-        <aside className="w-full max-w-sm">
-          <ContextPanel candidate={candidate} metadataFields={metadataFields} />
-        </aside>
+        <Suspense fallback={<ReviewLoading />}>
+          <ReviewBody
+            candidate={candidate}
+            clarityEnabled={clarityEnabled}
+            metadataFields={metadataFields}
+          />
+        </Suspense>
       </main>
     </div>
   )
@@ -113,27 +107,42 @@ export default async function ReviewPage() {
 function ReviewBody({
   candidate,
   clarityEnabled,
+  metadataFields,
 }: {
   candidate: ReviewCandidate | null
   clarityEnabled: boolean
+  metadataFields: MetadataFieldId[]
 }) {
   if (!candidate) {
     return (
-      <div className="space-y-6 text-center">
-        <h2 className="text-2xl font-semibold">Everything’s up to date</h2>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          There isn’t anything left to review right now. Check back soon.
-        </p>
+      <div className="flex w-full flex-1 justify-center">
+        <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
+          <CardContent className="p-8">
+            <div className="space-y-6 text-center">
+              <h2 className="text-2xl font-semibold">Everything's up to date</h2>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                There isn't anything left to review right now. Check back soon.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     )
   }
 
   return (
-    <ReviewClient
-      key={candidate.id}
-      initialCandidate={candidate}
-      clarityEnabled={clarityEnabled}
-    />
+    <div className="flex w-full flex-1 justify-center">
+      <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
+        <CardContent className="p-8">
+          <ReviewClient
+            key={candidate.id}
+            initialCandidate={candidate}
+            clarityEnabled={clarityEnabled}
+            metadataFields={metadataFields}
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

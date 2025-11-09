@@ -5,17 +5,20 @@ import { useAction } from 'next-safe-action/hooks'
 
 import FieldSection from '@/components/FieldSection'
 import VoteControls from '@/components/VoteControls'
+import ContextPanel from '@/components/ContextPanel'
 import { registerKeyBindings } from '@/lib/a11y'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'
+import type { MetadataFieldId } from '@shared/metadata'
 
 import { ensureClarityScore, rescoreClarity, voteNo, voteYes } from './actions'
 
 interface ReviewClientProps {
   initialCandidate: ReviewCandidate
   clarityEnabled: boolean
+  metadataFields: MetadataFieldId[]
 }
 
-export default function ReviewClient({ initialCandidate, clarityEnabled }: ReviewClientProps) {
+export default function ReviewClient({ initialCandidate, clarityEnabled, metadataFields }: ReviewClientProps) {
   const [candidate, setCandidate] = useState<ReviewCandidate | null>(initialCandidate)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [clarityError, setClarityError] = useState<string | null>(null)
@@ -185,28 +188,33 @@ export default function ReviewClient({ initialCandidate, clarityEnabled }: Revie
   }
 
   return (
-    <div className="space-y-10">
-      <FieldSection
-        candidate={candidate}
-        isLoadingNext={isPending}
-        clarityEnabled={clarityEnabled}
-        onRescore={clarityEnabled ? handleRescore : undefined}
-        isRescoring={isRescoring}
-        clarityReady={candidate.clarityReady}
-        clarityError={clarityError}
-        isClarityScoring={isClarityScoring}
-      />
-      <VoteControls
-        isPending={isPending}
-        onVote={handleVote}
-        candidate={candidate}
-        errorMessage={errorMessage}
-        clarityEnabled={clarityEnabled}
-        clarityReady={candidate.clarityReady}
-        isClarityScoring={isClarityScoring}
-        clarityError={clarityError}
-      />
-    </div>
+    <>
+      <div className="space-y-10">
+        <FieldSection
+          candidate={candidate}
+          isLoadingNext={isPending}
+          clarityEnabled={clarityEnabled}
+          onRescore={clarityEnabled ? handleRescore : undefined}
+          isRescoring={isRescoring}
+          clarityReady={candidate.clarityReady}
+          clarityError={clarityError}
+          isClarityScoring={isClarityScoring}
+        />
+        <VoteControls
+          isPending={isPending}
+          onVote={handleVote}
+          candidate={candidate}
+          errorMessage={errorMessage}
+          clarityEnabled={clarityEnabled}
+          clarityReady={candidate.clarityReady}
+          isClarityScoring={isClarityScoring}
+          clarityError={clarityError}
+        />
+      </div>
+      <aside className="w-full max-w-sm lg:block">
+        <ContextPanel candidate={candidate} metadataFields={metadataFields} />
+      </aside>
+    </>
   )
 }
 

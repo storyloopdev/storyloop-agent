@@ -87,7 +87,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
           <>
             <Separator />
             <section className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.35em] text-zinc-500 dark:text-zinc-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Metadata
               </h3>
               <dl className="space-y-2">
