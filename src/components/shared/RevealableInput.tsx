@@ -1,7 +1,7 @@
 ﻿import * as React from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/components/button'
+import { Input } from '@/components/input'
 import { cn } from '@shared/utils'
 
 interface RevealableInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {

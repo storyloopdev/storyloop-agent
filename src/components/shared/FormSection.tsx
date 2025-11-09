@@ -1,6 +1,6 @@
 ﻿import * as React from 'react'
 
-import { CardDescription, CardTitle } from '@/components/ui/card'
+import { CardDescription, CardTitle } from '@/components/card'
 import { cn } from '@shared/utils'
 
 interface FormSectionProps {

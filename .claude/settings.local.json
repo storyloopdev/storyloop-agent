@@ -43,7 +43,8 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(cmd /c \"rd /s /q src\\app\\(app)\\admin\")",
-      "Bash(powershell -Command \"Remove-Item -Path ''src\\app\\(app)\\admin'' -Recurse -Force\")"
+      "Bash(powershell -Command \"Remove-Item -Path ''src\\app\\(app)\\admin'' -Recurse -Force\")",
+      "Bash(powershell -Command \"Remove-Item -Path ''src\\components\\ui'' -Recurse -Force\")"
     ],
     "deny": [],
     "ask": []

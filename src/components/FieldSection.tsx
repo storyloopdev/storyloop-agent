@@ -1,6 +1,6 @@
 ﻿import FieldPill from '@/components/FieldPill'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/badge'
+import { Button } from '@/components/button'
 import { cn } from '@shared/utils'
 import type { ReviewCandidate } from '@shared/types'
 import { CLARITY_VIOLATION_DICTIONARY } from '@shared/clarity/rules'
