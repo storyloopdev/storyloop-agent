@@ -5,11 +5,10 @@ import { auth } from '@/lib/auth/config'
 
 const adminNav = [
   { href: '/settings/ado', label: 'Azure DevOps' },
-  { href: '/settings/sync', label: 'Sync' },
   { href: '/settings/agents', label: 'Agents' },
 ]
 
-const userNav = [{ href: '/settings/sync', label: 'Sync' }]
+const userNav = [{ href: '/settings/ado', label: 'Azure DevOps' }]
 
 export default async function SettingsLayout({
   children,
