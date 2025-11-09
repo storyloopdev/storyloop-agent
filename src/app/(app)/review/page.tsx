@@ -131,18 +131,12 @@ function ReviewBody({
   }
 
   return (
-    <div className="flex w-full flex-1 justify-center">
-      <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
-        <CardContent className="p-8">
-          <ReviewClient
-            key={candidate.id}
-            initialCandidate={candidate}
-            clarityEnabled={clarityEnabled}
-            metadataFields={metadataFields}
-          />
-        </CardContent>
-      </Card>
-    </div>
+    <ReviewClient
+      key={candidate.id}
+      initialCandidate={candidate}
+      clarityEnabled={clarityEnabled}
+      metadataFields={metadataFields}
+    />
   )
 }
 

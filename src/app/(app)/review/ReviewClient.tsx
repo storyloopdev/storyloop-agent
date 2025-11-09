@@ -6,6 +6,7 @@ import { useAction } from 'next-safe-action/hooks'
 import FieldSection from '@/components/FieldSection'
 import VoteControls from '@/components/VoteControls'
 import ContextPanel from '@/components/ContextPanel'
+import { Card, CardContent } from '@/components/ui/card'
 import { registerKeyBindings } from '@/lib/a11y'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'
 import type { MetadataFieldId } from '@shared/metadata'
@@ -189,29 +190,35 @@ export default function ReviewClient({ initialCandidate, clarityEnabled, metadat
 
   return (
     <>
-      <div className="space-y-10">
-        <FieldSection
-          candidate={candidate}
-          isLoadingNext={isPending}
-          clarityEnabled={clarityEnabled}
-          onRescore={clarityEnabled ? handleRescore : undefined}
-          isRescoring={isRescoring}
-          clarityReady={candidate.clarityReady}
-          clarityError={clarityError}
-          isClarityScoring={isClarityScoring}
-        />
-        <VoteControls
-          isPending={isPending}
-          onVote={handleVote}
-          candidate={candidate}
-          errorMessage={errorMessage}
-          clarityEnabled={clarityEnabled}
-          clarityReady={candidate.clarityReady}
-          isClarityScoring={isClarityScoring}
-          clarityError={clarityError}
-        />
+      <div className="flex w-full flex-1 justify-center">
+        <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
+          <CardContent className="p-8">
+            <div className="space-y-10">
+              <FieldSection
+                candidate={candidate}
+                isLoadingNext={isPending}
+                clarityEnabled={clarityEnabled}
+                onRescore={clarityEnabled ? handleRescore : undefined}
+                isRescoring={isRescoring}
+                clarityReady={candidate.clarityReady}
+                clarityError={clarityError}
+                isClarityScoring={isClarityScoring}
+              />
+              <VoteControls
+                isPending={isPending}
+                onVote={handleVote}
+                candidate={candidate}
+                errorMessage={errorMessage}
+                clarityEnabled={clarityEnabled}
+                clarityReady={candidate.clarityReady}
+                isClarityScoring={isClarityScoring}
+                clarityError={clarityError}
+              />
+            </div>
+          </CardContent>
+        </Card>
       </div>
-      <aside className="w-full max-w-sm lg:block">
+      <aside className="w-full max-w-sm">
         <ContextPanel candidate={candidate} metadataFields={metadataFields} />
       </aside>
     </>
