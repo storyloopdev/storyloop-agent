@@ -1,21 +1,14 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth/config'
 import { backgroundJobRepository } from '@shared/repositories/background-job.repository'
 import { processPendingClaritySuggestionJobs } from '@shared/jobs/manual-runner'
 
 /**
  * GET /api/admin/jobs
  * Returns job statistics and failed jobs for monitoring
- * Requires admin authentication
+ * Admin authentication enforced by middleware
  */
 export async function GET(request: NextRequest) {
-  const session = await auth()
-
-  if (!session?.user || session.user.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
   try {
     const [stats, failedJobs, pendingCount] = await Promise.all([
       backgroundJobRepository.getJobStats(),
@@ -50,15 +43,9 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/admin/jobs/retry
  * Retries a failed job by ID or processes all pending jobs
- * Requires admin authentication
+ * Admin authentication enforced by middleware
  */
 export async function POST(request: NextRequest) {
-  const session = await auth()
-
-  if (!session?.user || session.user.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
   try {
     const body = await request.json()
     const { action, jobId } = body

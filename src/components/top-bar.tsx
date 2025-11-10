@@ -2,10 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { signOut, useSession } from 'next-auth/react'
+import { LogOutIcon } from 'lucide-react'
 import { cn } from '@shared/utils'
+import { Button } from '@/components/button'
 
 export function TopBar() {
   const pathname = usePathname()
+  const { data: session } = useSession()
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
@@ -39,6 +43,22 @@ export function TopBar() {
             </Link>
           </nav>
         </div>
+        {session?.user && (
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-zinc-600 sm:block">
+              {session.user.name}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => signOut({ callbackUrl: '/login' })}
+              className="gap-2"
+            >
+              <LogOutIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
+          </div>
+        )}
       </div>
     </header>
   )

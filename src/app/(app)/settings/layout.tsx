@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth/config'
 const adminNav = [
   { href: '/settings/ado', label: 'Azure DevOps' },
   { href: '/settings/agents', label: 'Agents' },
+  { href: '/settings/users', label: 'Users' },
 ]
 
 const userNav = [{ href: '/settings/ado', label: 'Azure DevOps' }]
