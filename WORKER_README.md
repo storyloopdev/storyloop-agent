@@ -2,7 +2,110 @@
 
 This guide explains how to run the background job worker for AI-powered suggestion generation.
 
-## Architecture
+## 🆕 New Architecture (Recommended)
+
+As of the recent redesign, the worker system has been completely refactored to follow SOLID principles with a clean, plugin-based architecture.
+
+### Using the New Worker
+
+```bash
+# Start with new architecture (recommended)
+USE_NEW_WORKER=true npm run start:worker
+
+# Or in Docker
+docker-compose up worker  # Set USE_NEW_WORKER=true in docker-compose.yml
+```
+
+### Key Improvements
+
+- **Plugin Architecture**: Each job type is a self-contained plugin
+- **Dependency Injection**: All components receive dependencies, no global state
+- **SOLID Principles**: Single Responsibility, Open/Closed, Dependency Inversion
+- **100% Testable**: Every component can be unit tested in isolation
+- **Extensible**: Add new job types without modifying core code
+
+### Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                       Worker System                          │
+│                                                              │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐  │
+│  │   Polling    │───▶│  Job Claimer │───▶│ Job Executor │  │
+│  │   Engine     │    │              │    │              │  │
+│  └──────────────┘    └──────────────┘    └──────────────┘  │
+│         │                                         │          │
+│         │             ┌──────────────┐           │          │
+│         └────────────▶│  Heartbeat   │           │          │
+│                       │   Manager    │           │          │
+│                       └──────────────┘           │          │
+│                                                  │          │
+│                       ┌──────────────┐           │          │
+│                       │   Lifecycle  │           │          │
+│                       │   Manager    │           │          │
+│                       └──────────────┘           │          │
+│                                                  │          │
+│                       ┌──────────────────────────┘          │
+│                       │                                     │
+│                       ▼                                     │
+│              ┌─────────────────┐                            │
+│              │ Plugin Registry │                            │
+│              ├─────────────────┤                            │
+│              │ • Clarity Plugin│──────▶ processSuggestionJob│
+│              │ • ADO Sync Plugin│──────▶ processAdoSyncJob │
+│              └─────────────────┘                            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Components
+
+- **Worker**: Main orchestrator coordinating all components
+- **PollingEngine**: Manages the main worker loop
+- **JobClaimer**: Atomic job claiming with `FOR UPDATE SKIP LOCKED`
+- **JobExecutor**: Executes jobs via plugins
+- **PluginRegistry**: Manages job handler plugins
+- **HeartbeatManager**: Sends periodic health updates
+- **LifecycleManager**: Handles registration/shutdown
+- **HealthCheckServer**: HTTP endpoint for monitoring
+
+### Adding New Job Types
+
+1. Create plugin implementing `JobPlugin` interface
+2. Register in `WorkerContainer`
+3. No changes to core worker code needed
+
+Example:
+```typescript
+export class MyJobPlugin implements JobPlugin {
+  readonly type = BackgroundJobType.MY_JOB
+  readonly name = 'my-job'
+  readonly version = '1.0.0'
+
+  async execute(payload, context) {
+    // Your job logic
+  }
+
+  getConfig() {
+    return {
+      maxConcurrency: 5,
+      timeoutMs: 60000,
+      retryStrategy: new ExponentialBackoffRetry(),
+    }
+  }
+}
+```
+
+## Legacy Architecture (OLD)
+
+> **Note**: The old worker implementation (`job-worker.ts`) is still available but deprecated.
+> It will be removed in a future release. Please migrate to the new architecture.
+
+To use the legacy worker:
+```bash
+npm run start:worker  # Without USE_NEW_WORKER flag
+```
+
+## Architecture (OLD)
 
 ```
 ┌─────────────────┐
