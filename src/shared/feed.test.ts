@@ -18,14 +18,18 @@ function buildCandidate(overrides: Partial<Candidate> = {}): Candidate {
     acceptanceCriteria,
     context: null,
     status: 'PENDING',
-    isSuggestion: false,
+    kind: 'ADO_WORK_ITEM',
+    approvalCount: 0,
+    approvalReached: false,
     clarityScore: overrides.clarityScore ?? 75,
     clarityHash: overrides.clarityHash ?? null,
     clarityReport: overrides.clarityReport ?? null,
     clarityUpdatedAt: null,
+    sourceCandidateId: null,
     adoWorkItemId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
+    ...overrides,
   } as Candidate
 }
 

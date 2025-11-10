@@ -44,7 +44,9 @@ const defaultCandidate: Candidate = {
   context: null,
   status: 'PENDING',
   adoWorkItemId: null,
-  isSuggestion: false,
+  kind: 'ADO_WORK_ITEM',
+  approvalCount: 0,
+  approvalReached: false,
   clarityScore: 40,
   clarityHash: 'hash',
   clarityReport: {
