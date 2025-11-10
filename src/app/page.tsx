@@ -6,7 +6,7 @@ import { setupService } from '@shared/services/setup.service'
 export default async function Home() {
   const needsOnboarding = await setupService.needsOnboarding()
   if (needsOnboarding) {
-    redirect('/setup')
+    redirect('/register')
   }
 
   // Check authentication

@@ -29,16 +29,20 @@ const spawnOptions = {
   }
 };
 
+// Forward additional command-line arguments to Next.js
+const args = process.argv.slice(2);  // Skip 'node' and script path
+
 let child;
 if (process.platform === 'win32') {
   // On Windows, execute the command as a single string to avoid deprecation warning
-  child = spawn(`"${nextBin}" dev`, {
+  const cmdArgs = ['dev', ...args].join(' ');
+  child = spawn(`"${nextBin}" ${cmdArgs}`, {
     ...spawnOptions,
     shell: true
   });
 } else {
   // On Unix, execute directly without shell
-  child = spawn(nextBin, ['dev'], spawnOptions);
+  child = spawn(nextBin, ['dev', ...args], spawnOptions);
 }
 
 child.on('exit', (code) => {
