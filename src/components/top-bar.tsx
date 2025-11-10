@@ -31,6 +31,17 @@ export function TopBar() {
               Review
             </Link>
             <Link
+              href="/leaderboard"
+              className={cn(
+                'text-sm font-medium transition-colors hover:text-zinc-900',
+                pathname.startsWith('/leaderboard')
+                  ? 'text-zinc-900'
+                  : 'text-zinc-600'
+              )}
+            >
+              Leaderboard
+            </Link>
+            <Link
               href="/settings"
               className={cn(
                 'text-sm font-medium transition-colors hover:text-zinc-900',

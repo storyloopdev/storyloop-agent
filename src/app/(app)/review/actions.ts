@@ -50,11 +50,6 @@ export const voteYes = authAction
       reviewerId: ctx.userId,
     })
 
-    // Update candidate status (for non-suggestions)
-    if (candidate.kind !== 'AI_SUGGESTION') {
-      await candidateRepository.updateStatus(payload.candidateId, CandidateStatus.ACCEPTED)
-    }
-
     await reviewActionRepository.create({
       candidateId: payload.candidateId,
       reviewerId: ctx.userId,
@@ -77,8 +72,9 @@ export const voteYes = authAction
       metadata: { field: candidate.field, resolution: 'YES' },
     })
 
-    // If AI suggestion, increment approval count and enqueue consensus check
+    // Handle different candidate types
     if (candidate.kind === 'AI_SUGGESTION') {
+      // AI suggestions require consensus - increment approval count
       await candidateRepository.update(payload.candidateId, {
         approvalCount: { increment: 1 },
       })
@@ -89,6 +85,9 @@ export const voteYes = authAction
         payload: { candidateId: payload.candidateId },
         uniqueKey: `consensus:${payload.candidateId}`,
       })
+    } else {
+      // Regular candidates are accepted immediately
+      await candidateRepository.updateStatus(payload.candidateId, CandidateStatus.ACCEPTED)
     }
 
     // Get next candidate
