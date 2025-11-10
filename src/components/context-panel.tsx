@@ -46,7 +46,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
             Everything you need to confirm the field reads clearly.
           </p>
-          {candidate.isSuggestion && (
+          {candidate.kind === 'AI_SUGGESTION' && (
             <Badge variant="outline" className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">
               Suggestion
             </Badge>

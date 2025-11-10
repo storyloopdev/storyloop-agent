@@ -28,6 +28,7 @@ export class OpenAIRateLimiter implements RateLimiter {
   private tokenBucket: TokenBucket
   private requestBucket: TokenBucket
   private hourlySpend: { timestamp: number; cost: number }[]
+  private mutex: Promise<void> = Promise.resolve()
 
   constructor(config: Partial<OpenAIRateLimiterConfig> = {}) {
     this.config = {
@@ -55,49 +56,75 @@ export class OpenAIRateLimiter implements RateLimiter {
    * Returns wait time in ms if rate limited, or 0 if allowed
    */
   async checkLimit(estimatedTokens: number): Promise<number> {
-    this.refillBuckets()
-    this.pruneHourlySpend()
+    return this.withMutex(async () => {
+      this.refillBuckets()
+      this.pruneHourlySpend()
 
-    // Check request rate limit
-    if (this.requestBucket.tokens < 1) {
-      const waitMs = this.calculateWaitTime(this.requestBucket, this.config.maxRequestsPerMinute)
-      return waitMs
-    }
-
-    // Check token rate limit
-    if (this.tokenBucket.tokens < estimatedTokens) {
-      const waitMs = this.calculateWaitTime(this.tokenBucket, this.config.maxTokensPerMinute)
-      return waitMs
-    }
-
-    // Check hourly cost limit
-    const estimatedCost = (estimatedTokens / 1000) * this.config.tokenCostPer1k
-    const currentHourlyCost = this.hourlySpend.reduce((sum, entry) => sum + entry.cost, 0)
-
-    if (currentHourlyCost + estimatedCost > this.config.maxCostPerHour) {
-      // Wait until oldest spend record expires
-      const oldestEntry = this.hourlySpend[0]
-      if (oldestEntry) {
-        const waitMs = Math.max(0, 3600000 - (Date.now() - oldestEntry.timestamp))
+      // Check request rate limit
+      if (this.requestBucket.tokens < 1) {
+        const waitMs = this.waitFor(this.requestBucket, this.config.maxRequestsPerMinute, 1)
         return waitMs
       }
-    }
 
-    return 0 // Allowed
+      // Check token rate limit
+      if (this.tokenBucket.tokens < estimatedTokens) {
+        const waitMs = this.waitFor(this.tokenBucket, this.config.maxTokensPerMinute, estimatedTokens)
+        return waitMs
+      }
+
+      // Check hourly cost limit
+      const estimatedCost = (estimatedTokens / 1000) * this.config.tokenCostPer1k
+      const currentHourlyCost = this.hourlySpend.reduce((sum, entry) => sum + entry.cost, 0)
+
+      if (currentHourlyCost + estimatedCost > this.config.maxCostPerHour) {
+        // Wait until oldest spend record expires
+        const oldestEntry = this.hourlySpend[0]
+        if (oldestEntry) {
+          const waitMs = Math.max(0, 3600000 - (Date.now() - oldestEntry.timestamp))
+          return waitMs
+        }
+      }
+
+      return 0 // Allowed
+    })
   }
 
   /**
    * Record actual token usage after API call
+   * Uses async mutex for concurrency safety (fire-and-forget to maintain sync interface)
    */
   recordUsage(actualTokens: number): void {
-    this.tokenBucket.tokens = Math.max(0, this.tokenBucket.tokens - actualTokens)
-    this.requestBucket.tokens = Math.max(0, this.requestBucket.tokens - 1)
+    // Use async mutex but don't await to maintain synchronous interface
+    // This is safe because recordUsage is called after checkLimit succeeds
+    this.withMutex(async () => {
+      this.tokenBucket.tokens = Math.max(0, this.tokenBucket.tokens - actualTokens)
+      this.requestBucket.tokens = Math.max(0, this.requestBucket.tokens - 1)
 
-    const cost = (actualTokens / 1000) * this.config.tokenCostPer1k
-    this.hourlySpend.push({
-      timestamp: Date.now(),
-      cost,
+      const cost = (actualTokens / 1000) * this.config.tokenCostPer1k
+      this.hourlySpend.push({
+        timestamp: Date.now(),
+        cost,
+      })
+    }).catch(() => {
+      // Ignore errors - rate limiting is best-effort
     })
+  }
+
+  /**
+   * Execute a function with mutex protection for concurrency safety
+   */
+  private async withMutex<T>(fn: () => T | Promise<T>): Promise<T> {
+    const currentMutex = this.mutex
+    let releaseMutex: () => void
+    this.mutex = new Promise((resolve) => {
+      releaseMutex = resolve
+    })
+    await currentMutex
+    try {
+      return await fn()
+    } finally {
+      releaseMutex!()
+    }
   }
 
   /**
@@ -133,7 +160,9 @@ export class OpenAIRateLimiter implements RateLimiter {
       requestsMax: this.config.maxRequestsPerMinute,
       hourlyCost: currentHourlyCost.toFixed(4),
       hourlyCostMax: this.config.maxCostPerHour,
-      utilizationPercent: Math.round((currentHourlyCost / this.config.maxCostPerHour) * 100),
+      utilizationPercent: this.config.maxCostPerHour > 0
+        ? Math.round((currentHourlyCost / this.config.maxCostPerHour) * 100)
+        : 0,
     }
   }
 
@@ -159,10 +188,20 @@ export class OpenAIRateLimiter implements RateLimiter {
     this.requestBucket.lastRefill = now
   }
 
-  private calculateWaitTime(bucket: TokenBucket, maxTokens: number): number {
-    const refillRate = maxTokens / 60000 // tokens per ms
-    const tokensNeeded = Math.max(1, -bucket.tokens)
-    return Math.ceil(tokensNeeded / refillRate)
+  /**
+   * Calculate wait time needed for a bucket to have required tokens
+   * @param bucket - The token bucket to check
+   * @param maxPerMinute - Maximum tokens/requests per minute
+   * @param required - Number of tokens/requests required
+   * @returns Wait time in milliseconds
+   */
+  private waitFor(bucket: TokenBucket, maxPerMinute: number, required: number): number {
+    const refillPerMs = maxPerMinute / 60000 // tokens per ms
+    const deficit = Math.max(0, required - bucket.tokens)
+    if (deficit <= 0) {
+      return 0
+    }
+    return Math.ceil(deficit / refillPerMs)
   }
 
   private pruneHourlySpend() {

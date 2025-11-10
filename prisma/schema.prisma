@@ -16,7 +16,9 @@ model Candidate {
   acceptanceCriteria   String
   context              Json?
   status               CandidateStatus   @default(PENDING)
-  isSuggestion         Boolean           @default(false)
+  kind                 CandidateKind     @default(ADO_WORK_ITEM)
+  approvalCount        Int               @default(0)
+  approvalReached      Boolean           @default(false)
   clarityScore         Float?
   clarityHash          String?
   clarityReport        Json?
@@ -29,10 +31,12 @@ model Candidate {
   updatedAt            DateTime          @updatedAt
   votes                Vote[]
   reviewActions        ReviewAction[]
+  pointEvents          PointEvent[]
 
   @@index([adoWorkItemId])
   @@index([status, updatedAt])
   @@index([sourceCandidateId])
+  @@index([kind, status, updatedAt])
 }
 
 model Vote {
@@ -42,6 +46,9 @@ model Vote {
   resolution  VoteResolution
   reviewerId  String?
   createdAt   DateTime        @default(now())
+
+  @@unique([candidateId, reviewerId])
+  @@index([candidateId, createdAt])
 }
 
 model ReviewAction {
@@ -101,14 +108,15 @@ model Agent {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
+  id            String       @id @default(cuid())
+  email         String       @unique
   name          String?
   passwordHash  String
-  role          UserRole  @default(USER)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  role          UserRole     @default(USER)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
   sessions      Session[]
+  pointEvents   PointEvent[]
 
   @@index([email])
 }
@@ -125,20 +133,32 @@ model Session {
   @@index([sessionToken])
 }
 
-model ADOConfiguration {
+model Settings {
   id                    String     @id @default(cuid())
+
+  // Azure DevOps
   organization          String
   project               String
   team                  String?
   patTokenEncrypted     String
   metadataFields        String[]   @default([])
+  lastSyncAt            DateTime?
+  lastSyncItemCount     Int?
+
+  // Clarity Scoring (Azure OpenAI)
   clarityEndpoint       String?
   clarityDeployment     String?
   clarityApiKeyEncrypted String?
   clarityRules          String[]   @default([])
   clarityUpdatedAt      DateTime?
-  lastSyncAt            DateTime?
-  lastSyncItemCount     Int?
+
+  // Leaderboard
+  approvalThreshold     Int        @default(3)
+  suggestionPoints      Int        @default(10)
+  firstApprovalBonus    Int        @default(5)
+  clarityVotePoints     Int        @default(1)
+
+  // Setup
   setupComplete         Boolean    @default(false)
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
@@ -149,7 +169,7 @@ model ADOConfiguration {
 
 model SyncRun {
   id               String      @id @default(cuid())
-  configuration    ADOConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  configuration    Settings @relation(fields: [configurationId], references: [id], onDelete: Cascade)
   configurationId  String
   status           SyncStatus  @default(RUNNING)
   scope            String
@@ -164,6 +184,24 @@ model SyncRun {
   durationMs       Int?
 
   @@index([configurationId, startedAt])
+}
+
+model PointEvent {
+  id                String          @id @default(cuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pointValue        Int             // Can be negative for penalties
+  eventType         PointEventType
+  sourceCandidate   Candidate?      @relation(fields: [sourceCandidateId], references: [id], onDelete: SetNull)
+  sourceCandidateId String?
+  metadata          Json?           // Context: field, resolution, rank, etc.
+  awardedAt         DateTime        @default(now())
+
+  @@index([userId, awardedAt])
+  @@index([sourceCandidateId, eventType, userId])
+  @@index([awardedAt])
+  @@index([eventType, awardedAt])
+  @@unique([sourceCandidateId, eventType, userId])  // Idempotency: prevent duplicate awards
 }
 
 enum UserRole {
@@ -194,9 +232,22 @@ enum SyncStatus {
   FAILED
 }
 
+enum CandidateKind {
+  ADO_WORK_ITEM
+  AI_SUGGESTION
+  APPROVED_SUGGESTION
+}
+
+enum PointEventType {
+  CLARITY_VOTE
+  SUGGESTION_APPROVED
+  FIRST_APPROVAL
+}
+
 enum BackgroundJobType {
   CLARITY_SUGGESTION
   ADO_SYNC
+  CONSENSUS_EVALUATION
 }
 
 enum BackgroundJobStatus {
@@ -215,5 +266,6 @@ enum AgentStatus {
 enum AgentType {
   CLARITY_SUGGESTION
   ADO_SYNC
+  CONSENSUS_EVALUATION
 }
 

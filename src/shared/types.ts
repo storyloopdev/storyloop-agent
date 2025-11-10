@@ -4,6 +4,8 @@ export type Field = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 export type VoteResolution = 'YES' | 'NO'
 
+export type CandidateKind = 'ADO_WORK_ITEM' | 'AI_SUGGESTION' | 'APPROVED_SUGGESTION'
+
 export type CandidateContext = Partial<Record<MetadataFieldId, string>>
 
 export interface ClarityBreakdown {
@@ -36,7 +38,7 @@ export interface Candidate {
   clarityHash?: string | null
   clarityReport?: ClarityReport | null
   clarityUpdatedAt?: string | null
-  isSuggestion?: boolean
+  kind: CandidateKind
   sourceCandidateId?: string | null
 }
 

@@ -1,4 +1,4 @@
-import { ADOConfiguration } from '@prisma/client'
+import { Settings } from '@prisma/client'
 
 import { encrypt } from '../crypto/encryption'
 import { userRepository } from '../repositories/user.repository'
@@ -83,12 +83,12 @@ export class SetupService {
   /**
    * Gets the current configuration
    */
-  async getConfiguration(): Promise<ADOConfiguration | null> {
+  async getConfiguration(): Promise<Settings | null> {
     return await setupRepository.getConfiguration()
   }
 
   /**
-   * Creates a new ADO configuration with encrypted PAT token
+   * Saves system configuration with encrypted secrets
    */
   async saveConfiguration(config: {
     organization: string
@@ -101,7 +101,7 @@ export class SetupService {
     clarityApiKey?: string
     clarityRules?: ClarityRuleId[]
     clarityEnabled?: boolean
-  }): Promise<ADOConfiguration> {
+  }): Promise<Settings> {
     const existing = await setupRepository.getConfiguration()
 
     // Determine which metadata fields to persist

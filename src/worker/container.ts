@@ -24,6 +24,7 @@ export class WorkerContainer {
   private config!: WorkerConfig
   private logger!: Logger
   private pluginRegistry!: PluginRegistry
+  private openaiRateLimiter!: OpenAIRateLimiter
 
   /**
    * Build and configure all worker components
@@ -58,12 +59,12 @@ export class WorkerContainer {
     )
 
     // Rate Limiters
-    const openaiRateLimiter = new OpenAIRateLimiter(this.config.rateLimitConfig)
+    this.openaiRateLimiter = new OpenAIRateLimiter(this.config.rateLimitConfig)
     const noopRateLimiter = new NoOpRateLimiter()
 
     // Register Plugins
     const clarityPlugin = new ClaritySuggestionPlugin(
-      openaiRateLimiter,
+      this.openaiRateLimiter,
       retryStrategy,
       3, // max concurrency
       300_000 // 5 min timeout
@@ -143,6 +144,7 @@ export class WorkerContainer {
       enabled: true, // TODO: get from heartbeat manager
       activeJobs: 0, // TODO: track active job count
       concurrency: this.config.maxConcurrentJobs,
+      rateLimit: this.openaiRateLimiter.getStatus(),
       timestamp: new Date().toISOString(),
     }
   }

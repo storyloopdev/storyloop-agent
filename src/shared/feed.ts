@@ -29,7 +29,7 @@ export function mapCandidateToReview(candidate: Candidate): ReviewCandidate {
     clarityHash: candidate.clarityHash ?? undefined,
     clarityReport: clarityReport ?? undefined,
     clarityUpdatedAt: candidate.clarityUpdatedAt ? candidate.clarityUpdatedAt.toISOString() : undefined,
-    isSuggestion: candidate.isSuggestion ?? undefined,
+    kind: candidate.kind,
     sourceCandidateId: candidate.sourceCandidateId ?? undefined,
     activeFieldValue:
       field === 'TITLE'

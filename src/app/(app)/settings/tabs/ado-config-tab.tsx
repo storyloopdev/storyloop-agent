@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import type { ADOConfiguration } from '@prisma/client'
+import type { Settings } from '@prisma/client'
 
 import { FormSection } from '@/components/shared/form-section'
 import { FieldBlock } from '@/components/shared/field-block'
@@ -23,7 +23,7 @@ import type { ClarityRule, ClarityRuleId } from '@shared/clarity/rules'
 import { updateConnection, testConnection } from '../actions'
 
 interface ADOConfigTabProps {
-  config: ADOConfiguration | null
+  config: Settings | null
   clarityRules: ClarityRule[]
 }
 

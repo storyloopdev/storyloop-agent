@@ -66,7 +66,7 @@ export async function processSuggestionJob(
     return { status: 'missing', reason: 'Candidate not found (may have been deleted)' }
   }
 
-  if (candidate.isSuggestion) {
+  if (candidate.kind !== 'ADO_WORK_ITEM') {
     log(logger, 'info', `Candidate ${candidate.id} is already a suggestion`, { workerId })
     return { status: 'skipped', reason: 'Candidate is already a suggestion' }
   }
@@ -101,7 +101,7 @@ export async function processSuggestionJob(
     where: {
       sourceCandidateId: candidate.id,
       field: candidate.field as Field,
-      isSuggestion: true,
+      kind: 'AI_SUGGESTION',
     },
     select: { id: true },
   })
@@ -121,7 +121,7 @@ export async function processSuggestionJob(
     description: suggestionFields.description,
     acceptanceCriteria: suggestionFields.acceptanceCriteria,
     context: candidate.context ?? undefined,
-    isSuggestion: true,
+    kind: 'AI_SUGGESTION',
     sourceCandidateId: candidate.id,
     clarityScore: clarityReport.clarityScore,
     clarityHash: null,

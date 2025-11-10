@@ -11,7 +11,7 @@ type CandidatePayload = {
   acceptanceCriteria: string
   context?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput
   adoWorkItemId?: string
-  isSuggestion?: boolean
+  kind?: 'ADO_WORK_ITEM' | 'AI_SUGGESTION' | 'APPROVED_SUGGESTION'
   clarityScore?: number
   clarityHash?: string | null
   clarityReport?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput
@@ -40,7 +40,7 @@ type CandidateUpsertPayload = {
   description: string
   acceptanceCriteria: string
   context?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput
-  isSuggestion?: boolean
+  kind?: 'ADO_WORK_ITEM' | 'AI_SUGGESTION' | 'APPROVED_SUGGESTION'
   clarityScore?: number
   clarityHash?: string | null
   clarityReport?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput
@@ -69,7 +69,7 @@ export class CandidateRepository extends BaseRepository {
         candidate = await this.prisma!.candidate.findFirst({
           where: {
             status: CandidateStatus.PENDING,
-            isSuggestion: true,
+            kind: 'AI_SUGGESTION',
           },
           orderBy: { updatedAt: 'asc' },
         })
@@ -123,7 +123,7 @@ export class CandidateRepository extends BaseRepository {
           acceptanceCriteria: data.acceptanceCriteria,
           context: data.context,
           adoWorkItemId: data.adoWorkItemId,
-          isSuggestion: data.isSuggestion,
+          kind: data.kind,
           clarityScore: data.clarityScore,
           clarityHash: data.clarityHash ?? null,
           clarityReport: data.clarityReport,
@@ -180,7 +180,7 @@ export class CandidateRepository extends BaseRepository {
           acceptanceCriteria: data.acceptanceCriteria,
           context: data.context,
           adoWorkItemId,
-          isSuggestion: data.isSuggestion,
+          kind: data.kind,
           clarityScore: data.clarityScore,
           clarityHash: data.clarityHash ?? null,
           clarityReport: data.clarityReport,

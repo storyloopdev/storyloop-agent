@@ -1,11 +1,10 @@
 ﻿import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth/config'
+import { getSessionWithAdminCheck } from '@/lib/auth/guards'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SettingsPage() {
-  const session = await auth()
-  const isAdmin = session?.user?.role === 'ADMIN'
+  const { isAdmin } = await getSessionWithAdminCheck()
 
   // Redirect to appropriate first section
   if (isAdmin) {

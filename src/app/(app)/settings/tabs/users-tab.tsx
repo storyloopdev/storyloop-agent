@@ -13,7 +13,7 @@ import { createUser, updateUserRole } from '../actions'
 interface User {
   id: string
   email: string
-  name: string
+  name: string | null
   role: 'USER' | 'ADMIN'
   createdAt: Date
 }

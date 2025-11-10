@@ -1,14 +1,14 @@
-import { ADOConfiguration } from '@prisma/client'
+import { Settings } from '@prisma/client'
 
 import { BaseRepository } from './base.repository'
 
 export class SetupRepository extends BaseRepository {
   /**
-   * Gets the ADO configuration
+   * Gets the system settings
    */
-  async getConfiguration(): Promise<ADOConfiguration | null> {
+  async getConfiguration(): Promise<Settings | null> {
     return this.execute(async () => {
-      return await this.prisma!.aDOConfiguration.findFirst()
+      return await this.prisma!.settings.findFirst()
     })
   }
 
@@ -23,7 +23,7 @@ export class SetupRepository extends BaseRepository {
   }
 
   /**
-   * Creates a new ADO configuration
+   * Creates or updates system settings
    */
   async upsertConfiguration(data: {
     organization: string
@@ -36,12 +36,12 @@ export class SetupRepository extends BaseRepository {
     clarityApiKeyEncrypted?: string | null
     clarityRules?: string[]
     clarityUpdatedAt?: Date | null
-  }): Promise<ADOConfiguration> {
+  }): Promise<Settings> {
     return this.execute(async () => {
-      const existing = await this.prisma!.aDOConfiguration.findFirst()
+      const existing = await this.prisma!.settings.findFirst()
 
       if (existing) {
-        return await this.prisma!.aDOConfiguration.update({
+        return await this.prisma!.settings.update({
           where: { id: existing.id },
           data: {
             organization: data.organization,
@@ -61,7 +61,7 @@ export class SetupRepository extends BaseRepository {
         })
       }
 
-      return await this.prisma!.aDOConfiguration.create({
+      return await this.prisma!.settings.create({
         data: {
           organization: data.organization,
           project: data.project,
@@ -86,9 +86,9 @@ export class SetupRepository extends BaseRepository {
     configId: string,
     itemCount: number,
     options: { markComplete?: boolean } = {},
-  ): Promise<ADOConfiguration> {
+  ): Promise<Settings> {
     return this.execute(async () => {
-      return await this.prisma!.aDOConfiguration.update({
+      return await this.prisma!.settings.update({
         where: { id: configId },
         data: {
           lastSyncAt: new Date(),
@@ -101,7 +101,7 @@ export class SetupRepository extends BaseRepository {
 
   async markSetupComplete(configId: string): Promise<void> {
     await this.execute(async () => {
-      await this.prisma!.aDOConfiguration.update({
+      await this.prisma!.settings.update({
         where: { id: configId },
         data: { setupComplete: true },
       })
@@ -111,9 +111,9 @@ export class SetupRepository extends BaseRepository {
   /**
    * Updates the PAT token
    */
-  async updatePATToken(configId: string, patTokenEncrypted: string): Promise<ADOConfiguration> {
+  async updatePATToken(configId: string, patTokenEncrypted: string): Promise<Settings> {
     return this.execute(async () => {
-      return await this.prisma!.aDOConfiguration.update({
+      return await this.prisma!.settings.update({
         where: { id: configId },
         data: { patTokenEncrypted },
       })
@@ -128,9 +128,9 @@ export class SetupRepository extends BaseRepository {
       clarityApiKeyEncrypted?: string | null
       clarityRules?: string[]
     },
-  ): Promise<ADOConfiguration> {
+  ): Promise<Settings> {
     return this.execute(async () => {
-      return await this.prisma!.aDOConfiguration.update({
+      return await this.prisma!.settings.update({
         where: { id: configId },
         data: {
           ...(data.clarityEndpoint !== undefined ? { clarityEndpoint: data.clarityEndpoint } : {}),

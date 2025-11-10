@@ -3,19 +3,26 @@ import type { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth/config'
 
 /**
- * Middleware for route protection
+ * Proxy for route protection
  *
  * Protects routes based on authentication and role:
  * - (app) routes require authentication
  * - /settings/* routes require ADMIN role
  * - /api/admin/* routes require ADMIN role
  * - Allows public access to (auth) routes
+ *
+ * Note: Uses manual auth() call instead of wrapper pattern to avoid
+ * bundling argon2 in Edge Runtime (middleware only checks sessions, never hashes passwords)
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   // Allow public access to auth routes
-  if (pathname.startsWith('/login') || pathname.startsWith('/register') || pathname.startsWith('/api/auth')) {
+  if (
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/api/auth')
+  ) {
     return NextResponse.next()
   }
 

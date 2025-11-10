@@ -36,10 +36,12 @@ export class ExponentialBackoffRetry implements RetryStrategy {
 
   getDelayMs(attempt: number): number {
     // Calculate exponential backoff: baseDelay * 2^attempt
-    const delay = this.baseDelayMs * Math.pow(2, attempt)
+    const pow = Math.min(this.maxDelayMs, this.baseDelayMs * Math.pow(2, attempt))
 
-    // Cap at max delay to prevent excessively long waits
-    return Math.min(delay, this.maxDelayMs)
+    // Add jitter (up to 20% of delay) to reduce thundering herd
+    const jitter = Math.floor(Math.random() * 0.2 * pow)
+
+    return pow + jitter
   }
 
   getMaxAttempts(): number {

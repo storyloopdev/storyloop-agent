@@ -247,7 +247,7 @@ export const updateUserRole = adminAction
  * Admin-only action
  */
 const ToggleAgentEnabledSchema = z.object({
-  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC']),
+  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']),
   enabled: z.boolean(),
 })
 
@@ -268,7 +268,7 @@ export const toggleAgentEnabled = adminAction
  * Admin-only action
  */
 const TriggerAgentRunSchema = z.object({
-  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC']),
+  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']),
   payload: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -287,7 +287,7 @@ export const triggerAgentRun = adminAction
  * Admin-only action
  */
 const RetryFailedJobsSchema = z.object({
-  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC']),
+  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']),
 })
 
 export const retryFailedJobs = adminAction
@@ -305,7 +305,7 @@ export const retryFailedJobs = adminAction
  * Admin-only action with confirmation required
  */
 const PurgeCompletedJobsSchema = z.object({
-  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC']),
+  type: z.enum(['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']),
 })
 
 export const purgeCompletedJobs = adminAction

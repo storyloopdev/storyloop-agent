@@ -2,13 +2,18 @@
 
 import { backgroundJobRepository } from '@shared/repositories/background-job.repository'
 import { processPendingClaritySuggestionJobs } from '@shared/jobs/manual-runner'
+import { requireAdminApi } from '@/lib/auth/api-guards'
 
 /**
  * GET /api/admin/jobs
  * Returns job statistics and failed jobs for monitoring
- * Admin authentication enforced by middleware
+ * Defense-in-depth: Verifies admin role inside handler (not just middleware)
  */
 export async function GET(request: NextRequest) {
+  // Verify admin access (defense-in-depth)
+  const authResult = await requireAdminApi()
+  if (authResult instanceof NextResponse) return authResult
+
   try {
     const [stats, failedJobs, pendingCount] = await Promise.all([
       backgroundJobRepository.getJobStats(),
@@ -43,9 +48,13 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/admin/jobs/retry
  * Retries a failed job by ID or processes all pending jobs
- * Admin authentication enforced by middleware
+ * Defense-in-depth: Verifies admin role inside handler (not just middleware)
  */
 export async function POST(request: NextRequest) {
+  // Verify admin access (defense-in-depth)
+  const authResult = await requireAdminApi()
+  if (authResult instanceof NextResponse) return authResult
+
   try {
     const body = await request.json()
     const { action, jobId } = body

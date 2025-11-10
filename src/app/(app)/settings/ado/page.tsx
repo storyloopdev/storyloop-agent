@@ -1,5 +1,4 @@
-﻿import { auth } from '@/lib/auth/config'
-import { redirect } from 'next/navigation'
+﻿import { requireAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
 import ADOConfigTab from '../tabs/ado-config-tab'
 import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
@@ -7,12 +6,7 @@ import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
 export const dynamic = 'force-dynamic'
 
 export default async function ADOSettingsPage() {
-  const session = await auth()
-  const isAdmin = session?.user?.role === 'ADMIN'
-
-  if (!isAdmin) {
-    redirect('/settings/sync')
-  }
+  await requireAdmin()
 
   const config = await setupService.getConfiguration()
   const isConfigured = await setupService.isADOConfigured()

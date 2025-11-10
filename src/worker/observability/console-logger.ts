@@ -35,11 +35,19 @@ export class ConsoleLogger implements Logger {
     )
   }
 
+  private safeStringify(v: unknown): string {
+    try {
+      return JSON.stringify(v)
+    } catch {
+      return '"[unserializable]"'
+    }
+  }
+
   private log(level: LogLevel, message: string, meta?: LogMetadata): void {
     const timestamp = new Date().toISOString()
-    const combinedMeta = { ...this.context, ...meta }
+    const combinedMeta = { ...this.context, ...(meta ?? {}) }
     const metaStr = Object.keys(combinedMeta).length > 0
-      ? ` ${JSON.stringify(combinedMeta)}`
+      ? ` ${this.safeStringify(combinedMeta)}`
       : ''
 
     const workerPrefix = this.workerId ? `[${this.workerId}] ` : ''

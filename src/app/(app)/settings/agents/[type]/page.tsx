@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { ActivityIcon, AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
 import type { AgentType, BackgroundJob } from '@prisma/client'
 
+import { requireAdmin } from '@/lib/auth/guards'
 import { Badge } from '@/components/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
@@ -91,6 +92,8 @@ interface AgentDetailsPageProps {
 }
 
 export default async function AgentDetailsPage({ params }: AgentDetailsPageProps) {
+  await requireAdmin()
+
   const { type: rawTypeParam } = await params
   const rawType = rawTypeParam?.toUpperCase()
 

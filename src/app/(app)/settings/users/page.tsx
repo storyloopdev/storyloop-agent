@@ -1,17 +1,11 @@
-import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth/config'
+import { requireAdmin } from '@/lib/auth/guards'
 import UsersTab from '../tabs/users-tab'
 import { listUsers } from '../actions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function UsersPage() {
-  const session = await auth()
-  const isAdmin = session?.user?.role === 'ADMIN'
-
-  if (!isAdmin) {
-    redirect('/review')
-  }
+  await requireAdmin()
 
   const result = await listUsers()
 
@@ -25,7 +19,7 @@ export default async function UsersPage() {
           </p>
         </header>
 
-        <UsersTab users={result.users} />
+        <UsersTab users={result.data?.users ?? []} />
       </div>
     </section>
   )

@@ -44,7 +44,7 @@ export default function FieldSection({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <FieldPill field={candidate.field} />
-          {candidate.isSuggestion && (
+          {candidate.kind === 'AI_SUGGESTION' && (
             <Badge variant="outline" className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">
               Suggestion
             </Badge>

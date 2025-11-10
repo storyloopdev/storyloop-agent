@@ -46,12 +46,19 @@ export class JobClaimer {
     const now = new Date()
 
     try {
-      // Build type list for SQL IN clause
-      const typeList = workerTypes.map((t) => `'${t}'`).join(', ')
-
-      // Atomic claim with FOR UPDATE SKIP LOCKED
-      // This prevents race conditions when multiple workers poll simultaneously
+      // Use parameterized ANY() for type filtering (safer than string concatenation)
+      // Also filter out jobs that have exceeded maxAttempts
       const jobs = await prisma.$queryRaw<ClaimedJob[]>`
+        WITH candidates AS (
+          SELECT id FROM "BackgroundJob"
+          WHERE status = ${BackgroundJobStatus.PENDING}::"BackgroundJobStatus"
+            AND "runAt" <= ${now}
+            AND type = ANY(${workerTypes}::"BackgroundJobType"[])
+            AND attempts < "maxAttempts"
+          ORDER BY "runAt" ASC
+          LIMIT ${count}
+          FOR UPDATE SKIP LOCKED
+        )
         UPDATE "BackgroundJob"
         SET
           status = ${BackgroundJobStatus.RUNNING}::"BackgroundJobStatus",
@@ -59,15 +66,7 @@ export class JobClaimer {
           "lockedBy" = ${this.workerId},
           attempts = attempts + 1,
           "updatedAt" = ${now}
-        WHERE id IN (
-          SELECT id FROM "BackgroundJob"
-          WHERE status = ${BackgroundJobStatus.PENDING}::"BackgroundJobStatus"
-            AND "runAt" <= ${now}
-            AND type::text IN (${Prisma.raw(typeList)})
-          ORDER BY "runAt" ASC
-          LIMIT ${count}
-          FOR UPDATE SKIP LOCKED
-        )
+        WHERE id IN (SELECT id FROM candidates)
         RETURNING id, type, payload, attempts, "maxAttempts", "lastError"
       `
 

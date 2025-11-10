@@ -1,7 +1,7 @@
 ﻿import { randomUUID } from 'crypto'
 import { createServer } from 'http'
 
-import { AgentType, BackgroundJobStatus, BackgroundJobType, Prisma } from '@prisma/client'
+import { AgentStatus, AgentType, BackgroundJobStatus, BackgroundJobType, Prisma } from '@prisma/client'
 
 import { prisma } from '@shared/db'
 import { workerEnv } from '@shared/env'
@@ -73,9 +73,17 @@ const rateLimiter = new OpenAIRateLimiter({
   tokenCostPer1k: OPENAI_TOKEN_COST_PER_1K,
 })
 
+function safeStringify(v: unknown): string {
+  try {
+    return JSON.stringify(v)
+  } catch {
+    return '"[unserializable]"'
+  }
+}
+
 const baseLogger: SuggestionJobLogger = (level, message, meta) => {
   const timestamp = new Date().toISOString()
-  const payload = meta ? ` ${JSON.stringify(meta)}` : ''
+  const payload = meta ? ` ${safeStringify(meta)}` : ''
   const entry = `[${timestamp}] [${WORKER_ID}] ${level.toUpperCase()} ${message}${payload}`
 
   if (level === 'error') {
@@ -96,7 +104,7 @@ const jobHandlers = new Map<BackgroundJobType, JobHandler>([
  * Start a simple HTTP health check server
  */
 function startHealthCheckServer() {
-  const HEALTH_PORT = process.env.HEALTH_PORT || 3001
+  const HEALTH_PORT = Number(process.env.HEALTH_PORT ?? 3001)
 
   const server = createServer((req, res) => {
     if (req.url === '/health') {
@@ -107,6 +115,7 @@ function startHealthCheckServer() {
         workerTypes: WORKER_TYPES,
         enabled: isEnabled,
         isProcessing,
+        rateLimit: rateLimiter.getStatus(),
         timestamp: new Date().toISOString(),
       }
 
@@ -155,8 +164,8 @@ async function registerAgent() {
  */
 async function sendHeartbeat() {
   try {
-    const status = isProcessing ? 'PROCESSING' : 'IDLE'
-    await agentRepository.updateHeartbeat(WORKER_ID, status as any)
+    const status: AgentStatus = isProcessing ? 'PROCESSING' : 'IDLE'
+    await agentRepository.updateHeartbeat(WORKER_ID, status)
   } catch (error) {
     baseLogger('error', 'Failed to send heartbeat', { error: serializeError(error) })
   }
@@ -214,8 +223,6 @@ export async function startWorker() {
   // Register agent on startup
   await registerAgent()
 
-  setupGracefulShutdown(healthServer)
-
   // Start heartbeat interval
   const heartbeatInterval = setInterval(() => {
     sendHeartbeat().catch((error) => {
@@ -230,13 +237,16 @@ export async function startWorker() {
     })
   }, CONFIG_POLL_INTERVAL_MS)
 
+  setupGracefulShutdown(healthServer, heartbeatInterval, configInterval)
+
+  const pollInterval = Number(POLL_INTERVAL_MS)
   while (!isShuttingDown) {
     try {
       await processNextBatch()
-      await sleep(POLL_INTERVAL_MS)
+      await sleep(pollInterval)
     } catch (error) {
       baseLogger('error', 'Worker loop error', { error: serializeError(error) })
-      await sleep(POLL_INTERVAL_MS * 2)
+      await sleep(pollInterval * 2)
     }
   }
 
@@ -273,19 +283,19 @@ async function processNextBatch() {
   }
 
   const jobLogger: SuggestionJobLogger = (level, message, meta) =>
-    context.logger(level, message, { ...meta, jobId: job.id })
+    context.logger(level, message, { ...(meta ?? {}), jobId: job.id })
 
   isProcessing = true
+  const startTime = Date.now()
   try {
     await agentRepository.recordJobStart(WORKER_ID)
-    const startTime = Date.now()
 
     await processJob(job, { ...context, logger: jobLogger })
 
     const durationMs = Date.now() - startTime
     await agentRepository.recordJobComplete(WORKER_ID, true, durationMs)
   } catch (error) {
-    const durationMs = Date.now() - Date.now()
+    const durationMs = Date.now() - startTime
     await agentRepository.recordJobComplete(WORKER_ID, false, durationMs)
     throw error
   } finally {
@@ -328,8 +338,12 @@ export async function processJob(job: ClaimedJob, context: JobContext) {
 
 function createSuggestionHandler(): JobHandler {
   return async (job, context) => {
-    const payload = (job.payload as SuggestionJobPayload | null) ?? null
-    const result = await processSuggestionJob(payload ?? { candidateId: '' }, {
+    const payload = job.payload as SuggestionJobPayload | null
+    if (!payload || !payload.candidateId) {
+      throw new Error('Missing SuggestionJobPayload or candidateId')
+    }
+
+    const result = await processSuggestionJob(payload, {
       workerId: context.workerId,
       logger: context.logger,
       rateLimiter: context.rateLimiter,
@@ -365,10 +379,18 @@ export async function claimJobs(count: number): Promise<ClaimedJob[]> {
   const now = new Date()
 
   try {
-    // Build the type list for the IN clause
-    const typeList = WORKER_TYPES.map((t) => `'${t}'`).join(', ')
-
+    // Use parameterized ANY() for type filtering (safer than string concatenation)
     const jobs = await prisma.$queryRaw<ClaimedJob[]>`
+      WITH candidates AS (
+        SELECT id FROM "BackgroundJob"
+        WHERE status = ${BackgroundJobStatus.PENDING}::"BackgroundJobStatus"
+          AND "runAt" <= ${now}
+          AND type = ANY(${WORKER_TYPES}::"BackgroundJobType"[])
+          AND attempts < "maxAttempts"
+        ORDER BY "runAt" ASC
+        LIMIT ${count}
+        FOR UPDATE SKIP LOCKED
+      )
       UPDATE "BackgroundJob"
       SET
         status = ${BackgroundJobStatus.RUNNING}::"BackgroundJobStatus",
@@ -376,15 +398,7 @@ export async function claimJobs(count: number): Promise<ClaimedJob[]> {
         "lockedBy" = ${WORKER_ID},
         attempts = attempts + 1,
         "updatedAt" = ${now}
-      WHERE id IN (
-        SELECT id FROM "BackgroundJob"
-        WHERE status = ${BackgroundJobStatus.PENDING}::"BackgroundJobStatus"
-          AND "runAt" <= ${now}
-          AND type::text IN (${Prisma.raw(typeList)})
-        ORDER BY "runAt" ASC
-        LIMIT ${count}
-        FOR UPDATE SKIP LOCKED
-      )
+      WHERE id IN (SELECT id FROM candidates)
       RETURNING id, type, payload, attempts, "maxAttempts", "lastError"
     `
 
@@ -396,7 +410,8 @@ export async function claimJobs(count: number): Promise<ClaimedJob[]> {
 }
 
 async function releaseStaleJobs() {
-  const staleThreshold = new Date(Date.now() - LOCK_TIMEOUT_MS)
+  const lockTimeout = Number(LOCK_TIMEOUT_MS)
+  const staleThreshold = new Date(Date.now() - lockTimeout)
 
   try {
     const released = await prisma.backgroundJob.updateMany({
@@ -429,7 +444,12 @@ export async function handleJobError(job: ClaimedJob, error: unknown, context: J
   context.logger('error', `Job failed`, { error: errorMessage })
 
   if (shouldRetry) {
-    const delayMs = Math.min(1000 * Math.pow(2, job.attempts), 60_000)
+    // Exponential backoff with jitter to reduce thundering herd
+    const base = 1000
+    const cap = 60_000
+    const pow = Math.min(cap, base * Math.pow(2, job.attempts - 1))
+    const jitter = Math.floor(Math.random() * 0.2 * pow)
+    const delayMs = pow + jitter
     const retryAt = new Date(Date.now() + delayMs)
 
     await prisma.backgroundJob.update({
@@ -466,7 +486,11 @@ export async function handleJobError(job: ClaimedJob, error: unknown, context: J
   }
 }
 
-function setupGracefulShutdown(healthServer: ReturnType<typeof createServer>) {
+function setupGracefulShutdown(
+  healthServer: ReturnType<typeof createServer>,
+  heartbeatInterval: NodeJS.Timeout,
+  configInterval: NodeJS.Timeout,
+) {
   const shutdown = async (signal: string) => {
     if (isShuttingDown) {
       return
@@ -474,6 +498,10 @@ function setupGracefulShutdown(healthServer: ReturnType<typeof createServer>) {
 
     baseLogger('warn', `Received ${signal}, shutting down gracefully`)
     isShuttingDown = true
+
+    // Clear intervals immediately to stop background activity
+    clearInterval(heartbeatInterval)
+    clearInterval(configInterval)
 
     const shutdownStart = Date.now()
     while (isProcessing && Date.now() - shutdownStart < SHUTDOWN_GRACE_PERIOD_MS) {
@@ -507,7 +535,7 @@ function serializeError(error: unknown) {
   if (error instanceof Error) {
     return { name: error.name, message: error.message, stack: error.stack }
   }
-  return error
+  return { message: String(error) }
 }
 
 if (process.env.NODE_ENV !== 'test') {

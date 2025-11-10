@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth/guards'
 import { agentManagementService } from '@shared/services/agent-management.service'
 
 import AgentsTab from './agents-tab'
@@ -5,6 +6,8 @@ import AgentsTab from './agents-tab'
 export const dynamic = 'force-dynamic'
 
 export default async function AgentsSettingsPage() {
+  await requireAdmin()
+
   const stats = await agentManagementService.getDashboardStats()
 
   return (

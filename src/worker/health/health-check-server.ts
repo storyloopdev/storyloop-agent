@@ -1,5 +1,5 @@
 import { createServer, Server } from 'http'
-import { Logger } from '../core/interfaces'
+import { Logger, RateLimiterStatus } from '../core/interfaces'
 
 /**
  * Health status response
@@ -12,6 +12,7 @@ export interface HealthResponse {
   enabled: boolean
   activeJobs: number
   concurrency: number
+  rateLimit?: RateLimiterStatus
   timestamp: string
 }
 

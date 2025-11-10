@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 import { Card, CardContent } from '@/components/card'
 import { Button } from '@/components/button'
-import { auth } from '@/lib/auth/config'
+import { getSessionWithAdminCheck } from '@/lib/auth/guards'
 import { getNextCandidate } from '@shared/feed'
 import { setupService } from '@shared/services/setup.service'
 import type { ReviewCandidate } from '@shared/types'
@@ -27,8 +27,7 @@ export default async function ReviewPage() {
   const isADOConfigured = await setupService.isADOConfigured()
 
   if (!isADOConfigured) {
-    const session = await auth()
-    const isAdmin = session?.user?.role === 'ADMIN'
+    const { isAdmin } = await getSessionWithAdminCheck()
 
     return (
       <div className="min-h-[60vh] flex items-center justify-center px-4">
