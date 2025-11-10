@@ -94,6 +94,32 @@ services:
     networks:
       - default
 
+  # Consensus Evaluation Worker
+  worker-consensus:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    container_name: adno-worker-consensus
+    command: npm run start:worker
+    environment:
+      DATABASE_URL: postgresql://adno:development@postgres:5432/adno_dev
+      NODE_ENV: production
+      # Worker configuration
+      WORKER_ID: worker-consensus-1
+      WORKER_TYPES: CONSENSUS_EVALUATION
+      POLL_INTERVAL_MS: 10000  # Check every 10 seconds
+      MAX_CONCURRENT_JOBS: 5   # Can process multiple approvals in parallel
+      LOCK_TIMEOUT_MS: 120000  # 2 min timeout (consensus is quick)
+      # Encryption (copy from .env.local)
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - default
+
 volumes:
   postgres_data:
     driver: local
