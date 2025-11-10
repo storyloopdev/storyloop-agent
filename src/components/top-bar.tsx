@@ -1,15 +1,28 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut, useSession } from 'next-auth/react'
-import { LogOutIcon } from 'lucide-react'
+import { TrophyIcon, LogOutIcon } from 'lucide-react'
 import { cn } from '@shared/utils'
 import { Button } from '@/components/button'
+import { getUserPoints } from '@/app/(app)/actions'
 
 export function TopBar() {
   const pathname = usePathname()
   const { data: session } = useSession()
+  const [totalPoints, setTotalPoints] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (session?.user) {
+      getUserPoints().then((response) => {
+        if (response?.data) {
+          setTotalPoints(response.data.totalPoints)
+        }
+      })
+    }
+  }, [session?.user])
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
@@ -56,6 +69,12 @@ export function TopBar() {
         </div>
         {session?.user && (
           <div className="flex items-center gap-3">
+            {totalPoints !== null && (
+              <div className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900">
+                <TrophyIcon className="h-4 w-4" />
+                <span>{totalPoints.toLocaleString()}</span>
+              </div>
+            )}
             <span className="hidden text-sm text-zinc-600 sm:block">
               {session.user.name}
             </span>

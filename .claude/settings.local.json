@@ -14,7 +14,9 @@
       "Bash(powershell -Command \"npx prisma db push --accept-data-loss\")",
       "Bash(powershell -Command \"Remove-Item -Path ''''.next'''' -Recurse -Force\")",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(powershell -Command \"npm run build\")",
+      "Bash(powershell:*)"
     ],
     "deny": [],
     "ask": []

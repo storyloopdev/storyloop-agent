@@ -96,6 +96,7 @@ export default async function ReviewPage() {
             candidate={candidate}
             clarityEnabled={clarityEnabled}
             metadataFields={metadataFields}
+            approvalThreshold={configuration?.approvalThreshold ?? 3}
           />
         </Suspense>
       </main>
@@ -107,10 +108,12 @@ function ReviewBody({
   candidate,
   clarityEnabled,
   metadataFields,
+  approvalThreshold,
 }: {
   candidate: ReviewCandidate | null
   clarityEnabled: boolean
   metadataFields: MetadataFieldId[]
+  approvalThreshold: number
 }) {
   if (!candidate) {
     return (
@@ -135,6 +138,7 @@ function ReviewBody({
       initialCandidate={candidate}
       clarityEnabled={clarityEnabled}
       metadataFields={metadataFields}
+      approvalThreshold={approvalThreshold}
     />
   )
 }

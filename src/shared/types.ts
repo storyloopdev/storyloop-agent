@@ -40,6 +40,7 @@ export interface Candidate {
   clarityUpdatedAt?: string | null
   kind: CandidateKind
   sourceCandidateId?: string | null
+  approvalCount?: number
 }
 
 export interface ReviewCandidate extends Candidate {

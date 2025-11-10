@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useAction } from 'next-safe-action/hooks'
+import { toast } from 'sonner'
+import { CheckCircle2 } from 'lucide-react'
 
 import FieldSection from '@/components/field-section'
 import VoteControls from '@/components/vote-controls'
@@ -17,9 +19,10 @@ interface ReviewClientProps {
   initialCandidate: ReviewCandidate
   clarityEnabled: boolean
   metadataFields: MetadataFieldId[]
+  approvalThreshold: number
 }
 
-export default function ReviewClient({ initialCandidate, clarityEnabled, metadataFields }: ReviewClientProps) {
+export default function ReviewClient({ initialCandidate, clarityEnabled, metadataFields, approvalThreshold }: ReviewClientProps) {
   const [candidate, setCandidate] = useState<ReviewCandidate | null>(initialCandidate)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [clarityError, setClarityError] = useState<string | null>(null)
@@ -53,6 +56,14 @@ export default function ReviewClient({ initialCandidate, clarityEnabled, metadat
           if (response?.data) {
             setErrorMessage(null)
             setCandidate(response.data.nextCandidate)
+
+            // Show toast notification with points earned
+            const pointsAwarded = response.data.pointsAwarded || 0
+            if (pointsAwarded > 0) {
+              toast.success(`+${pointsAwarded} points earned!`, {
+                description: resolution === 'YES' ? 'Vote recorded: Clear' : 'Vote recorded: Needs revision',
+              })
+            }
           } else if (response?.serverError) {
             console.error('Server error:', response.serverError)
             setErrorMessage(response.serverError || 'Unable to capture your vote. Please try again.')
@@ -204,6 +215,30 @@ export default function ReviewClient({ initialCandidate, clarityEnabled, metadat
                 clarityError={clarityError}
                 isClarityScoring={isClarityScoring}
               />
+              {candidate.kind === 'AI_SUGGESTION' && (
+                <div className="flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <div className="flex gap-1">
+                      {Array.from({ length: approvalThreshold }).map((_, i) => (
+                        <CheckCircle2
+                          key={i}
+                          className={`h-5 w-5 ${
+                            i < (candidate.approvalCount || 0)
+                              ? 'fill-blue-600 text-blue-600'
+                              : 'text-blue-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-sm font-medium text-blue-900">
+                      {candidate.approvalCount || 0}/{approvalThreshold} approvals
+                    </span>
+                  </div>
+                  <span className="text-xs text-blue-700">
+                    AI-suggested improvement
+                  </span>
+                </div>
+              )}
               <VoteControls
                 isPending={isPending}
                 onVote={handleVote}

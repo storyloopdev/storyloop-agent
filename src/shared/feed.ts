@@ -31,6 +31,7 @@ export function mapCandidateToReview(candidate: Candidate): ReviewCandidate {
     clarityUpdatedAt: candidate.clarityUpdatedAt ? candidate.clarityUpdatedAt.toISOString() : undefined,
     kind: candidate.kind,
     sourceCandidateId: candidate.sourceCandidateId ?? undefined,
+    approvalCount: candidate.approvalCount ?? undefined,
     activeFieldValue:
       field === 'TITLE'
         ? candidate.title
