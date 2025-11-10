@@ -14,6 +14,7 @@ import {
   type AdoSyncJobPayload,
   processAdoSyncJob,
 } from '@shared/jobs/ado-sync.service'
+import { processConsensusEvaluation, type ConsensusJobPayload } from '@shared/jobs/consensus.service'
 import { agentRepository } from '@shared/repositories/agent.repository'
 
 import { OpenAIRateLimiter } from './rate-limiter'
@@ -98,6 +99,7 @@ const baseLogger: SuggestionJobLogger = (level, message, meta) => {
 const jobHandlers = new Map<BackgroundJobType, JobHandler>([
   [BackgroundJobType.CLARITY_SUGGESTION, createSuggestionHandler()],
   [BackgroundJobType.ADO_SYNC, createAdoSyncHandler()],
+  [BackgroundJobType.CONSENSUS_EVALUATION, createConsensusHandler()],
 ])
 
 /**
@@ -371,6 +373,25 @@ function createAdoSyncHandler(): JobHandler {
       skipped: result.skipped,
       fetched: result.fetched,
       runId: result.runId,
+    })
+  }
+}
+
+function createConsensusHandler(): JobHandler {
+  return async (job, context) => {
+    const payload = job.payload as ConsensusJobPayload | null
+    if (!payload || !payload.candidateId) {
+      throw new Error('Missing ConsensusJobPayload or candidateId')
+    }
+
+    const result = await processConsensusEvaluation(payload)
+
+    if (!result.success) {
+      throw new Error(result.error || 'Consensus evaluation failed')
+    }
+
+    context.logger('info', 'Consensus handler result', {
+      message: result.message,
     })
   }
 }

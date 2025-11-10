@@ -1,5 +1,5 @@
 import type { Prisma, Candidate, Field } from '@prisma/client'
-import { CandidateStatus } from '@prisma/client'
+import { CandidateStatus, CandidateKind } from '@prisma/client'
 
 import { BaseRepository } from './base.repository'
 
@@ -31,6 +31,9 @@ type CandidateUpdate = {
   clarityReport?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput
   clarityUpdatedAt?: Date | null
   sourceCandidateId?: string | null
+  approvalCount?: number | { increment: number }
+  approvalReached?: boolean
+  kind?: CandidateKind
 }
 
 type CandidateUpsertPayload = {

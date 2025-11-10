@@ -140,6 +140,13 @@ export class AgentManagementService {
       runAt: new Date(), // Run immediately
     })
 
+    if (!job) {
+      return {
+        success: false,
+        error: `Failed to enqueue job for agent type ${type}`,
+      }
+    }
+
     return {
       success: true,
       jobId: job.id,

@@ -56,5 +56,6 @@ export interface VotePayload {
 
 export interface VoteResponse {
   nextCandidate: ReviewCandidate | null
+  pointsAwarded: number
 }
 

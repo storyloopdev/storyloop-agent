@@ -8,16 +8,28 @@ export class BackgroundJobRepository extends BaseRepository {
     payload?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput
     runAt?: Date
     maxAttempts?: number
+    uniqueKey?: string
   }) {
     return this.execute(async () => {
-      return this.prisma!.backgroundJob.create({
-        data: {
-          type: data.type,
-          payload: data.payload ?? Prisma.JsonNull,
-          runAt: data.runAt ?? new Date(),
-          maxAttempts: data.maxAttempts ?? 3,
-        },
-      })
+      try {
+        return await this.prisma!.backgroundJob.create({
+          data: {
+            type: data.type,
+            payload: data.payload ?? Prisma.JsonNull,
+            runAt: data.runAt ?? new Date(),
+            maxAttempts: data.maxAttempts ?? 3,
+            uniqueKey: data.uniqueKey,
+          },
+        })
+      } catch (error: any) {
+        // If unique constraint violation, return existing job
+        if (error.code === 'P2002' && data.uniqueKey) {
+          return await this.prisma!.backgroundJob.findUnique({
+            where: { uniqueKey: data.uniqueKey },
+          })
+        }
+        throw error
+      }
     })
   }
 

@@ -9,6 +9,8 @@ import { candidateRepository } from '@shared/repositories/candidate.repository'
 import { reviewActionRepository } from '@shared/repositories/review-action.repository'
 import { backgroundJobRepository } from '@shared/repositories/background-job.repository'
 import { voteRepository } from '@shared/repositories/vote.repository'
+import { pointEventRepository } from '@shared/repositories/point-event.repository'
+import { setupRepository } from '@shared/repositories/setup.repository'
 import { VoteSchema } from '@shared/validations/review'
 import { clarityService } from '@shared/services/clarity.service'
 import type { ClarityReport } from '@shared/types'
@@ -48,8 +50,10 @@ export const voteYes = authAction
       reviewerId: ctx.userId,
     })
 
-    // Update candidate status
-    await candidateRepository.updateStatus(payload.candidateId, CandidateStatus.ACCEPTED)
+    // Update candidate status (for non-suggestions)
+    if (candidate.kind !== 'AI_SUGGESTION') {
+      await candidateRepository.updateStatus(payload.candidateId, CandidateStatus.ACCEPTED)
+    }
 
     await reviewActionRepository.create({
       candidateId: payload.candidateId,
@@ -61,11 +65,38 @@ export const voteYes = authAction
         : Prisma.JsonNull,
     })
 
+    // Award clarity vote points
+    const settings = await setupRepository.getConfiguration()
+    const clarityVotePoints = settings?.clarityVotePoints ?? 1
+
+    const pointEvent = await pointEventRepository.awardPoints({
+      userId: ctx.userId,
+      pointValue: clarityVotePoints,
+      eventType: 'CLARITY_VOTE',
+      sourceCandidateId: payload.candidateId,
+      metadata: { field: candidate.field, resolution: 'YES' },
+    })
+
+    // If AI suggestion, increment approval count and enqueue consensus check
+    if (candidate.kind === 'AI_SUGGESTION') {
+      await candidateRepository.update(payload.candidateId, {
+        approvalCount: { increment: 1 },
+      })
+
+      // Enqueue consensus evaluation job (idempotent via uniqueKey)
+      await backgroundJobRepository.enqueueJob({
+        type: BackgroundJobType.CONSENSUS_EVALUATION,
+        payload: { candidateId: payload.candidateId },
+        uniqueKey: `consensus:${payload.candidateId}`,
+      })
+    }
+
     // Get next candidate
     const nextCandidate = await getNextCandidate()
 
     return {
       nextCandidate,
+      pointsAwarded: pointEvent ? clarityVotePoints : 0,
     }
   })
 
@@ -107,6 +138,18 @@ export const voteNo = authAction
         : Prisma.JsonNull,
     })
 
+    // Award clarity vote points
+    const settings = await setupRepository.getConfiguration()
+    const clarityVotePoints = settings?.clarityVotePoints ?? 1
+
+    const pointEvent = await pointEventRepository.awardPoints({
+      userId: ctx.userId,
+      pointValue: clarityVotePoints,
+      eventType: 'CLARITY_VOTE',
+      sourceCandidateId: payload.candidateId,
+      metadata: { field: candidate.field, resolution: 'NO' },
+    })
+
     if (clarityReport) {
       // Enqueue background job for AI suggestion generation
       // Worker process will poll and process this job
@@ -124,6 +167,7 @@ export const voteNo = authAction
 
     return {
       nextCandidate,
+      pointsAwarded: pointEvent ? clarityVotePoints : 0,
     }
   })
 
