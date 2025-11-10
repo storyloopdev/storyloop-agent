@@ -2,7 +2,6 @@ import NextAuth, { type DefaultSession } from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
 
 import { getWebEnv } from '@shared/env'
-import { authService } from '@shared/services/auth.service'
 
 // Extend the built-in session types
 declare module 'next-auth' {
@@ -35,6 +34,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!credentials?.email || !credentials?.password) {
           return null
         }
+
+        // Dynamic import to avoid bundling argon2 in Edge Runtime (middleware)
+        const { authService } = await import('@shared/services/auth.service')
 
         const user = await authService.authenticateUser(
           credentials.email as string,
