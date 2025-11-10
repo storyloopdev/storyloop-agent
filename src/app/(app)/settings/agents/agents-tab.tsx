@@ -7,8 +7,6 @@ import {
   ActivityIcon,
   CheckCircle2Icon,
   PlayIcon,
-  PowerIcon,
-  PowerOffIcon,
   RefreshCwIcon,
   XCircleIcon,
 } from 'lucide-react'
@@ -23,6 +21,7 @@ import {
   CardTitle,
 } from '@/components/card'
 import { Badge } from '@/components/badge'
+import { Switch } from '@/components/switch'
 
 import {
   toggleAgentEnabled,
@@ -259,6 +258,7 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
             <CardTitle className="text-xs font-medium uppercase tracking-wide text-neutral-500">
               Queue Depth
             </CardTitle>
+            <CardDescription className="text-xs">Jobs waiting to be processed</CardDescription>
           </CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold tabular-nums ${
@@ -268,7 +268,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
             </div>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium uppercase tracking-wide text-neutral-500">
@@ -298,28 +297,20 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
                     </Badge>
                   </div>
                   <CardDescription>
-                    {stat.activeAgents} active • {stat.totalAgents} total workers
+                    {stat.activeAgents} active | {stat.totalAgents} total workers
                   </CardDescription>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleToggleEnabled(stat.type, stat.enabled)}
-                  disabled={isPendingForAgent}
-                  className="gap-2"
-                >
-                  {stat.enabled ? (
-                    <>
-                      <PowerOffIcon className="h-4 w-4" />
-                      Disable
-                    </>
-                  ) : (
-                    <>
-                      <PowerIcon className="h-4 w-4" />
-                      Enable
-                    </>
-                  )}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-neutral-600">
+                    {stat.enabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                  <Switch
+                    checked={stat.enabled}
+                    onCheckedChange={() => handleToggleEnabled(stat.type, stat.enabled)}
+                    disabled={isPendingForAgent}
+                    aria-label={`Toggle ${formatAgentType(stat.type)} agent`}
+                  />
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-6">

@@ -164,7 +164,7 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
               {activeAgents.length} <span className="text-sm text-neutral-500">active</span>
             </p>
             <p className="text-sm text-neutral-600">
-              {processingAgents.length} processing • {offlineAgents.length} offline • {totalAgents}{' '}
+              {processingAgents.length} processing | {offlineAgents.length} offline | {totalAgents}{' '}
               total
             </p>
             <p className="text-xs text-neutral-500">
@@ -210,7 +210,7 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
               {formatDuration(averageProcessingMs)}
             </p>
             <p className="text-sm text-neutral-600">
-              {totalJobsSucceeded.toLocaleString()} succeeded • {totalJobsFailed.toLocaleString()} failed
+              {totalJobsSucceeded.toLocaleString()} succeeded | {totalJobsFailed.toLocaleString()} failed
             </p>
             <p className="text-xs text-neutral-500">
               {totalJobsProcessed.toLocaleString()} jobs processed overall
