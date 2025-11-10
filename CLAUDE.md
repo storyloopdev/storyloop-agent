@@ -93,6 +93,38 @@ The Next.js app uses three route groups to organize pages by authentication stat
    - `/review` - Main clarity review interface (swipe yes/no)
    - `/settings` - Admin-only settings and manual sync trigger
 
+### Route Protection and API Conventions
+
+**Middleware-Based Protection** (`src/middleware.ts`):
+
+All routes are protected by Next.js middleware that enforces authentication and authorization:
+
+- **Public routes**: `/login`, `/register`, `/api/auth/*` - No authentication required
+- **Authenticated routes**: All routes under `(app)` - Requires valid session
+- **Admin-only UI routes**: `/settings/*` - Requires ADMIN role, redirects non-admins to `/review`
+- **Admin-only API routes**: `/api/admin/*` - Requires ADMIN role, returns 401/403 for non-admins
+
+**Route Naming Conventions**:
+
+- **`/settings/*`**: Admin UI pages (Server Components + Client Components)
+  - `/settings/ado` - Azure DevOps configuration
+  - `/settings/agents` - Background worker management
+  - `/settings/users` - User management
+  - Use Server Actions for mutations
+  - Protected by middleware (role check)
+
+- **`/api/admin/*`**: Admin REST API endpoints (for external tools, debugging, or programmatic access)
+  - `/api/admin/jobs` - Job stats, failed jobs, manual processing
+  - Returns JSON responses
+  - Protected by middleware (role check)
+  - Useful for manual testing, debugging, or future integrations
+
+**Security by Convention**:
+- Never manually check `session.user.role === 'ADMIN'` in route handlers
+- All role checks are handled by middleware.ts
+- Server Actions use `adminAction` client for automatic role verification
+- Routes are protected at the infrastructure level, not in business logic
+
 ### Authentication Flow
 
 **NextAuth.js v5** handles all authentication with the following setup:
@@ -340,17 +372,18 @@ The current setup uses ESLint with `eslint-config-next`. No testing framework is
 5. **Repository pattern**: All database access goes through repository classes, never direct Prisma calls in actions/components
 6. **Service layer**: Business logic lives in services, keeping server actions thin (validation → service call → return)
 7. **Authentication**: NextAuth.js v5 with JWT sessions, Argon2 password hashing, role-based access control
-8. **Middleware**: Handles setup redirect, auth guard, and role checks - runs on every request
-9. **Route groups**: Use `(auth)`, `(setup)`, `(app)` to organize pages by authentication state
-10. **Markdown rendering**: Use `react-markdown` with `remark-gfm` for descriptions and acceptance criteria
-11. **Motion and transitions**: Use React's `useTransition` for pending states during server actions
-12. **Azure DevOps API**: Always use Basic auth with Base64-encoded PAT token, handle rate limiting and pagination
-13. **Encryption**: PAT tokens encrypted with AES-256-GCM before storage, encryption key required in environment
-14. **Sync strategy**: Manual sync only (no automatic background jobs in MVP)
-15. **HTML stripping**: ADO fields come as HTML - use `stripHtml()` utility in ado-client.ts
-16. **Upsert logic**: Sync updates existing candidates by `adoWorkItemId`, creates new ones if not found
-17. **Error handling**: Throw errors in safe actions (they're automatically caught and returned as action errors)
-18. **Type safety**: All actions fully typed with Zod schemas, no manual validation or type assertions needed
+8. **Middleware-based protection**: `src/middleware.ts` handles all route guards - NEVER manually check roles in route handlers or API routes
+9. **Route naming**: `/settings/*` for admin UI, `/api/admin/*` for REST API - both protected by middleware role checks
+10. **Route groups**: Use `(auth)`, `(setup)`, `(app)` to organize pages by authentication state
+11. **Markdown rendering**: Use `react-markdown` with `remark-gfm` for descriptions and acceptance criteria
+12. **Motion and transitions**: Use React's `useTransition` for pending states during server actions
+13. **Azure DevOps API**: Always use Basic auth with Base64-encoded PAT token, handle rate limiting and pagination
+14. **Encryption**: PAT tokens encrypted with AES-256-GCM before storage, encryption key required in environment
+15. **Sync strategy**: Manual sync only (no automatic background jobs in MVP)
+16. **HTML stripping**: ADO fields come as HTML - use `stripHtml()` utility in ado-client.ts
+17. **Upsert logic**: Sync updates existing candidates by `adoWorkItemId`, creates new ones if not found
+18. **Error handling**: Throw errors in safe actions (they're automatically caught and returned as action errors)
+19. **Type safety**: All actions fully typed with Zod schemas, no manual validation or type assertions needed
 
 ## Agent Management System
 
