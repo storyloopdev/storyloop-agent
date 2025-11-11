@@ -35,7 +35,7 @@ export default function RegisterClient() {
   const error = result.serverError || result.validationErrors
 
   return (
-    <div className="w-full max-w-lg rounded-lg bg-white p-10 shadow-lg">
+    <div className="w-full max-w-lg rounded-lg bg-white p-10 shadow-lg" suppressHydrationWarning>
       <header className="mb-8 text-center">
         <h1 className="text-2xl font-semibold text-zinc-900">Create the first administrator</h1>
         <p className="mt-2 text-sm text-zinc-500">

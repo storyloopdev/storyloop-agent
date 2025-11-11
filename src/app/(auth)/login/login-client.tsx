@@ -37,7 +37,7 @@ export default function LoginClient() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-lg">
+    <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-lg" suppressHydrationWarning>
       <div className="mb-8 text-center">
         <h1 className="mb-2 text-3xl font-bold text-zinc-900">Welcome to adno</h1>
         <p className="text-zinc-600">Sign in to continue</p>
