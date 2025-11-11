@@ -3,7 +3,7 @@
 import { auth } from '@/lib/auth/config'
 import { setupService } from '@shared/services/setup.service'
 
-import RegisterClient from './register-client'
+import RegisterWrapper from './register-wrapper'
 
 export default async function RegisterPage() {
   const needsOnboarding = await setupService.needsOnboarding()
@@ -18,7 +18,7 @@ export default async function RegisterPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">
-      <RegisterClient />
+      <RegisterWrapper />
     </div>
   )
 }

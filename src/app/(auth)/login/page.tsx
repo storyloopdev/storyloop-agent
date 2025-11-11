@@ -3,7 +3,7 @@
 import { auth } from '@/lib/auth/config'
 import { setupService } from '@shared/services/setup.service'
 
-import LoginClient from './login-client'
+import LoginWrapper from './login-wrapper'
 
 export default async function LoginPage() {
   const needsOnboarding = await setupService.needsOnboarding()
@@ -18,7 +18,7 @@ export default async function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">
-      <LoginClient />
+      <LoginWrapper />
     </div>
   )
 }

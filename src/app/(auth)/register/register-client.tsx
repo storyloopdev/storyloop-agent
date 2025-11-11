@@ -35,7 +35,7 @@ export default function RegisterClient() {
   const error = result.serverError || result.validationErrors
 
   return (
-    <div className="w-full max-w-lg rounded-lg bg-white p-10 shadow-lg" suppressHydrationWarning>
+    <div className="w-full max-w-lg rounded-lg bg-white p-10 shadow-lg">
       <header className="mb-8 text-center">
         <h1 className="text-2xl font-semibold text-zinc-900">Create the first administrator</h1>
         <p className="mt-2 text-sm text-zinc-500">
@@ -49,9 +49,8 @@ export default function RegisterClient() {
           event.preventDefault()
           execute({ name, username, password, passwordConfirm })
         }}
-        suppressHydrationWarning
       >
-        <div suppressHydrationWarning>
+        <div>
           <label htmlFor="name" className="mb-1 block text-sm font-medium text-zinc-700">
             Full name
           </label>
@@ -71,7 +70,7 @@ export default function RegisterClient() {
           )}
         </div>
 
-        <div suppressHydrationWarning>
+        <div>
           <label htmlFor="username" className="mb-1 block text-sm font-medium text-zinc-700">
             Username
           </label>
@@ -91,8 +90,8 @@ export default function RegisterClient() {
           )}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2" suppressHydrationWarning>
-          <div suppressHydrationWarning>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
             <label htmlFor="password" className="mb-1 block text-sm font-medium text-zinc-700">
               Password
             </label>
@@ -111,7 +110,7 @@ export default function RegisterClient() {
               <p className="mt-1 text-xs text-red-600">{result.validationErrors.password._errors?.[0]}</p>
             )}
           </div>
-          <div suppressHydrationWarning>
+          <div>
             <label htmlFor="passwordConfirm" className="mb-1 block text-sm font-medium text-zinc-700">
               Confirm password
             </label>

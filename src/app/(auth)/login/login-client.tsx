@@ -37,14 +37,14 @@ export default function LoginClient() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-lg" suppressHydrationWarning>
+    <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-lg">
       <div className="mb-8 text-center">
         <h1 className="mb-2 text-3xl font-bold text-zinc-900">Welcome to adno</h1>
         <p className="text-zinc-600">Sign in to continue</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4" suppressHydrationWarning>
-        <div suppressHydrationWarning>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
             Email
           </label>
@@ -60,7 +60,7 @@ export default function LoginClient() {
         />
         </div>
 
-        <div suppressHydrationWarning>
+        <div>
           <label htmlFor="password" className="mb-1 block text-sm font-medium text-zinc-700">
             Password
           </label>
