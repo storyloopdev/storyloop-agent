@@ -10,6 +10,7 @@ import { register } from './actions'
 export default function RegisterClient() {
   const router = useRouter()
   const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
@@ -21,7 +22,7 @@ export default function RegisterClient() {
     onSuccess: async ({ data }) => {
       if (data?.success) {
         await signIn('credentials', {
-          email,
+          usernameOrEmail: username,
           password,
           redirect: false,
         })
@@ -47,7 +48,7 @@ export default function RegisterClient() {
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
-          execute({ name, email, password, passwordConfirm })
+          execute({ name, username, email, password, passwordConfirm })
         }}
       >
         <div>
@@ -67,6 +68,26 @@ export default function RegisterClient() {
           />
           {result.validationErrors?.name && (
             <p className="mt-1 text-xs text-red-600">{result.validationErrors.name._errors?.[0]}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="username" className="mb-1 block text-sm font-medium text-zinc-700">
+            Username
+          </label>
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            required
+            disabled={isLoading}
+            className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
+            placeholder="admin"
+          />
+          {result.validationErrors?.username && (
+            <p className="mt-1 text-xs text-red-600">{result.validationErrors.username._errors?.[0]}</p>
           )}
         </div>
 

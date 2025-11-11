@@ -32,14 +32,21 @@ export class AuthService {
    * First user automatically becomes admin
    */
   async registerUser(data: {
+    username: string
     email: string
     name?: string
     password: string
   }): Promise<Omit<User, 'passwordHash'>> {
-    // Check if user already exists
-    const existing = await userRepository.findByEmail(data.email)
-    if (existing) {
-      throw new Error('User with this email already exists')
+    // Check if username already exists
+    const existingUsername = await userRepository.findByUsername(data.username)
+    if (existingUsername) {
+      throw new Error('Username already taken')
+    }
+
+    // Check if email already exists
+    const existingEmail = await userRepository.findByEmail(data.email)
+    if (existingEmail) {
+      throw new Error('Email already in use')
     }
 
     // Hash password
@@ -47,6 +54,7 @@ export class AuthService {
 
     // Create user (first user becomes admin automatically)
     const user = await userRepository.create({
+      username: data.username,
       email: data.email,
       name: data.name,
       passwordHash,
@@ -59,10 +67,20 @@ export class AuthService {
   }
 
   /**
-   * Authenticates a user with email and password
+   * Authenticates a user with username/email and password
+   * Accepts either username OR email (Gitea pattern)
    */
-  async authenticateUser(email: string, password: string): Promise<Omit<User, 'passwordHash'> | null> {
-    const user = await userRepository.findByEmail(email)
+  async authenticateUser(usernameOrEmail: string, password: string): Promise<Omit<User, 'passwordHash'> | null> {
+    // Try to find by email first (if it looks like an email)
+    let user = usernameOrEmail.includes('@')
+      ? await userRepository.findByEmail(usernameOrEmail)
+      : null
+
+    // If not found by email, try username
+    if (!user) {
+      user = await userRepository.findByUsername(usernameOrEmail)
+    }
+
     if (!user) {
       return null
     }

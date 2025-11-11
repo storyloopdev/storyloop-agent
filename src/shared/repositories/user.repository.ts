@@ -14,6 +14,17 @@ export class UserRepository extends BaseRepository {
   }
 
   /**
+   * Gets user by username
+   */
+  async findByUsername(username: string): Promise<User | null> {
+    return this.execute(async () => {
+      return await this.prisma!.user.findUnique({
+        where: { username },
+      })
+    })
+  }
+
+  /**
    * Gets user by email
    */
   async findByEmail(email: string): Promise<User | null> {
@@ -40,6 +51,7 @@ export class UserRepository extends BaseRepository {
    * If this is the first user, they become an admin
    */
   async create(data: {
+    username: string
     email: string
     name?: string
     passwordHash: string

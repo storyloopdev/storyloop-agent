@@ -109,6 +109,7 @@ model Agent {
 
 model User {
   id            String       @id @default(cuid())
+  username      String       @unique
   email         String       @unique
   name          String?
   passwordHash  String
@@ -119,6 +120,7 @@ model User {
   pointEvents   PointEvent[]
 
   @@index([email])
+  @@index([username])
 }
 
 model Session {

@@ -27,11 +27,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     Credentials({
       name: 'credentials',
       credentials: {
-        email: { label: 'Email', type: 'email' },
+        usernameOrEmail: { label: 'Username or Email', type: 'text' },
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        if (!credentials?.usernameOrEmail || !credentials?.password) {
           return null
         }
 
@@ -39,7 +39,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const { authService } = await import('@shared/services/auth.service')
 
         const user = await authService.authenticateUser(
-          credentials.email as string,
+          credentials.usernameOrEmail as string,
           credentials.password as string
         )
 

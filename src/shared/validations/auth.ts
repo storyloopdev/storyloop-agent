@@ -2,10 +2,17 @@ import { z } from 'zod'
 
 /**
  * Registration schema for first admin account
- * Uses email for consistent authentication experience
+ * Follows Gitea pattern: collects both username and email
  */
 export const RegisterSchema = z
   .object({
+    username: z
+      .string()
+      .min(3, 'Username must be at least 3 characters')
+      .max(50, 'Username must be less than 50 characters')
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens')
+      .trim()
+      .toLowerCase(),
     email: z
       .string()
       .email('Please enter a valid email address')
@@ -33,7 +40,7 @@ export const RegisterSchema = z
   })
 
 export const LoginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
+  usernameOrEmail: z.string().min(1, 'Username or email is required'),
   password: z.string().min(1, 'Password is required'),
 })
 

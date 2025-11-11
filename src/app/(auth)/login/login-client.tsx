@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 
 export default function LoginClient() {
   const router = useRouter()
-  const [email, setEmail] = useState('')
+  const [usernameOrEmail, setUsernameOrEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -18,13 +18,13 @@ export default function LoginClient() {
 
     try {
       const result = await signIn('credentials', {
-        email,
+        usernameOrEmail,
         password,
         redirect: false,
       })
 
       if (result?.error) {
-        setError('Invalid email or password')
+        setError('Invalid username/email or password')
       } else if (result?.ok) {
         router.push('/review')
         router.refresh()
@@ -45,17 +45,17 @@ export default function LoginClient() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
-            Email
+          <label htmlFor="usernameOrEmail" className="mb-1 block text-sm font-medium text-zinc-700">
+            Username or Email
           </label>
           <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          id="usernameOrEmail"
+          type="text"
+          value={usernameOrEmail}
+          onChange={(event) => setUsernameOrEmail(event.target.value)}
           required
           className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
-          placeholder="you@example.com"
+          placeholder="admin or you@example.com"
           disabled={isLoading}
         />
         </div>
