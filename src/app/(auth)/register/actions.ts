@@ -11,7 +11,7 @@ export const register = publicAction.schema(RegisterSchema).action(async ({ pars
   }
 
   const user = await authService.registerUser({
-    email: data.username,
+    email: data.email,
     name: data.name,
     password: data.password,
   })

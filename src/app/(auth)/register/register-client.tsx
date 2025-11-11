@@ -10,7 +10,7 @@ import { register } from './actions'
 export default function RegisterClient() {
   const router = useRouter()
   const [name, setName] = useState('')
-  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -21,7 +21,7 @@ export default function RegisterClient() {
     onSuccess: async ({ data }) => {
       if (data?.success) {
         await signIn('credentials', {
-          username,
+          email,
           password,
           redirect: false,
         })
@@ -47,7 +47,7 @@ export default function RegisterClient() {
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
-          execute({ name, username, password, passwordConfirm })
+          execute({ name, email, password, passwordConfirm })
         }}
       >
         <div>
@@ -71,22 +71,22 @@ export default function RegisterClient() {
         </div>
 
         <div>
-          <label htmlFor="username" className="mb-1 block text-sm font-medium text-zinc-700">
-            Username
+          <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
+            Email
           </label>
           <input
-            id="username"
-            type="text"
-            autoComplete="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
             required
             disabled={isLoading}
             className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
-            placeholder="admin"
+            placeholder="admin@example.com"
           />
-          {result.validationErrors?.username && (
-            <p className="mt-1 text-xs text-red-600">{result.validationErrors.username._errors?.[0]}</p>
+          {result.validationErrors?.email && (
+            <p className="mt-1 text-xs text-red-600">{result.validationErrors.email._errors?.[0]}</p>
           )}
         </div>
 

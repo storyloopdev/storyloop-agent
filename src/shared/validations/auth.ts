@@ -1,17 +1,18 @@
 import { z } from 'zod'
 
 /**
- * Registration schema for break-glass admin account
- * No email required - this is a simple username/password setup
+ * Registration schema for first admin account
+ * Uses email for consistent authentication experience
  */
 export const RegisterSchema = z
   .object({
-    username: z
+    email: z
       .string()
-      .min(3, 'Username must be at least 3 characters')
-      .max(50, 'Username must be less than 50 characters')
-      .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens')
-      .trim(),
+      .email('Please enter a valid email address')
+      .min(3, 'Email must be at least 3 characters')
+      .max(100, 'Email must be less than 100 characters')
+      .trim()
+      .toLowerCase(),
     name: z
       .string()
       .min(2, 'Name must be at least 2 characters')
@@ -32,7 +33,7 @@ export const RegisterSchema = z
   })
 
 export const LoginSchema = z.object({
-  username: z.string().min(1, 'Username is required'),
+  email: z.string().email('Please enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
 })
 
