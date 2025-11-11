@@ -51,7 +51,7 @@ export default function RegisterClient() {
         }}
         suppressHydrationWarning
       >
-        <div>
+        <div suppressHydrationWarning>
           <label htmlFor="name" className="mb-1 block text-sm font-medium text-zinc-700">
             Full name
           </label>
@@ -71,7 +71,7 @@ export default function RegisterClient() {
           )}
         </div>
 
-        <div>
+        <div suppressHydrationWarning>
           <label htmlFor="username" className="mb-1 block text-sm font-medium text-zinc-700">
             Username
           </label>
@@ -91,8 +91,8 @@ export default function RegisterClient() {
           )}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
+        <div className="grid gap-4 md:grid-cols-2" suppressHydrationWarning>
+          <div suppressHydrationWarning>
             <label htmlFor="password" className="mb-1 block text-sm font-medium text-zinc-700">
               Password
             </label>
@@ -111,7 +111,7 @@ export default function RegisterClient() {
               <p className="mt-1 text-xs text-red-600">{result.validationErrors.password._errors?.[0]}</p>
             )}
           </div>
-          <div>
+          <div suppressHydrationWarning>
             <label htmlFor="passwordConfirm" className="mb-1 block text-sm font-medium text-zinc-700">
               Confirm password
             </label>

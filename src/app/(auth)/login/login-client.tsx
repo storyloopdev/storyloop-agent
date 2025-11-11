@@ -44,7 +44,7 @@ export default function LoginClient() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4" suppressHydrationWarning>
-        <div>
+        <div suppressHydrationWarning>
           <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
             Email
           </label>
@@ -60,7 +60,7 @@ export default function LoginClient() {
         />
         </div>
 
-        <div>
+        <div suppressHydrationWarning>
           <label htmlFor="password" className="mb-1 block text-sm font-medium text-zinc-700">
             Password
           </label>
