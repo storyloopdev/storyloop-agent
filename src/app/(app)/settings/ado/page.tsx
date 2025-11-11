@@ -13,7 +13,7 @@ export default async function ADOSettingsPage() {
 
   return (
     <section className="bg-neutral-50">
-      <div className="mx-auto max-w-2xl space-y-8 px-6 py-8">
+      <div className="mx-auto w-full max-w-6xl space-y-8">
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-neutral-900">Azure DevOps</h1>
           <p className="text-sm text-neutral-500">

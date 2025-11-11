@@ -150,11 +150,12 @@ export const updateConnection = adminAction
  */
 const CreateUserSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100, 'Name too long'),
-  email: z.string().email('Invalid email address'),
-  password: z
+  username: z
     .string()
-    .min(8, 'Password must be at least 8 characters')
-    .max(72, 'Password too long'),
+    .min(2, 'Username must be at least 2 characters')
+    .max(50, 'Username too long')
+    .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens'),
+  email: z.string().email('Invalid email address'),
   role: z.enum(['USER', 'ADMIN']),
 })
 
@@ -163,30 +164,58 @@ const CreateUserSchema = z.object({
  * Admin-only action
  */
 export const createUser = adminAction.schema(CreateUserSchema).action(async ({ parsedInput: data }) => {
-  // Check if user already exists
-  const existing = await userRepository.findByEmail(data.email)
-  if (existing) {
+  // Check if user already exists by email
+  const existingEmail = await userRepository.findByEmail(data.email)
+  if (existingEmail) {
     throw new Error('User with this email already exists')
   }
 
-  // Hash password
-  const passwordHash = await authService.hashPassword(data.password)
+  // Check if username already exists
+  const existingUsername = await userRepository.findByUsername(data.username)
+  if (existingUsername) {
+    throw new Error('User with this username already exists')
+  }
 
   // Create user with specified role using Prisma directly (to bypass first-user auto-admin logic)
+  // User is created WITHOUT a password - they'll set it via invitation link
   const { prisma } = await import('@shared/db')
   const user = await prisma.user.create({
     data: {
+      username: data.username,
       email: data.email,
       name: data.name,
-      passwordHash,
+      passwordHash: null, // No password yet - user will set via invitation
+      emailVerified: false, // Not verified until they accept invitation
       role: data.role as UserRole,
     },
   })
+
+  // Generate invitation token (7 day expiry for invitations)
+  const crypto = await import('crypto')
+  const invitationToken = crypto.randomBytes(32).toString('hex')
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days for invitation
+
+  // Set invitation token in database (reusing email verification token field)
+  await userRepository.setEmailVerificationToken(user.id, invitationToken, expiresAt)
+
+  // Send invitation email
+  try {
+    const { emailService } = await import('@shared/services/email.service')
+    await emailService.sendInvitationEmail({
+      to: user.email,
+      name: user.name || user.username,
+      inviteLink: `${process.env.NEXTAUTH_URL}/invite?token=${invitationToken}`,
+    })
+  } catch (emailError) {
+    console.error('Failed to send invitation email:', emailError)
+    // Don't fail user creation if email fails, but log it
+  }
 
   return {
     success: true,
     user: {
       id: user.id,
+      username: user.username,
       email: user.email,
       name: user.name,
       role: user.role,
@@ -204,9 +233,13 @@ export const listUsers = adminAction.action(async () => {
   // Remove password hashes from response
   const safeUsers = users.map(user => ({
     id: user.id,
+    username: user.username,
     email: user.email,
     name: user.name,
     role: user.role,
+    emailVerified: user.emailVerified,
+    lastActiveAt: user.lastActiveAt,
+    isActive: user.isActive,
     createdAt: user.createdAt,
   }))
 
@@ -237,6 +270,46 @@ export const updateUserRole = adminAction
         name: user.name,
         role: user.role,
       },
+    }
+  })
+
+/**
+ * Deletes a user
+ * Admin-only action with safety checks
+ */
+const DeleteUserSchema = z.object({
+  userId: z.string(),
+})
+
+export const deleteUser = adminAction
+  .schema(DeleteUserSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Safety check: Prevent self-deletion
+    if (data.userId === ctx.userId) {
+      throw new Error('You cannot delete your own account')
+    }
+
+    // Check if user exists
+    const userToDelete = await userRepository.findById(data.userId)
+    if (!userToDelete) {
+      throw new Error('User not found')
+    }
+
+    // Safety check: Prevent deletion of last admin
+    if (userToDelete.role === 'ADMIN') {
+      const allUsers = await userRepository.findAll()
+      const adminCount = allUsers.filter(u => u.role === 'ADMIN').length
+      if (adminCount === 1) {
+        throw new Error('Cannot delete the last admin user')
+      }
+    }
+
+    // Delete the user
+    await userRepository.delete(data.userId)
+
+    return {
+      success: true,
+      message: 'User deleted successfully',
     }
   })
 

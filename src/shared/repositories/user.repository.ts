@@ -91,6 +91,92 @@ export class UserRepository extends BaseRepository {
       })
     })
   }
+
+  /**
+   * Deletes a user
+   */
+  async delete(userId: string): Promise<void> {
+    return this.execute(async () => {
+      await this.prisma!.user.delete({
+        where: { id: userId },
+      })
+    })
+  }
+
+  /**
+   * Updates user's last active timestamp
+   */
+  async updateLastActive(userId: string): Promise<void> {
+    return this.execute(async () => {
+      await this.prisma!.user.update({
+        where: { id: userId },
+        data: { lastActiveAt: new Date() },
+      })
+    })
+  }
+
+  /**
+   * Sets email verification token for a user
+   */
+  async setEmailVerificationToken(
+    userId: string,
+    token: string,
+    expiresAt: Date
+  ): Promise<void> {
+    return this.execute(async () => {
+      await this.prisma!.user.update({
+        where: { id: userId },
+        data: {
+          emailVerificationToken: token,
+          emailVerificationExpires: expiresAt,
+        },
+      })
+    })
+  }
+
+  /**
+   * Finds user by email verification token
+   */
+  async findByVerificationToken(token: string): Promise<User | null> {
+    return this.execute(async () => {
+      return await this.prisma!.user.findUnique({
+        where: { emailVerificationToken: token },
+      })
+    })
+  }
+
+  /**
+   * Marks user's email as verified
+   */
+  async verifyEmail(userId: string): Promise<void> {
+    return this.execute(async () => {
+      await this.prisma!.user.update({
+        where: { id: userId },
+        data: {
+          emailVerified: true,
+          emailVerificationToken: null,
+          emailVerificationExpires: null,
+        },
+      })
+    })
+  }
+
+  /**
+   * Sets user's password and marks email as verified (for invitation acceptance)
+   */
+  async setPasswordAndVerify(userId: string, passwordHash: string): Promise<void> {
+    return this.execute(async () => {
+      await this.prisma!.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          emailVerified: true,
+          emailVerificationToken: null,
+          emailVerificationExpires: null,
+        },
+      })
+    })
+  }
 }
 
 // Export singleton instance
