@@ -49,6 +49,7 @@ export default function RegisterClient() {
           event.preventDefault()
           execute({ name, username, password, passwordConfirm })
         }}
+        suppressHydrationWarning
       >
         <div>
           <label htmlFor="name" className="mb-1 block text-sm font-medium text-zinc-700">

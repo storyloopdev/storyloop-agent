@@ -43,7 +43,7 @@ export default function LoginClient() {
         <p className="text-zinc-600">Sign in to continue</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" suppressHydrationWarning>
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
             Email
