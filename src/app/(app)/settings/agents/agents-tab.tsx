@@ -56,11 +56,26 @@ interface AgentsTabProps {
 const formatAgentType = (type: AgentType): string => {
   switch (type) {
     case 'CLARITY_SUGGESTION':
-      return 'Clarity Suggestion'
+      return 'AI Writing Assistant'
     case 'ADO_SYNC':
-      return 'ADO Sync'
+      return 'Work Item Importer'
+    case 'CONSENSUS_EVALUATION':
+      return 'Approval Tracker'
     default:
       return type
+  }
+}
+
+const getAgentDescription = (type: AgentType): string => {
+  switch (type) {
+    case 'CLARITY_SUGGESTION':
+      return 'Analyzes work items with low clarity scores and generates AI-powered improvements for titles, descriptions, and acceptance criteria.'
+    case 'ADO_SYNC':
+      return 'Synchronizes work items from your Azure DevOps project to the local database, keeping your review queue up-to-date.'
+    case 'CONSENSUS_EVALUATION':
+      return 'Monitors voting activity on AI suggestions, tracks consensus thresholds, and awards points to reviewers for approved suggestions.'
+    default:
+      return 'No description available'
   }
 }
 
@@ -289,14 +304,17 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
           <Card key={stat.type}>
             <CardHeader>
               <div className="flex items-start justify-between">
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
                     <CardTitle>{formatAgentType(stat.type)}</CardTitle>
                     <Badge variant={stat.enabled ? 'default' : 'secondary'}>
                       {stat.enabled ? 'Enabled' : 'Disabled'}
                     </Badge>
                   </div>
-                  <CardDescription>
+                  <p className="text-sm text-neutral-600">
+                    {getAgentDescription(stat.type)}
+                  </p>
+                  <CardDescription className="text-xs">
                     {stat.activeAgents} active | {stat.totalAgents} total workers
                   </CardDescription>
                 </div>

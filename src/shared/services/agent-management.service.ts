@@ -3,8 +3,6 @@ import type { AgentType, BackgroundJobType, Prisma } from '@prisma/client'
 import { agentRepository } from '../repositories/agent.repository'
 import { backgroundJobRepository } from '../repositories/background-job.repository'
 
-const SUPPORTED_AGENT_TYPES: AgentType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC']
-
 export class AgentManagementService {
   /**
    * Get comprehensive dashboard stats for all agent types
@@ -37,8 +35,9 @@ export class AgentManagementService {
       })
     })
 
+    // Show all agent types that have registered or have jobs in the queue
     const allTypes = Array.from(
-      new Set<AgentType>([...SUPPORTED_AGENT_TYPES, ...agentStats.map((stat) => stat.type)]),
+      new Set<AgentType>([...agentStats.map((stat) => stat.type)]),
     )
 
     return allTypes.map((type) => {

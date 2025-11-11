@@ -11,16 +11,31 @@ import { agentManagementService } from '@shared/services/agent-management.servic
 
 export const dynamic = 'force-dynamic'
 
-const SUPPORTED_AGENT_TYPES: AgentType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC']
+const VALID_AGENT_TYPES: AgentType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']
 
 const formatAgentType = (type: AgentType): string => {
   switch (type) {
     case 'CLARITY_SUGGESTION':
-      return 'Clarity Suggestion'
+      return 'AI Writing Assistant'
     case 'ADO_SYNC':
-      return 'ADO Sync'
+      return 'Work Item Importer'
+    case 'CONSENSUS_EVALUATION':
+      return 'Approval Tracker'
     default:
       return type
+  }
+}
+
+const getAgentDescription = (type: AgentType): string => {
+  switch (type) {
+    case 'CLARITY_SUGGESTION':
+      return 'Analyzes work items with low clarity scores and generates AI-powered improvements for titles, descriptions, and acceptance criteria.'
+    case 'ADO_SYNC':
+      return 'Synchronizes work items from your Azure DevOps project to the local database, keeping your review queue up-to-date.'
+    case 'CONSENSUS_EVALUATION':
+      return 'Monitors voting activity on AI suggestions, tracks consensus thresholds, and awards points to reviewers for approved suggestions.'
+    default:
+      return 'No description available'
   }
 }
 
@@ -82,7 +97,7 @@ const formatJobStatus = (job: BackgroundJob) => {
 }
 
 const isValidAgentType = (value: string): value is AgentType => {
-  return SUPPORTED_AGENT_TYPES.includes(value as AgentType)
+  return VALID_AGENT_TYPES.includes(value as AgentType)
 }
 
 interface AgentDetailsPageProps {
@@ -134,15 +149,18 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
   return (
     <section className="space-y-6">
       <header className="flex flex-col gap-4 border-b border-neutral-200 pb-6 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <ActivityIcon className="h-5 w-5 text-neutral-500" />
             <h1 className="text-xl font-semibold text-neutral-900">
-              {formatAgentType(type)} Agent Details
+              {formatAgentType(type)}
             </h1>
             <Badge variant="secondary">{type}</Badge>
           </div>
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-neutral-600">
+            {getAgentDescription(type)}
+          </p>
+          <p className="text-xs text-neutral-500">
             Monitor worker health, queue metrics, and recent job activity for this agent type.
           </p>
         </div>
