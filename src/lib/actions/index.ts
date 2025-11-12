@@ -10,6 +10,42 @@ import { getCurrentOrganizationId } from '@/lib/organization/context'
 export const publicAction = createSafeActionClient()
 
 /**
+ * Authenticated action client without organization requirement
+ * Use for: profile completion, organization creation (before user has an org)
+ */
+export const authActionNoOrg = createSafeActionClient().use(async ({ next }) => {
+  const supabase = await createServerSupabaseClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    throw new Error('Unauthorized')
+  }
+
+  const role = getUserRole(user)
+  const metadata = user.user_metadata as {
+    name?: string
+    username?: string
+    role?: 'USER' | 'ADMIN'
+  }
+
+  return next({
+    ctx: {
+      userId: user.id,
+      user: {
+        id: user.id,
+        email: user.email || '',
+        username: metadata?.username || '',
+        name: metadata?.name || '',
+        role: role,
+      },
+      session: { user },
+    },
+  })
+})
+
+/**
  * Authenticated action client (requires valid Supabase session and organization context)
  * Use for: general user actions
  */
