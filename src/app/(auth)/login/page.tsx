@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server'
 
 import LoginWrapper from './login-wrapper'
 import { OAuthButtons } from './oauth-buttons'
+import { ErrorDisplayWrapper } from './error-display-wrapper'
 
 export default async function LoginPage() {
   // Check if already logged in
@@ -22,6 +23,9 @@ export default async function LoginPage() {
             Multi-tenant clarity review platform
           </p>
         </div>
+
+        {/* Error Display */}
+        <ErrorDisplayWrapper />
 
         {/* OAuth Buttons */}
         <OAuthButtons />

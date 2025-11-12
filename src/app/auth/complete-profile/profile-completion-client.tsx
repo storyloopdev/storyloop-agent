@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
+import { Alert, AlertDescription, AlertTitle } from '@/components/alert'
+import { AlertCircle } from 'lucide-react'
 import { completeProfile } from './actions'
 
 interface Props {
@@ -81,9 +83,11 @@ export function ProfileCompletionClient({ user }: Props) {
         </div>
 
         {error && (
-          <div className="rounded bg-red-50 p-3 text-sm text-red-600">
-            {error}
-          </div>
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Profile update failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
         <Button type="submit" className="w-full" disabled={isPending}>

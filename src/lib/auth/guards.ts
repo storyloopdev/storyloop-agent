@@ -138,20 +138,20 @@ export async function getSessionWithAdminCheck(): Promise<{
 }
 
 /**
- * Require Azure DevOps setup completion in server components
+ * Require setup completion in server components
  *
- * Checks if Azure DevOps is configured for the current organization. If not configured:
- * - Admins are redirected to /settings/ado
+ * Checks if all required setup steps are complete for the current organization. If not complete:
+ * - Admins are redirected to /onboarding
  * - Non-admins are allowed to proceed (they'll see messages on pages that need setup)
  *
- * @param options.allowBypassRoutes - Routes that should bypass this check (e.g., ['/settings/ado'])
+ * @param options.allowBypassRoutes - Routes that should bypass this check (e.g., ['/onboarding', '/settings'])
  * @returns AuthSession if setup is complete or user is non-admin
- * @throws Redirects admins to /settings/ado if setup is not complete
+ * @throws Redirects admins to /onboarding if setup is not complete
  *
  * @example
  * ```typescript
  * export default async function ReviewPage() {
- *   const session = await requireSetupCompletion({ allowBypassRoutes: ['/settings/ado'] })
+ *   const session = await requireSetupCompletion({ allowBypassRoutes: ['/onboarding'] })
  *   // ... proceed
  * }
  * ```
@@ -166,7 +166,7 @@ export async function requireSetupCompletion(options?: {
     redirect('/login')
   }
 
-  // Allow bypass routes (like /settings/ado) to proceed without setup check
+  // Allow bypass routes (like /onboarding, /settings) to proceed without setup check
   if (
     options?.currentPath &&
     options?.allowBypassRoutes?.some((route) => options.currentPath?.startsWith(route))
@@ -174,19 +174,12 @@ export async function requireSetupCompletion(options?: {
     return session
   }
 
-  // Check if ADO is configured for this organization
-  const supabase = await createServerSupabaseClient()
-  const { data: org } = await supabase
-    .from('organizations')
-    .select('ado_organization, ado_project, ado_pat_token_encrypted')
-    .eq('id', session.organizationId)
-    .single()
+  // Check if setup is complete using the new setup status system
+  const { isSetupComplete } = await import('@/lib/onboarding/status')
+  const setupComplete = await isSetupComplete(session.organizationId)
 
-  const isADOConfigured =
-    org && org.ado_organization && org.ado_project && org.ado_pat_token_encrypted
-
-  if (!isADOConfigured && session.role === 'ADMIN') {
-    redirect('/settings/ado')
+  if (!setupComplete && session.role === 'ADMIN') {
+    redirect('/onboarding')
   }
 
   // Non-admins are allowed to proceed - pages will show appropriate messages

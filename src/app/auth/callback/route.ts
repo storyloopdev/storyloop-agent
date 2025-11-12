@@ -11,6 +11,20 @@ import { listUserOrganizations } from '@/lib/db/queries/organizations'
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
+  const error = requestUrl.searchParams.get('error')
+  const errorDescription = requestUrl.searchParams.get('error_description')
+
+  // Handle OAuth provider errors/rejections
+  if (error) {
+    console.error('OAuth provider error:', { error, errorDescription })
+
+    // Map provider errors to user-friendly error codes
+    // Note: Hash fragment details are handled client-side in AuthErrorDisplay component
+    const errorCode = error === 'access_denied' ? 'user_cancelled' : 'oauth_error'
+    const errorParams = new URLSearchParams({ error: errorCode })
+
+    return NextResponse.redirect(new URL(`/login?${errorParams}`, requestUrl.origin))
+  }
 
   if (code) {
     const cookieStore = await cookies()
@@ -33,18 +47,30 @@ export async function GET(request: Request) {
     )
 
     // Exchange code for session
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
 
-    if (error) {
-      console.error('OAuth callback error:', error)
-      return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
+    if (exchangeError) {
+      console.error('OAuth code exchange error:', exchangeError)
+
+      // Specific error mapping for better user feedback
+      let errorCode = 'auth_failed'
+      const errorMessage = exchangeError.message?.toLowerCase() || ''
+      
+      if (errorMessage.includes('database error') || errorMessage.includes('database') || errorMessage.includes('saving')) {
+        errorCode = 'database_error'
+      } else if (errorMessage.includes('network') || errorMessage.includes('connection')) {
+        errorCode = 'network_error'
+      }
+
+      return NextResponse.redirect(new URL(`/login?error=${errorCode}`, requestUrl.origin))
     }
 
     // Get user to check if profile is complete
     const { data: { user } } = await supabase.auth.getUser()
 
     if (!user) {
-      return NextResponse.redirect(new URL('/login?error=no_user', requestUrl.origin))
+      console.error('OAuth: No user found after code exchange')
+      return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
     }
 
     // Check if profile is complete (has username and name)
