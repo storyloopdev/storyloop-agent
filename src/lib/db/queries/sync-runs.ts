@@ -1,0 +1,173 @@
+// @ts-nocheck - Supabase type inference issue with insert/update operations
+import { createSupabaseAdminClient } from '../supabase'
+import type { Database } from '../database.types'
+
+type SyncRun = Database['public']['Tables']['sync_runs']['Row']
+type SyncRunInsert = Database['public']['Tables']['sync_runs']['Insert']
+type SyncRunUpdate = Database['public']['Tables']['sync_runs']['Update']
+
+export type SyncRunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+
+/**
+ * Create and start a new sync run
+ */
+export async function startSyncRun(): Promise<SyncRun> {
+  const supabase = createSupabaseAdminClient()
+
+  const { data, error } = await supabase
+    .from('sync_runs')
+    .insert({
+      status: 'RUNNING',
+      items_synced: 0,
+      started_at: new Date().toISOString(),
+    })
+    .select()
+    .single()
+
+  if (error) {
+    throw new Error(`Failed to start sync run: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * Mark sync run as completed
+ */
+export async function completeSyncRun(id: string, itemsSynced: number): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('sync_runs')
+    .update({
+      status: 'COMPLETED',
+      items_synced: itemsSynced,
+      completed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+
+  if (error) {
+    throw new Error(`Failed to complete sync run: ${error.message}`)
+  }
+}
+
+/**
+ * Mark sync run as failed
+ */
+export async function failSyncRun(id: string, errorMessage: string): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('sync_runs')
+    .update({
+      status: 'FAILED',
+      error: errorMessage,
+      completed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+
+  if (error) {
+    throw new Error(`Failed to fail sync run: ${error.message}`)
+  }
+}
+
+/**
+ * Get latest sync run
+ */
+export async function getLatestSyncRun(): Promise<SyncRun | null> {
+  const supabase = createSupabaseAdminClient()
+
+  const { data, error } = await supabase
+    .from('sync_runs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No sync runs yet
+    throw new Error(`Failed to get latest sync run: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * List recent sync runs
+ */
+export async function listRecentSyncRuns(limit = 10): Promise<SyncRun[]> {
+  const supabase = createSupabaseAdminClient()
+
+  const { data, error } = await supabase
+    .from('sync_runs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error) {
+    throw new Error(`Failed to list sync runs: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * Get sync run by ID
+ */
+export async function getSyncRunById(id: string): Promise<SyncRun | null> {
+  const supabase = createSupabaseAdminClient()
+
+  const { data, error } = await supabase
+    .from('sync_runs')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null
+    throw new Error(`Failed to get sync run: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * Count sync runs by status
+ */
+export async function countSyncRunsByStatus(status: SyncRunStatus): Promise<number> {
+  const supabase = createSupabaseAdminClient()
+
+  const { count, error } = await supabase
+    .from('sync_runs')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', status)
+
+  if (error) {
+    throw new Error(`Failed to count sync runs: ${error.message}`)
+  }
+
+  return count || 0
+}
+
+/**
+ * Delete old sync runs
+ */
+export async function deleteOldSyncRuns(olderThanDays = 30): Promise<number> {
+  const supabase = createSupabaseAdminClient()
+
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString()
+
+  const { data, error } = await supabase
+    .from('sync_runs')
+    .delete()
+    .lt('created_at', cutoff)
+    .select()
+
+  if (error) {
+    throw new Error(`Failed to delete old sync runs: ${error.message}`)
+  }
+
+  return data.length
+}

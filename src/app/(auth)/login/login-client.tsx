@@ -1,15 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
 
-export default function LoginClient() {
+export function LoginClient() {
   const router = useRouter()
-  const [usernameOrEmail, setUsernameOrEmail] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const supabase = createClient()
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -17,21 +18,37 @@ export default function LoginClient() {
     setIsLoading(true)
 
     try {
-      const result = await signIn('credentials', {
-        usernameOrEmail,
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email,
         password,
-        redirect: false,
       })
 
-      if (result?.error) {
-        setError('Invalid username/email or password')
-      } else if (result?.ok) {
+      if (signInError) {
+        setError('Invalid email or password')
+        setIsLoading(false)
+        return
+      }
+
+      if (data.user) {
+        // Check if user exists in database
+        const response = await fetch('/api/auth/sync-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: data.user.id }),
+        })
+
+        if (!response.ok) {
+          setError('Account setup incomplete. Please contact your administrator.')
+          await supabase.auth.signOut()
+          setIsLoading(false)
+          return
+        }
+
         router.push('/review')
         router.refresh()
       }
     } catch {
       setError('An unexpected error occurred')
-    } finally {
       setIsLoading(false)
     }
   }
@@ -45,19 +62,19 @@ export default function LoginClient() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="usernameOrEmail" className="mb-1 block text-sm font-medium text-zinc-700">
-            Username or Email
+          <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
+            Email
           </label>
           <input
-          id="usernameOrEmail"
-          type="text"
-          value={usernameOrEmail}
-          onChange={(event) => setUsernameOrEmail(event.target.value)}
-          required
-          className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
-          placeholder="admin or you@example.com"
-          disabled={isLoading}
-        />
+            id="email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
+            placeholder="you@example.com"
+            disabled={isLoading}
+          />
         </div>
 
         <div>

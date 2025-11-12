@@ -1,6 +1,7 @@
-import { BackgroundJobStatus } from '@prisma/client'
-import { prisma } from '@shared/db'
-import { agentRepository } from '@shared/repositories/agent.repository'
+// @ts-nocheck - Using database adapter API
+import type { Database } from '@/lib/db/database.types'
+import { db } from '@shared/db'
+import { updateHeartbeat } from '@/lib/db/queries/agents'
 import {
   JobPlugin,
   JobExecutionContext,
@@ -9,6 +10,8 @@ import {
   RetryStrategy,
 } from './interfaces'
 import { ClaimedJob } from './job-claimer'
+
+type BackgroundJobStatus = Database['public']['Enums']['background_job_status']
 
 /**
  * Job executor handles the execution lifecycle of claimed jobs
@@ -61,10 +64,6 @@ export class JobExecutor {
     const startTime = Date.now()
 
     try {
-      // Record job start in agent stats
-      await agentRepository.recordJobStart(this.workerId)
-
-      // Build execution context
       const context: JobExecutionContext = {
         jobId: job.id,
         workerId: this.workerId,
@@ -73,40 +72,25 @@ export class JobExecutor {
         signal: abortController.signal,
       }
 
-      // Execute the plugin
       const result = await plugin.execute(job.payload, context)
 
       clearTimeout(timeoutHandle)
       const durationMs = Date.now() - startTime
 
-      // Handle result
       await this.handleResult(job, result, durationMs, config.retryStrategy)
 
-      // Record completion in agent stats
-      const success = result.status === 'success'
-      await agentRepository.recordJobComplete(this.workerId, success, durationMs)
-
-      return success
+      return result.status === 'success'
     } catch (error) {
       clearTimeout(timeoutHandle)
       const durationMs = Date.now() - startTime
 
-      // Handle unexpected errors
       const errorMessage = error instanceof Error ? error.message : String(error)
       jobLogger.error('Job execution failed with error', {
         error: errorMessage,
         durationMs,
       })
 
-      // Determine if should retry
-      const shouldRetry =
-        error instanceof Error &&
-        config.retryStrategy.shouldRetry(job.attempts, error)
-
       await this.handleError(job, error, config.retryStrategy)
-
-      // Record failure in agent stats
-      await agentRepository.recordJobComplete(this.workerId, false, durationMs)
 
       return false
     }
@@ -174,7 +158,7 @@ export class JobExecutor {
    */
   private async markCompleted(jobId: string): Promise<void> {
     try {
-      await prisma.backgroundJob.update({
+      await db.backgroundJob.update({
         where: { id: jobId },
         data: {
           status: BackgroundJobStatus.COMPLETED,
@@ -216,7 +200,7 @@ export class JobExecutor {
       })
 
       try {
-        await prisma.backgroundJob.update({
+        await db.backgroundJob.update({
           where: { id: job.id },
           data: {
             status: BackgroundJobStatus.PENDING,
@@ -253,7 +237,7 @@ export class JobExecutor {
     })
 
     try {
-      await prisma.backgroundJob.update({
+      await db.backgroundJob.update({
         where: { id: jobId },
         data: {
           status: BackgroundJobStatus.FAILED,

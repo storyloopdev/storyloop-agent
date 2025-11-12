@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@shared/db', () => ({
-  prisma: {
+  db: {
     backgroundJob: {
       update: vi.fn(),
     },
   },
 }))
 
-import { BackgroundJobStatus, BackgroundJobType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
+import { db } from '@shared/db'
 
-import { prisma } from '@shared/db'
+type BackgroundJobStatus = Database['public']['Enums']['background_job_status']
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
 
 import { OpenAIRateLimiter } from './rate-limiter'
 import {
@@ -34,7 +36,7 @@ describe('handleJobError', () => {
   it('reschedules job with retry when attempts remain', async () => {
     const job: ClaimedJob = {
       id: 'job-1',
-      type: BackgroundJobType.CLARITY_SUGGESTION,
+      type: 'CLARITY_SUGGESTION' as BackgroundJobType,
       payload: { candidateId: 'cand-1' },
       attempts: 1,
       maxAttempts: 3,
@@ -43,10 +45,10 @@ describe('handleJobError', () => {
 
     await handleJobError(job, new Error('temporary failure'), context)
 
-    expect(prisma.backgroundJob.update).toHaveBeenCalledWith({
+    expect(db.backgroundJob.update).toHaveBeenCalledWith({
       where: { id: job.id },
       data: expect.objectContaining({
-        status: BackgroundJobStatus.PENDING,
+        status: 'PENDING' as BackgroundJobStatus,
         lastError: 'temporary failure',
         runAt: expect.any(Date),
       }),
@@ -56,7 +58,7 @@ describe('handleJobError', () => {
   it('marks job failed when max attempts exceeded', async () => {
     const job: ClaimedJob = {
       id: 'job-final',
-      type: BackgroundJobType.CLARITY_SUGGESTION,
+      type: 'CLARITY_SUGGESTION' as BackgroundJobType,
       payload: { candidateId: 'cand-1' },
       attempts: 3,
       maxAttempts: 3,
@@ -65,10 +67,10 @@ describe('handleJobError', () => {
 
     await handleJobError(job, new Error('permanent failure'), context)
 
-    expect(prisma.backgroundJob.update).toHaveBeenCalledWith({
+    expect(db.backgroundJob.update).toHaveBeenCalledWith({
       where: { id: job.id },
       data: expect.objectContaining({
-        status: BackgroundJobStatus.FAILED,
+        status: 'FAILED' as BackgroundJobStatus,
         lastError: 'permanent failure',
         processedAt: expect.any(Date),
       }),

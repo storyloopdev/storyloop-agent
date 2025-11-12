@@ -1,34 +1,32 @@
 ## adno
 
-adno keeps Azure DevOps backlogs naturally clear—one effortless decision at a time.
+ adno keeps Azure DevOps backlogs naturally clear—one effortless decision at a time.
 
 ### Purpose
 
 Backlogs drift from clarity. Titles become shorthand, descriptions collect cruft, and acceptance criteria lose structure. adno restores alignment without adding process.
 
-The product introduces micro-validation: show a single work item field with just enough context and ask a binary question—*Is this clear?* Users tap **Yes** or **No**. “No” responses trigger silent refinement (often powered by AI) and re-presentation later. “Yes” responses reinforce what “good” looks like. The loop keeps teams in-sync while the system learns to write better support material behind the scenes.
+The product introduces micro-validation: show a single work item field with just enough context and ask a binary question—*Is this clear?* Users tap **Yes** or **No**. "No" responses trigger silent refinement (often powered by AI) and re-presentation later. "Yes" responses reinforce what "good" looks like. The loop keeps teams in-sync while the system learns to write better support material behind the scenes.
 
 ### Stack
 
-- Next.js (App Router, TypeScript)
+- Next.js 16 (App Router, TypeScript, React Server Components)
 - Tailwind CSS v4 + shadcn/ui primitives
-- Prisma ORM targeting a SQL (PostgreSQL) database
+- Supabase (PostgreSQL + Authentication)
 
 ### Project Layout
 
 ```
 src/
-├── shared/              # Runtime-agnostic domain logic (Prisma, services, jobs, env)
+├── shared/              # Runtime-agnostic domain logic (services, jobs, env)
 │   ├── env.ts
-│   ├── db.ts
-│   ├── repositories/
 │   ├── services/
 │   ├── jobs/
 │   └── suggestions/
 ├── web/                 # Next.js application (re-exported to src/app via junction)
 │   ├── app/             # Route groups, layouts, server actions
 │   ├── actions/         # next-safe-action clients
-│   ├── auth/            # NextAuth configuration
+│   ├── auth/            # Supabase Auth guards
 │   ├── components/      # UI primitives and feature components
 │   └── utils/
 ├── worker/              # Background worker entrypoint + job handler registry
@@ -42,13 +40,15 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
 ### Prerequisites
 
 - Node.js 20+ and npm
-- A PostgreSQL instance (Docker works great for local dev)
+- A Supabase project (https://supabase.com)
 - Azure DevOps Personal Access Token (Work Items – Read)
 - (Optional) Azure OpenAI resource + API key if you want automated clarity scoring
 - The following environment variables:
-  - `DATABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
+  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Public anon key
+  - `SUPABASE_SERVICE_ROLE_KEY` - Service role key (admin access)
+  - `DATABASE_URL` - PostgreSQL connection string from Supabase
   - `ENCRYPTION_KEY` (base64 32-byte key; generate with `openssl rand -base64 32`)
-  - `NEXTAUTH_SECRET` (any strong secret for NextAuth JWTs)
 
 ### Getting Started
 
@@ -57,40 +57,33 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
    npm install
    ```
 
-2. **Start PostgreSQL**
-   ```bash
-   docker compose up -d
-   ```
-
-3. **Create `.env.local`**
+2. **Create `.env.local`**
    ```bash
    cp .env.example .env.local
    ```
-   Populate it with `DATABASE_URL`, `ENCRYPTION_KEY`, and `NEXTAUTH_SECRET`. (Azure DevOps values are collected inside the setup wizard.)
+   Populate it with Supabase credentials, `DATABASE_URL`, and `ENCRYPTION_KEY`. (Azure DevOps values are collected during first-run registration.)
 
-4. **Run database migrations**
-   ```bash
-   npx prisma migrate deploy
-   ```
+3. **Run database migrations**
 
-5. **Launch the dev server**
+   Apply the migrations from `supabase/migrations/` to your Supabase database via the Supabase Dashboard or CLI.
+
+4. **Launch the dev server**
    ```bash
    npm run dev
    ```
 
-6. **Complete the first-run wizard**
+5. **Complete first-run registration**
 
-   Browse to `http://localhost:3000`. Because no users exist yet, the app automatically loads the setup wizard at `/setup` where you:
-   - Provide Azure DevOps organization/project/team
-   - Enter your Personal Access Token (PAT) — stored encrypted with AES-256-GCM
+   Browse to `http://localhost:3000`. Because no users exist yet, the app automatically redirects to `/register` where you:
    - Create the first administrator account (email + password)
-   - Trigger the initial backlog sync
+   - Set up Azure DevOps connection (organization, project, team, PAT)
+   - PAT is stored encrypted with AES-256-GCM
 
-   Once the sync finishes, setup is marked complete.
+   Once registration completes, you'll be redirected to `/login`.
 
-7. **Sign in**
+6. **Sign in**
 
-   After setup completes, you'll be redirected to `/login`. Sign in with the admin credentials you created during setup. The application uses NextAuth.js v5 with JWT sessions and Argon2 password hashing for security.
+   Sign in with the admin credentials you created. The application uses Supabase Auth with secure sessions and password hashing.
 
 ### Manual Sync
 
@@ -105,29 +98,20 @@ Regular users can see high-level workspace status, but only administrators can c
 
 **adno** includes a production-grade background job system with dedicated worker processes for asynchronous tasks. The system supports multiple agent types that can be scaled independently.
 
-#### Starting Workers with Docker Compose
-
-The default `docker-compose.yml` includes three services:
+#### Starting Workers
 
 ```bash
-# Start all services (postgres + web + 2 workers)
-docker compose up -d
+# Terminal 1: Start web app
+npm run dev
 
-# View logs from all workers
-docker compose logs -f worker-clarity worker-sync
+# Terminal 2: Start clarity worker
+npm run worker:dev
 
-# Scale a specific worker type
-docker compose up -d --scale worker-clarity=3
-
-# Stop all services
-docker compose down
+# Optional Terminal 3: Start sync worker
+WORKER_TYPES=ADO_SYNC npm run worker:dev
 ```
 
-**Services included:**
-- **postgres** - PostgreSQL 16 database
-- **web** - Next.js application on port 3000
-- **worker-clarity** - Handles `CLARITY_SUGGESTION` jobs (AI-powered suggestions)
-- **worker-sync** - Handles `ADO_SYNC` jobs (background Azure DevOps syncs)
+The `worker:dev` script uses `tsx` to run TypeScript directly without compilation.
 
 #### Agent Types
 
@@ -138,20 +122,26 @@ Each agent type can be enabled/disabled and configured independently from the ad
 
 #### Worker Configuration
 
-Workers are configured via environment variables in `docker-compose.yml`:
+Workers are configured via environment variables:
 
-```yaml
-environment:
-  WORKER_ID: worker-clarity-1              # Unique worker identifier
-  WORKER_TYPES: CLARITY_SUGGESTION         # Comma-separated job types to handle
-  POLL_INTERVAL_MS: 5000                   # Job polling frequency (5 seconds)
-  MAX_CONCURRENT_JOBS: 3                   # Parallel job limit
-  LOCK_TIMEOUT_MS: 300000                  # Stale job recovery timeout (5 min)
+```bash
+# Worker Identity
+WORKER_ID=worker-clarity-1                    # Unique worker identifier (auto-generated if not set)
+WORKER_TYPES=CLARITY_SUGGESTION               # Comma-separated list of job types to process
 
-  # For CLARITY_SUGGESTION workers only:
-  OPENAI_MAX_TOKENS_PER_MINUTE: 90000      # Rate limiting
-  OPENAI_MAX_REQUESTS_PER_MINUTE: 60
-  OPENAI_MAX_COST_PER_HOUR: 5.0
+# Polling & Concurrency
+POLL_INTERVAL_MS=5000                         # How often to check for new jobs (default: 5s)
+MAX_CONCURRENT_JOBS=3                         # Max jobs to process in parallel (default: 3)
+LOCK_TIMEOUT_MS=300000                        # Job lock timeout for crash recovery (default: 5 min)
+
+# OpenAI Rate Limiting (for CLARITY_SUGGESTION workers)
+OPENAI_MAX_TOKENS_PER_MINUTE=90000
+OPENAI_MAX_REQUESTS_PER_MINUTE=60
+OPENAI_MAX_COST_PER_HOUR=5.0
+OPENAI_TOKEN_COST_PER_1K=0.06
+
+# Health Check
+HEALTH_PORT=3001                              # HTTP health check endpoint port
 ```
 
 #### Admin Controls
@@ -185,25 +175,6 @@ Returns:
   "timestamp": "2025-11-08T12:34:56.789Z"
 }
 ```
-
-Docker Compose uses this for automatic health monitoring and restarts.
-
-#### Development Mode
-
-For local development without Docker:
-
-```bash
-# Terminal 1: Start web app
-npm run dev
-
-# Terminal 2: Start clarity worker
-npm run worker:dev
-
-# Optional Terminal 3: Start sync worker
-WORKER_TYPES=ADO_SYNC npm run worker:dev
-```
-
-The `worker:dev` script uses `tsx` to run TypeScript directly without compilation.
 
 ### Tests & linting
 

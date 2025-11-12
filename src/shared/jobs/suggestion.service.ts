@@ -1,11 +1,17 @@
-import { Prisma } from '@prisma/client'
-import type { Candidate, Field } from '@prisma/client'
-
-import { prisma } from '@shared/db'
-import { candidateRepository } from '@shared/repositories/candidate.repository'
+import { findCandidateById, updateCandidate, createCandidate } from '@/lib/db/queries/candidates'
+import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import { buildSuggestionFields, buildSuggestionSlug } from '@shared/suggestions/suggestion-builder'
+import { fetchWorkItemById } from '@shared/ado/fetch-by-id'
+import { getAdoConfiguration } from '@/lib/db/queries/settings'
+import { decrypt } from '@shared/crypto/encryption'
 import type { ClarityReport } from '@shared/types'
 import { clarityService } from '@shared/services/clarity.service'
+import type { Database } from '@/lib/db/database.types'
+import type { Json } from '@/lib/db/database.types'
+import type { ADOConfig } from '@shared/ado-client'
+
+type Candidate = Database['public']['Tables']['candidates']['Row']
+type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 const MAX_SUGGESTION_DEPTH = 1
 
@@ -59,7 +65,7 @@ export async function processSuggestionJob(
     return { status: 'missing', reason: 'candidateId missing in payload' }
   }
 
-  const candidate = await candidateRepository.findById(payload.candidateId)
+  const candidate = await findCandidateById(payload.candidateId)
 
   if (!candidate) {
     log(logger, 'warn', `Candidate ${payload.candidateId} not found`, { workerId })
@@ -76,7 +82,33 @@ export async function processSuggestionJob(
     return { status: 'skipped', reason: 'Candidate exceeds max suggestion depth' }
   }
 
-  let clarityReport = candidate.clarityReport as ClarityReport | null
+  // Fetch ADO data if this is an ADO work item (for building suggestions from latest data)
+  let enrichedCandidate = candidate
+  if (candidate.kind === 'ADO_WORK_ITEM' && candidate.ado_work_item_id) {
+    const adoConfig = await getAdoConfiguration()
+    if (!adoConfig) {
+      throw new Error('Azure DevOps configuration not found')
+    }
+
+    const adoData = await fetchWorkItemById(
+      {
+        organization: adoConfig.organization,
+        project: adoConfig.project,
+        patToken: decrypt(adoConfig.pat_token_encrypted!),
+      } as ADOConfig,
+      candidate.ado_work_item_id,
+    )
+
+    // Create enriched candidate with ADO data
+    enrichedCandidate = {
+      ...candidate,
+      title: adoData.title,
+      description: adoData.description,
+      acceptance_criteria: adoData.acceptanceCriteria,
+    }
+  }
+
+  let clarityReport = candidate.clarity_report as ClarityReport | null
 
   if (!clarityReport && generateClarityIfMissing) {
     clarityReport = await generateClarityReport(candidate, { logger, workerId, rateLimiter })
@@ -87,7 +119,8 @@ export async function processSuggestionJob(
     return { status: 'skipped', reason: 'No improvements suggested' }
   }
 
-  const suggestionFields = buildSuggestionFields(candidate, clarityReport)
+  // Use enriched candidate (with fresh ADO data) to build suggestions
+  const suggestionFields = buildSuggestionFields(enrichedCandidate, clarityReport)
 
   if (!suggestionFields) {
     log(logger, 'info', `No actionable improvements for ${candidate.field}`, {
@@ -97,14 +130,15 @@ export async function processSuggestionJob(
     return { status: 'skipped', reason: 'No actionable improvements' }
   }
 
-  const duplicate = await prisma.candidate.findFirst({
-    where: {
-      sourceCandidateId: candidate.id,
-      field: candidate.field as Field,
-      kind: 'AI_SUGGESTION',
-    },
-    select: { id: true },
-  })
+  // Check for existing suggestion
+  const supabase = createSupabaseAdminClient()
+  const { data: duplicate } = await supabase
+    .from('candidates')
+    .select('id')
+    .eq('source_candidate_id', candidate.id)
+    .eq('field', candidate.field)
+    .eq('kind', 'AI_SUGGESTION')
+    .single()
 
   if (duplicate) {
     log(logger, 'info', `Suggestion already exists for candidate ${candidate.id}`, {
@@ -114,19 +148,21 @@ export async function processSuggestionJob(
     return { status: 'skipped', reason: 'Suggestion already exists' }
   }
 
-  const suggestion = await candidateRepository.create({
+  const suggestion = await createCandidate({
     slug: buildSuggestionSlug(candidate.slug),
-    field: candidate.field as Field,
+    field: candidate.field as FieldType,
     title: suggestionFields.title,
     description: suggestionFields.description,
-    acceptanceCriteria: suggestionFields.acceptanceCriteria,
-    context: candidate.context ?? undefined,
+    acceptance_criteria: suggestionFields.acceptanceCriteria,
+    metadata: candidate.metadata ?? undefined,
     kind: 'AI_SUGGESTION',
-    sourceCandidateId: candidate.id,
-    clarityScore: clarityReport.clarityScore,
-    clarityHash: null,
-    clarityReport: Prisma.JsonNull,
-    clarityUpdatedAt: null,
+    source_candidate_id: candidate.id,
+    clarity_score: clarityReport.clarityScore,
+    clarity_hash: null,
+    clarity_report: null,
+    clarity_updated_at: null,
+    status: 'PENDING',
+    is_suggestion: true,
   })
 
   log(logger, 'info', `Created suggestion for candidate ${candidate.id}`, {
@@ -168,11 +204,7 @@ async function generateClarityReport(
 
   const evaluation = await clarityService.evaluate(
     {
-      title: candidate.title,
-      description: candidate.description,
-      acceptanceCriteria: candidate.acceptanceCriteria,
-      previousHash: candidate.clarityHash,
-      previousReport: candidate.clarityReport as ClarityReport | null,
+      candidateId: candidate.id,
     },
     { force: true }
   )
@@ -186,30 +218,30 @@ async function generateClarityReport(
     rateLimiter.recordUsage(Math.ceil(estimatedTokens * 1.2))
   }
 
-  await candidateRepository.update(candidate.id, {
-    clarityScore: evaluation.report.clarityScore,
-    clarityHash: evaluation.hash,
-    clarityReport: evaluation.report as unknown as Prisma.InputJsonValue,
-    clarityUpdatedAt: evaluation.completedAt,
+  await updateCandidate(candidate.id, {
+    clarity_score: evaluation.report.clarityScore,
+    clarity_hash: evaluation.hash,
+    clarity_report: evaluation.report as Json,
+    clarity_updated_at: evaluation.completedAt,
   })
 
   return evaluation.report
 }
 
 async function exceedsMaxDepth(candidate: Candidate): Promise<boolean> {
-  if (!candidate.sourceCandidateId) {
+  if (!candidate.source_candidate_id) {
     return false
   }
 
   let depth = 1
-  let currentId: string | null = candidate.sourceCandidateId
+  let currentId: string | null = candidate.source_candidate_id
 
   while (currentId && depth < MAX_SUGGESTION_DEPTH) {
-    const parent = await candidateRepository.findById(currentId)
-    if (!parent || !parent.sourceCandidateId) {
+    const parent = await findCandidateById(currentId)
+    if (!parent || !parent.source_candidate_id) {
       break
     }
-    currentId = parent.sourceCandidateId
+    currentId = parent.source_candidate_id
     depth += 1
   }
 

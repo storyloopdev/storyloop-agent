@@ -1,24 +1,32 @@
-import { CandidateStatus, Prisma } from '@prisma/client'
-
 import { fetchWorkItemsFromADO, transformADOWorkItem } from '../ado-client'
 import { decrypt } from '../crypto/encryption'
-import { candidateRepository } from '../repositories/candidate.repository'
-import { setupRepository } from '../repositories/setup.repository'
-import { syncRunRepository } from '../repositories/sync-run.repository'
+import {
+  findCandidateByAdoId,
+  createCandidate,
+  updateCandidate,
+} from '@/lib/db/queries/candidates'
+import type { Database } from '@/lib/db/database.types'
+import {
+  getAdoConfiguration,
+  updateLastSync,
+  markSetupComplete,
+  isSetupComplete,
+} from '@/lib/db/queries/settings'
+import {
+  startSyncRun,
+  completeSyncRun,
+  failSyncRun,
+  getLatestSyncRun,
+  listRecentSyncRuns,
+} from '@/lib/db/queries/sync-runs'
 import {
   DEFAULT_METADATA_FIELDS,
   type MetadataFieldId,
   isMetadataFieldId,
 } from '../metadata'
-import type { ClarityReport } from '../types'
-import { clarityService } from './clarity.service'
 
-interface ClarityEvaluationFields {
-  clarityScore: number
-  clarityHash: string
-  clarityReport: ClarityReport
-  clarityUpdatedAt: Date
-}
+type Candidate = Database['public']['Tables']['candidates']['Row']
+type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
 
 export interface SyncResult {
   success: boolean
@@ -38,14 +46,14 @@ export class SyncService {
     let runId: string | null = null
 
     try {
-      const config = await setupRepository.getConfiguration()
+      const config = await getAdoConfiguration()
       if (!config) {
         return { success: false, error: 'Configuration not found' }
       }
 
-      const patToken = decrypt(config.patTokenEncrypted)
+      const patToken = decrypt(config.patToken)
 
-      const run = await syncRunRepository.startRun(config.id, SYNC_SCOPE_DESCRIPTION)
+      const run = await startSyncRun()
       runId = run.id
 
       const workItems = await fetchWorkItemsFromADO({
@@ -55,7 +63,7 @@ export class SyncService {
         patToken,
       })
 
-      const metadataFields = resolveMetadataFields(config.metadataFields)
+      const metadataFields = resolveMetadataFields(config.metadata_fields ?? [])
 
       let imported = 0
       let updated = 0
@@ -67,77 +75,45 @@ export class SyncService {
 
           const filteredContext = pickMetadataContext(transformed.context, metadataFields)
 
-          const existing = await candidateRepository.findByAdoWorkItemId(
+          const existing = await findCandidateByAdoId(
             transformed.adoWorkItemId!,
           )
-
-          let clarityFields: ClarityEvaluationFields | null = null
-
-          try {
-            const clarityEvaluation = await clarityService.evaluate({
-              title: transformed.title,
-              description: transformed.description,
-              acceptanceCriteria: transformed.acceptanceCriteria,
-              previousHash: existing?.clarityHash ?? null,
-              previousReport: (existing?.clarityReport as ClarityReport | null) ?? null,
-            })
-
-            if (clarityEvaluation.status === 'scored') {
-              clarityFields = {
-                clarityScore: clarityEvaluation.report.clarityScore,
-                clarityHash: clarityEvaluation.hash,
-                clarityReport: clarityEvaluation.report,
-                clarityUpdatedAt: clarityEvaluation.completedAt,
-              }
-            }
-          } catch (clarityError) {
-            console.error(`Failed to evaluate clarity for work item ${workItem.id}:`, clarityError)
-          }
 
           if (existing) {
             const hasChanges =
               existing.title !== transformed.title ||
               existing.description !== transformed.description ||
-              existing.acceptanceCriteria !== transformed.acceptanceCriteria
+              existing.acceptance_criteria !== transformed.acceptanceCriteria
 
             if (hasChanges) {
-              const updatePayload: Parameters<typeof candidateRepository.update>[1] = {
+              await updateCandidate(existing.id, {
                 title: transformed.title,
                 description: transformed.description,
-                acceptanceCriteria: transformed.acceptanceCriteria,
+                acceptance_criteria: transformed.acceptanceCriteria,
                 context: filteredContext,
                 field: transformed.field,
                 status:
-                  existing.status === CandidateStatus.NEEDS_REVISION
-                    ? CandidateStatus.PENDING
+                  existing.status === 'NEEDS_REVISION'
+                    ? 'PENDING'
                     : existing.status,
-              }
-
-              if (clarityFields) {
-                updatePayload.clarityScore = clarityFields.clarityScore
-                updatePayload.clarityHash = clarityFields.clarityHash
-                updatePayload.clarityReport = clarityFields.clarityReport as unknown as Prisma.InputJsonValue
-                updatePayload.clarityUpdatedAt = clarityFields.clarityUpdatedAt
-              }
-
-              await candidateRepository.update(existing.id, updatePayload)
+              })
               updated++
             } else {
               skipped++
             }
           } else {
-            await candidateRepository.create({
-              ...transformed,
+            const slug = `ado-${transformed.adoWorkItemId}-${transformed.field.toLowerCase()}`
+
+            await createCandidate({
+              slug,
+              title: transformed.title,
+              description: transformed.description,
+              acceptance_criteria: transformed.acceptanceCriteria,
+              field: transformed.field,
               context: filteredContext,
-              adoWorkItemId: transformed.adoWorkItemId!,
-              ...(clarityFields
-                ? {
-                    clarityScore: clarityFields.clarityScore,
-                    clarityHash: clarityFields.clarityHash,
-                    clarityReport: clarityFields.clarityReport as unknown as Prisma.InputJsonValue,
-                    clarityUpdatedAt: clarityFields.clarityUpdatedAt,
-                  }
-                : {}),
+              ado_work_item_id: String(transformed.adoWorkItemId!),
+              status: 'PENDING',
+              kind: 'ADO_WORK_ITEM',
             })
             imported++
           }
@@ -146,21 +122,14 @@ export class SyncService {
         }
       }
 
-      await setupRepository.updateSyncInfo(config.id, workItems.length)
-      if (!config.setupComplete) {
-        await setupRepository.markSetupComplete(config.id)
+      await updateLastSync(workItems.length)
+
+      const setupComplete = await isSetupComplete()
+      if (!setupComplete) {
+        await markSetupComplete()
       }
 
-      await syncRunRepository.completeRun(runId, {
-        fetched: workItems.length,
-        imported,
-        updated,
-        skipped,
-        details: {
-          organization: config.organization,
-          project: config.project,
-        },
-      })
+      await completeSyncRun(runId, workItems.length)
 
       return {
         success: true,
@@ -177,7 +146,7 @@ export class SyncService {
 
       if (runId) {
         try {
-          await syncRunRepository.failRun(runId, message)
+          await failSyncRun(runId, message)
         } catch (failError) {
           console.error('Failed to record sync failure:', failError)
         }
@@ -193,42 +162,43 @@ export class SyncService {
   }
 
   async getLastSyncInfo() {
-    const config = await setupRepository.getConfiguration()
+    const config = await getAdoConfiguration()
     if (!config) {
       return null
     }
 
-    const runs = await syncRunRepository.findRecentByConfiguration(config.id, 1)
-    const latest = runs[0]
+    const latest = await getLatestSyncRun()
 
     return {
-      lastSyncAt: latest?.finishedAt ?? config.lastSyncAt,
-      lastSyncItemCount: latest?.fetched ?? config.lastSyncItemCount ?? 0,
-      scope: latest?.scope ?? SYNC_SCOPE_DESCRIPTION,
+      lastSyncAt: latest?.completed_at ?? config.lastSync ?? null,
+      lastSyncItemCount: latest?.items_synced ?? config.itemCount ?? 0,
+      scope: SYNC_SCOPE_DESCRIPTION,
       status: latest?.status ?? null,
     }
   }
 
   async getRecentRuns(limit = 8) {
-    const config = await setupRepository.getConfiguration()
+    const config = await getAdoConfiguration()
     if (!config) {
       return []
     }
 
-    const runs = await syncRunRepository.findRecentByConfiguration(config.id, limit)
+    const runs = await listRecentSyncRuns(limit)
 
     return runs.map((run) => ({
       id: run.id,
       status: run.status,
-      scope: run.scope,
-      fetched: run.fetched,
-      imported: run.imported,
-      updated: run.updated,
-      skipped: run.skipped,
+      scope: SYNC_SCOPE_DESCRIPTION,
+      fetched: run.items_synced,
+      imported: 0, // Not tracked in simplified schema
+      updated: 0, // Not tracked in simplified schema
+      skipped: 0, // Not tracked in simplified schema
       error: run.error,
-      startedAt: run.startedAt.toISOString(),
-      finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
-      durationMs: run.durationMs,
+      startedAt: run.started_at ?? run.created_at,
+      finishedAt: run.completed_at,
+      durationMs: run.started_at && run.completed_at
+        ? new Date(run.completed_at).getTime() - new Date(run.started_at).getTime()
+        : null,
     }))
   }
 }

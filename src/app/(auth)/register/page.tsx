@@ -1,6 +1,6 @@
 ﻿import { redirect } from 'next/navigation'
 
-import { auth } from '@/lib/auth/config'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { setupService } from '@shared/services/setup.service'
 
 import RegisterWrapper from './register-wrapper'
@@ -11,8 +11,9 @@ export default async function RegisterPage() {
     redirect('/login')
   }
 
-  const session = await auth()
-  if (session?.user) {
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (user) {
     redirect('/review')
   }
 

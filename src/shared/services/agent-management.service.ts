@@ -1,7 +1,22 @@
-import type { AgentType, BackgroundJobType, Prisma } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
+import {
+  getStatsByType,
+  listAgentsByType,
+  updateConfigByType,
+  markStaleAsOffline,
+} from '@/lib/db/queries/agents'
+import {
+  getQueueMetricsByType,
+  getRecentJobsByType,
+  getFailedJobsByType,
+  countByTypeAndStatus,
+  purgeCompletedJobsByType,
+  retryFailedJobsByType,
+  enqueueJob,
+} from '@/lib/db/queries/background-jobs'
 
-import { agentRepository } from '../repositories/agent.repository'
-import { backgroundJobRepository } from '../repositories/background-job.repository'
+type AgentType = Database['public']['Tables']['agents']['Row']['agent_type']
+type BackgroundJobType = Database['public']['Tables']['background_jobs']['Row']['type']
 
 export class AgentManagementService {
   /**
@@ -9,8 +24,8 @@ export class AgentManagementService {
    */
   async getDashboardStats() {
     const [agentStats, queueMetrics] = await Promise.all([
-      agentRepository.getStatsByType(),
-      backgroundJobRepository.getQueueMetricsByType(),
+      getStatsByType(),
+      getQueueMetricsByType(),
     ])
 
     const defaultQueue = {
@@ -70,10 +85,10 @@ export class AgentManagementService {
    */
   async getAgentTypeDetails(type: AgentType) {
     const [agents, queueMetrics, recentJobs, failedJobs] = await Promise.all([
-      agentRepository.findByType(type),
-      backgroundJobRepository.getQueueMetricsByType(),
-      backgroundJobRepository.getRecentJobsByType(type as unknown as BackgroundJobType, 20),
-      backgroundJobRepository.getFailedJobsByType(type as unknown as BackgroundJobType, 10),
+      listAgentsByType(type),
+      getQueueMetricsByType(),
+      getRecentJobsByType(type as unknown as BackgroundJobType, 20),
+      getFailedJobsByType(type as unknown as BackgroundJobType, 10),
     ])
 
     const jobType = type as unknown as BackgroundJobType
@@ -97,7 +112,7 @@ export class AgentManagementService {
    * Enable an agent type (allows workers to claim jobs)
    */
   async enableAgentType(type: AgentType) {
-    const updated = await agentRepository.updateConfigByType(type, {
+    const updated = await updateConfigByType(type, {
       enabled: true,
     })
 
@@ -112,7 +127,7 @@ export class AgentManagementService {
    * Disable an agent type (prevents workers from claiming new jobs)
    */
   async disableAgentType(type: AgentType) {
-    const updated = await agentRepository.updateConfigByType(type, {
+    const updated = await updateConfigByType(type, {
       enabled: false,
     })
 
@@ -133,10 +148,9 @@ export class AgentManagementService {
   ) {
     const jobType = type as unknown as BackgroundJobType
 
-    const job = await backgroundJobRepository.enqueueJob({
-      type: jobType,
-      payload: (payload ?? undefined) as Prisma.InputJsonValue | undefined,
-      runAt: new Date(), // Run immediately
+    const job = await enqueueJob({
+      jobType,
+      payload: payload ?? undefined,
     })
 
     if (!job) {
@@ -158,7 +172,7 @@ export class AgentManagementService {
    */
   async retryFailedJobs(type: AgentType) {
     const jobType = type as unknown as BackgroundJobType
-    const retriedCount = await backgroundJobRepository.retryFailedJobsByType(jobType)
+    const retriedCount = await retryFailedJobsByType(jobType)
 
     return {
       success: true,
@@ -174,7 +188,7 @@ export class AgentManagementService {
     const jobType = type as unknown as BackgroundJobType
 
     // Get count first for confirmation
-    const completedCount = await backgroundJobRepository.countByTypeAndStatus(
+    const completedCount = await countByTypeAndStatus(
       jobType,
       'COMPLETED',
     )
@@ -187,7 +201,7 @@ export class AgentManagementService {
       }
     }
 
-    const purgedCount = await backgroundJobRepository.purgeCompletedJobsByType(jobType)
+    const purgedCount = await purgeCompletedJobsByType(jobType)
 
     return {
       success: true,
@@ -200,7 +214,7 @@ export class AgentManagementService {
    * Get queue metrics summary across all agent types
    */
   async getQueueSummary() {
-    const metrics = await backgroundJobRepository.getQueueMetricsByType()
+    const metrics = await getQueueMetricsByType()
 
     const summary = Object.entries(metrics).map(([type, stats]) => ({
       type,
@@ -218,7 +232,7 @@ export class AgentManagementService {
    * Mark stale agents as offline (housekeeping)
    */
   async markStaleAgentsOffline(staleThresholdMs: number = 60000) {
-    const markedCount = await agentRepository.markStaleAsOffline(staleThresholdMs)
+    const markedCount = await markStaleAsOffline(staleThresholdMs)
 
     return {
       success: true,

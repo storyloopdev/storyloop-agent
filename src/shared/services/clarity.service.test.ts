@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../repositories/setup.repository', () => ({
-  setupRepository: {
-    getConfiguration: vi.fn(),
-  },
+vi.mock('@/lib/db/queries/settings', () => ({
+  getSettings: vi.fn(),
 }))
 
 vi.mock('../crypto/encryption', () => ({
@@ -11,12 +9,10 @@ vi.mock('../crypto/encryption', () => ({
 }))
 
 import { clarityService } from './clarity.service'
-import { setupRepository } from '../repositories/setup.repository'
+import { getSettings } from '@/lib/db/queries/settings'
 import type { ClarityEvaluationOutcome } from './clarity.service'
 
-const mockedSetupRepository = setupRepository as unknown as {
-  getConfiguration: ReturnType<typeof vi.fn>
-}
+const mockedGetSettings = getSettings as unknown as ReturnType<typeof vi.fn>
 
 const MOCK_CONFIG = {
   clarityEndpoint: 'https://example.openai.azure.com',
@@ -75,7 +71,7 @@ afterEach(() => {
 
 describe('clarityService.evaluate', () => {
   it('returns disabled when clarity config is missing', async () => {
-    mockedSetupRepository.getConfiguration.mockResolvedValueOnce(null)
+    mockedGetSettings.mockResolvedValueOnce(null)
 
     const result = await clarityService.evaluate({
       title: 'As a reviewer, I want guidance so I can approve work confidently.',
@@ -91,7 +87,7 @@ describe('clarityService.evaluate', () => {
   })
 
   it('skips recalculation when hash and report are unchanged', async () => {
-    mockedSetupRepository.getConfiguration.mockResolvedValue(MOCK_CONFIG)
+    mockedGetSettings.mockResolvedValue(MOCK_CONFIG)
 
     const baseInput = {
       title: 'As a product manager, I want to prioritize backlog cleanup so that delivery stays predictable.',

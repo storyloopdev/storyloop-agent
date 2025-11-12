@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   ActivityIcon,
+  BotIcon,
   CheckCircle2Icon,
   PlayIcon,
   RefreshCwIcon,
   XCircleIcon,
 } from 'lucide-react'
-import type { AgentType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 
 import { Button } from '@/components/button'
 import {
@@ -22,12 +23,15 @@ import {
 } from '@/components/card'
 import { Badge } from '@/components/badge'
 import { Switch } from '@/components/switch'
+import { EmptyState } from '@/components/empty-state'
 
 import {
   toggleAgentEnabled,
   triggerAgentRun,
   retryFailedJobs,
 } from '../actions'
+
+type AgentType = Database['public']['Enums']['agent_type']
 
 interface AgentStats {
   type: AgentType
@@ -40,7 +44,7 @@ interface AgentStats {
   totalJobsSucceeded: number
   totalJobsFailed: number
   avgProcessingMs: number | null
-  lastHeartbeatAt: Date | null
+  lastHeartbeatAt: string | null
   queue: {
     PENDING: number
     RUNNING: number
@@ -79,7 +83,7 @@ const getAgentDescription = (type: AgentType): string => {
   }
 }
 
-const formatDateTime = (date: Date | null): string => {
+const formatDateTime = (date: string | Date | null): string => {
   if (!date) return 'Never'
   return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
@@ -105,7 +109,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [localStats, setLocalStats] = useState(stats)
 
-  // Auto-refresh every 30 seconds
   useEffect(() => {
     const interval = setInterval(() => {
       router.refresh()
@@ -130,7 +133,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
 
         setSuccessMessage(result.data.message)
 
-        // Update local state
         setLocalStats((prev) =>
           prev.map((stat) =>
             stat.type === type ? { ...stat, enabled: !currentEnabled } : stat,
@@ -200,18 +202,19 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
 
   if (localStats.length === 0) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>No agents configured</CardTitle>
-          <CardDescription>
-            No background worker agents are currently registered.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <EmptyState
+        icon={<BotIcon />}
+        title="No agents yet"
+        description={
+          <>
+            Background worker agents will appear here once they connect and register with the system.
+          </>
+        }
+        className="py-16"
+      />
     )
   }
 
-  // Calculate overall KPI stats
   const totalJobsProcessed = localStats.reduce((sum, stat) => sum + stat.totalJobsProcessed, 0)
   const totalJobsSucceeded = localStats.reduce((sum, stat) => sum + stat.totalJobsSucceeded, 0)
   const successRate = totalJobsProcessed > 0
@@ -238,7 +241,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
         </div>
       )}
 
-      {/* Overall KPI Cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
@@ -295,7 +297,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
         </Card>
       </div>
 
-      {/* Per-Agent Cards */}
       {localStats.map((stat) => {
         const isPendingForAgent = pendingAgent === stat.type
         const hasFailedJobs = stat.queue.FAILED > 0
@@ -332,7 +333,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
               </div>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Worker Stats */}
               <div className="grid gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-3">
                 <div>
                   <p className="text-sm text-neutral-500">Active Workers</p>
@@ -364,7 +364,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
                 </div>
               </div>
 
-              {/* Queue Stats */}
               <div>
                 <p className="mb-2 text-sm font-medium text-neutral-700">
                   Job Queue
@@ -405,7 +404,6 @@ export default function AgentsTab({ stats }: AgentsTabProps) {
                 </div>
               </div>
 
-              {/* Actions */}
               <div className="flex flex-wrap gap-2 border-t border-neutral-200 pt-4">
                 <Button
                   variant="outline"

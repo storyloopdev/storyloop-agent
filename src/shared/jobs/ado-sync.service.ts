@@ -1,5 +1,3 @@
-import type { Prisma } from '@prisma/client'
-
 import { syncService } from '../services/sync.service'
 
 export interface AdoSyncJobPayload {

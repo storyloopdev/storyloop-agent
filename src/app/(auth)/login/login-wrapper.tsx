@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 
-const LoginClient = dynamic(() => import('./login-client'), {
+const LoginClient = dynamic(() => import('./login-client').then(mod => ({ default: mod.LoginClient })), {
   ssr: false,
   loading: () => (
     <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-lg">

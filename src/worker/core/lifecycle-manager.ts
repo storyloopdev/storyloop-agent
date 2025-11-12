@@ -1,7 +1,8 @@
-import { AgentType } from '@prisma/client'
-import { agentRepository } from '@shared/repositories/agent.repository'
-import { prisma } from '@shared/db'
+import type { Database } from '@/lib/db/database.types'
+import { registerAgent, markAgentOffline } from '@/lib/db/queries/agents'
 import { Logger } from './interfaces'
+
+type AgentType = Database['public']['Enums']['agent_type']
 
 /**
  * Lifecycle manager handles worker startup and shutdown coordination
@@ -30,9 +31,13 @@ export class LifecycleManager {
    */
   async register(): Promise<boolean> {
     try {
-      const agent = await agentRepository.register(this.workerId, this.agentType, {
-        workerTypes: this.workerTypes,
-        pid: process.pid,
+      const agent = await registerAgent({
+        workerId: this.workerId,
+        agentType: this.agentType,
+        metadata: {
+          workerTypes: this.workerTypes,
+          pid: process.pid,
+        },
       })
 
       this.logger.info('Agent registered', {
@@ -53,7 +58,7 @@ export class LifecycleManager {
    */
   async deregister(): Promise<void> {
     try {
-      await agentRepository.deregister(this.workerId)
+      await markAgentOffline(this.workerId, this.agentType)
       this.logger.info('Agent deregistered')
     } catch (error) {
       this.logger.error('Failed to deregister agent', { error })
@@ -105,9 +110,6 @@ export class LifecycleManager {
 
       // Deregister agent
       await this.deregister()
-
-      // Disconnect from database
-      await prisma.$disconnect()
 
       this.logger.info('Graceful shutdown complete')
       process.exit(0)

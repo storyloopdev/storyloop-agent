@@ -1,5 +1,7 @@
-import { BackgroundJobType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 import { JobPlugin, Logger } from './interfaces'
+
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
 
 /**
  * Plugin registry manages job plugins

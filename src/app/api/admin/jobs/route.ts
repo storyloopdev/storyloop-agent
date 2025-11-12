@@ -1,13 +1,19 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 
-import { backgroundJobRepository } from '@shared/repositories/background-job.repository'
+import {
+  getJobStats,
+  getFailedJobs,
+  getPendingJobCount,
+  findJobById,
+  updateJobStatus,
+} from '@/lib/db/queries/background-jobs'
 import { processPendingClaritySuggestionJobs } from '@shared/jobs/manual-runner'
 import { requireAdminApi } from '@/lib/auth/api-guards'
 
 /**
  * GET /api/admin/jobs
  * Returns job statistics and failed jobs for monitoring
- * Defense-in-depth: Verifies admin role inside handler (not just middleware)
+ * Defense-in-depth: Verifies admin role inside handler (not just proxy middleware)
  */
 export async function GET(request: NextRequest) {
   // Verify admin access (defense-in-depth)
@@ -16,9 +22,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const [stats, failedJobs, pendingCount] = await Promise.all([
-      backgroundJobRepository.getJobStats(),
-      backgroundJobRepository.getFailedJobs(50),
-      backgroundJobRepository.getPendingJobCount(),
+      getJobStats(),
+      getFailedJobs(50),
+      getPendingJobCount(),
     ])
 
     return NextResponse.json({
@@ -28,11 +34,11 @@ export async function GET(request: NextRequest) {
         id: job.id,
         type: job.type,
         attempts: job.attempts,
-        maxAttempts: job.maxAttempts,
-        lastError: job.lastError,
-        runAt: job.runAt.toISOString(),
-        createdAt: job.createdAt.toISOString(),
-        updatedAt: job.updatedAt.toISOString(),
+        maxAttempts: job.max_attempts,
+        lastError: job.last_error,
+        runAt: job.run_at,
+        createdAt: job.created_at,
+        updatedAt: job.updated_at,
         payload: job.payload,
       })),
     })
@@ -48,7 +54,7 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/admin/jobs/retry
  * Retries a failed job by ID or processes all pending jobs
- * Defense-in-depth: Verifies admin role inside handler (not just middleware)
+ * Defense-in-depth: Verifies admin role inside handler (not just proxy middleware)
  */
 export async function POST(request: NextRequest) {
   // Verify admin access (defense-in-depth)
@@ -61,7 +67,7 @@ export async function POST(request: NextRequest) {
 
     if (action === 'retry' && jobId) {
       // Retry specific failed job
-      const job = await backgroundJobRepository.findById(jobId)
+      const job = await findJobById(jobId)
       if (!job) {
         return NextResponse.json({ error: 'Job not found' }, { status: 404 })
       }
@@ -73,9 +79,8 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      await backgroundJobRepository.updateStatus(jobId, 'PENDING', {
-        runAt: new Date(),
-        lastError: null,
+      await updateJobStatus(jobId, 'PENDING', {
+        error: null,
       })
 
       return NextResponse.json({

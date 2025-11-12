@@ -1,15 +1,19 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ActivityIcon, AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
-import type { AgentType, BackgroundJob } from '@prisma/client'
+import { ActivityIcon, AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon, BotIcon } from 'lucide-react'
+import type { Database } from '@/lib/db/database.types'
 
 import { requireAdmin } from '@/lib/auth/guards'
 import { Badge } from '@/components/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
+import { EmptyState } from '@/components/empty-state'
 import { agentManagementService } from '@shared/services/agent-management.service'
 
 export const dynamic = 'force-dynamic'
+
+type AgentType = Database['public']['Enums']['agent_type']
+type BackgroundJob = Database['public']['Tables']['background_jobs']['Row']
 
 const VALID_AGENT_TYPES: AgentType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']
 
@@ -129,19 +133,17 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
   const activeAgents = agents.filter((agent) => agent.status !== 'OFFLINE')
   const processingAgents = agents.filter((agent) => agent.status === 'PROCESSING')
   const offlineAgents = agents.filter((agent) => agent.status === 'OFFLINE')
-  const totalJobsProcessed = agents.reduce((sum, agent) => sum + agent.jobsProcessed, 0)
-  const totalJobsSucceeded = agents.reduce((sum, agent) => sum + agent.jobsSucceeded, 0)
-  const totalJobsFailed = agents.reduce((sum, agent) => sum + agent.jobsFailed, 0)
-  const totalProcessingTime = agents.reduce((sum, agent) => {
-    if (!agent.avgProcessingMs) return sum
-    return sum + agent.avgProcessingMs * agent.jobsProcessed
-  }, 0)
-  const averageProcessingMs =
-    totalJobsProcessed > 0 ? totalProcessingTime / totalJobsProcessed : null
+
+  const totalJobsProcessed = queue.COMPLETED + queue.FAILED
+  const totalJobsSucceeded = queue.COMPLETED
+  const totalJobsFailed = queue.FAILED
+  const averageProcessingMs = null
+
   const lastHeartbeat = agents.reduce<Date | null>((latest, agent) => {
-    if (!agent.lastHeartbeatAt) return latest
-    if (!latest || agent.lastHeartbeatAt > latest) {
-      return agent.lastHeartbeatAt
+    if (!agent.last_heartbeat_at) return latest
+    const agentDate = new Date(agent.last_heartbeat_at)
+    if (!latest || agentDate > latest) {
+      return agentDate
     }
     return latest
   }, null)
@@ -247,10 +249,11 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
         </CardHeader>
         <CardContent>
           {agents.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-md border border-dashed border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-500">
-              <AlertTriangleIcon className="h-4 w-4" />
-              No workers have registered for this agent type yet.
-            </div>
+            <EmptyState
+              icon={<BotIcon />}
+              title="No workers registered"
+              description="No workers have registered for this agent type yet."
+            />
           ) : (
             <div className="overflow-hidden rounded-md border border-neutral-200">
               <table className="min-w-full divide-y divide-neutral-200 text-sm">
@@ -265,8 +268,8 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
                 </thead>
                 <tbody className="divide-y divide-neutral-200 bg-white">
                   {agents.map((agent) => (
-                    <tr key={agent.workerId} className="text-neutral-700">
-                      <td className="px-4 py-3 font-mono text-xs">{agent.workerId}</td>
+                    <tr key={agent.worker_id} className="text-neutral-700">
+                      <td className="px-4 py-3 font-mono text-xs">{agent.worker_id}</td>
                       <td className="px-4 py-3">
                         <Badge
                           variant={
@@ -281,16 +284,13 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="font-medium text-neutral-900">
-                          {agent.jobsSucceeded}
-                        </span>{' '}
                         <span className="text-xs text-neutral-500">
-                          / {agent.jobsProcessed} total
+                          Active
                         </span>
                       </td>
-                      <td className="px-4 py-3">{formatDuration(agent.avgProcessingMs)}</td>
+                      <td className="px-4 py-3">—</td>
                       <td className="px-4 py-3 text-xs text-neutral-500">
-                        {formatDateTime(agent.lastHeartbeatAt)}
+                        {formatDateTime(agent.last_heartbeat_at ? new Date(agent.last_heartbeat_at) : null)}
                       </td>
                     </tr>
                   ))}
@@ -309,9 +309,11 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
           </CardHeader>
           <CardContent className="space-y-3">
             {recentJobs.length === 0 ? (
-              <p className="rounded-md border border-dashed border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-500">
-                No recent jobs found for this agent type.
-              </p>
+              <EmptyState
+                icon={<ActivityIcon />}
+                title="No recent jobs"
+                description="No recent jobs found for this agent type."
+              />
             ) : (
               recentJobs.map((job) => {
                 const status = formatJobStatus(job)
@@ -327,11 +329,11 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
                       </Badge>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-neutral-500">
-                      <span>Run at {formatDateTime(job.runAt)}</span>
-                      {job.processedAt && <span>Processed {formatDateTime(job.processedAt)}</span>}
+                      <span>Run at {formatDateTime(new Date(job.run_at))}</span>
+                      {job.processed_at && <span>Processed {formatDateTime(new Date(job.processed_at))}</span>}
                       <span>Attempts: {job.attempts}</span>
-                      {job.lastError && job.status === 'FAILED' && (
-                        <span className="text-red-600">Error: {job.lastError}</span>
+                      {job.last_error && job.status === 'FAILED' && (
+                        <span className="text-red-600">Error: {job.last_error}</span>
                       )}
                     </div>
                   </div>
@@ -365,10 +367,10 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
                   </div>
                   <p className="mt-2 text-xs">
                     Last error:{' '}
-                    <span className="font-medium">{job.lastError ?? 'Unknown error'}</span>
+                    <span className="font-medium">{job.last_error ?? 'Unknown error'}</span>
                   </p>
                   <p className="mt-1 text-xs text-red-600">
-                    Last updated {formatDateTime(job.updatedAt)}
+                    Last updated {formatDateTime(new Date(job.updated_at))}
                   </p>
                   <div className="mt-2 flex items-center gap-2 text-xs text-red-600">
                     <RefreshCwIcon className="h-3 w-3" />
@@ -383,4 +385,3 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
     </section>
   )
 }
-

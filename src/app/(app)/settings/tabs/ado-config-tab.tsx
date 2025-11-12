@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import type { Settings } from '@prisma/client'
+import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 import { FormSection } from '@/components/shared/form-section'
 import { FieldBlock } from '@/components/shared/field-block'
@@ -23,7 +23,7 @@ import type { ClarityRule, ClarityRuleId } from '@shared/clarity/rules'
 import { updateConnection, testConnection } from '../actions'
 
 interface ADOConfigTabProps {
-  config: Settings | null
+  config: AdoConfiguration | null
   clarityRules: ClarityRule[]
 }
 
@@ -43,26 +43,26 @@ function stringArraysEqual(a: string[], b: string[]): boolean {
 
 export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps) {
   const initialMetadata = useMemo<MetadataFieldId[]>(() => {
-    const configured = config?.metadataFields?.filter(isMetadataFieldId)
+    const configured = config?.metadata_fields?.filter(isMetadataFieldId)
     if (configured && configured.length > 0) {
       return configured as MetadataFieldId[]
     }
     return DEFAULT_METADATA_FIELDS
-  }, [config?.metadataFields])
+  }, [config?.metadata_fields])
 
   const initialClaritySelection = useMemo<ClarityRuleId[]>(() => {
     const validIds = new Set<ClarityRuleId>(clarityRules.map((rule) => rule.id))
-    const configured = config?.clarityRules?.filter((rule): rule is ClarityRuleId =>
+    const configured = config?.clarity_rules?.filter((rule): rule is ClarityRuleId =>
       validIds.has(rule as ClarityRuleId),
     )
     if (configured && configured.length > 0) {
       return configured
     }
     return clarityRules.filter((rule) => rule.defaultOn !== false).map((rule) => rule.id)
-  }, [clarityRules, config?.clarityRules])
+  }, [clarityRules, config?.clarity_rules])
 
   const initialClarityEnabled = Boolean(
-    config?.clarityEndpoint && config?.clarityDeployment && config?.clarityApiKeyEncrypted,
+    config?.clarity_endpoint && config?.clarity_deployment && config?.clarity_api_key_encrypted,
   )
 
   const [organization, setOrganization] = useState(config?.organization || '')
@@ -72,8 +72,8 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
   const [metadataError, setMetadataError] = useState<string | null>(null)
   const [clarityEnabled, setClarityEnabled] = useState(initialClarityEnabled)
-  const [clarityEndpoint, setClarityEndpoint] = useState(config?.clarityEndpoint ?? '')
-  const [clarityDeployment, setClarityDeployment] = useState(config?.clarityDeployment ?? '')
+  const [clarityEndpoint, setClarityEndpoint] = useState(config?.clarity_endpoint ?? '')
+  const [clarityDeployment, setClarityDeployment] = useState(config?.clarity_deployment ?? '')
   const [clarityApiKey, setClarityApiKey] = useState('')
   const [selectedClarityRules, setSelectedClarityRules] = useState<ClarityRuleId[]>(initialClaritySelection)
   const [clarityError, setClarityError] = useState<string | null>(null)
@@ -163,7 +163,7 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
         setClarityError('Provide both the Azure OpenAI endpoint and deployment to enable clarity scoring.')
         return
       }
-      if (!config?.clarityApiKeyEncrypted && !clarityApiKey) {
+      if (!config?.clarity_api_key_encrypted && !clarityApiKey) {
         setClarityError('Enter your Azure OpenAI API key to enable clarity scoring.')
         return
       }
@@ -191,8 +191,8 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
   const clarityFieldsChanged =
     clarityEnabled !== initialClarityEnabled ||
     (clarityEnabled &&
-      (clarityEndpoint !== (config?.clarityEndpoint ?? '') ||
-        clarityDeployment !== (config?.clarityDeployment ?? '') ||
+      (clarityEndpoint !== (config?.clarity_endpoint ?? '') ||
+        clarityDeployment !== (config?.clarity_deployment ?? '') ||
         clarityApiKey !== '' ||
         !stringArraysEqual(selectedClarityRules, initialClaritySelection)))
 
@@ -270,10 +270,10 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
             </div>
           )}
         </CardContent>
-        <CardFooter className="justify-between">
+        <CardFooter className="flex items-center justify-end gap-3">
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             onClick={handleTest}
             disabled={
               isTesting ||
@@ -361,7 +361,7 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
                   label="API key"
                   value={clarityApiKey}
                   onChange={(event) => setClarityApiKey(event.target.value)}
-                  placeholder={config?.clarityApiKeyEncrypted ? 'Key stored — enter to replace' : '••••••••••'}
+                  placeholder={config?.clarity_api_key_encrypted ? 'Key stored — enter to replace' : '••••••••••'}
                   helpText="Stored encrypted at rest. Leave blank to keep the current key."
                   disabled={isLoading}
                 />

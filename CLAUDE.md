@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Next.js 16** (App Router, React Server Components)
 - **TypeScript** with strict mode enabled
-- **Prisma ORM** targeting PostgreSQL
+- **Supabase** (PostgreSQL + Authentication + Real-time)
 - **Tailwind CSS v4** with shadcn/ui components (New York style)
 - **React 19.2** with concurrent features (useTransition)
 
@@ -20,14 +20,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Install dependencies
 npm install
 
-# Start PostgreSQL database with Docker
-docker-compose up -d
-
-# Run database migrations (first time setup)
-DATABASE_URL="postgresql://adno:development@localhost:5432/adno_dev" npx prisma migrate dev
-
-# Generate Prisma client (required after schema changes)
-npm run prisma:generate
+# Copy environment variables
+cp .env.example .env.local
+# Then fill in:
+# - NEXT_PUBLIC_SUPABASE_URL
+# - NEXT_PUBLIC_SUPABASE_ANON_KEY
+# - SUPABASE_SERVICE_ROLE_KEY
+# - DATABASE_URL (Supabase PostgreSQL connection string)
+# - Azure DevOps credentials
+# - ENCRYPTION_KEY (for encrypting PAT tokens)
 
 # Development server (localhost:3000)
 npm run dev
@@ -40,24 +41,22 @@ npm start
 
 # Lint code
 npm run lint
-
-# Open Prisma Studio to view/edit data
-npx prisma studio
-
-# Stop database
-docker-compose down
 ```
 
 ## Database Setup
 
-The application requires a PostgreSQL database. For local development:
+The application uses **Supabase** for PostgreSQL database and authentication:
 
-1. **Start Docker Compose**: `docker-compose up -d` (starts PostgreSQL on port 5432)
-2. **Copy environment variables**: `cp .env.example .env.local` and fill in Azure DevOps credentials
-3. **Run migrations**: `DATABASE_URL="postgresql://adno:development@localhost:5432/adno_dev" npx prisma migrate dev`
-4. **Complete setup wizard**: Visit `http://localhost:3000/setup` on first run
+1. **Create a Supabase project** at https://supabase.com
+2. **Copy environment variables** from Supabase dashboard to `.env.local`:
+   - `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Public anon key
+   - `SUPABASE_SERVICE_ROLE_KEY` - Service role key (admin access)
+   - `DATABASE_URL` - PostgreSQL connection string
+3. **Run migrations**: Migrations are in `supabase/migrations/` directory
+4. **Complete setup wizard**: Visit `http://localhost:3000/register` on first run to create the first admin user
 
-The database connection is managed in `src/lib/db.ts`. All data access code requires a valid database connection - there is no mock fallback in production mode.
+The database connection is managed via `@supabase/ssr` and `@supabase/supabase-js`. All data access uses Supabase client with proper authentication and RLS policies.
 
 ## Architecture
 
@@ -72,32 +71,30 @@ Server Actions (next-safe-action)
          ↓
 Services (business logic)
          ↓
-Repositories (data access)
+Supabase Query Helpers (src/lib/db/queries/)
          ↓
-Prisma (ORM)
+Supabase Client (@supabase/ssr)
          ↓
-PostgreSQL (database)
+Supabase PostgreSQL + Auth
 ```
 
 ### Route Groups
 
-The Next.js app uses three route groups to organize pages by authentication state:
+The Next.js app uses two route groups to organize pages by authentication state:
 
 1. **`(auth)`**: Unauthenticated routes with minimal layout
-   - `/login` - Credentials sign-in with NextAuth
+   - `/login` - Sign-in with email/password via Supabase Auth
+   - `/register` - First-time admin account creation
 
-2. **`(setup)`**: First-run wizard (public, but redirects if setup is complete)
-   - `/setup` - Multi-step onboarding: ADO connection + admin account creation + initial sync
-
-3. **`(app)`**: Authenticated routes with navigation shell
+2. **`(app)`**: Authenticated routes with navigation shell
    - `/review` - Main clarity review interface (swipe yes/no)
    - `/settings` - Admin-only settings and manual sync trigger
 
 ### Route Protection and API Conventions
 
-**Middleware-Based Protection** (`src/middleware.ts`):
+**Proxy-Based Protection** (`src/proxy.ts`):
 
-All routes are protected by Next.js middleware that enforces authentication and authorization:
+All routes are protected by Next.js proxy middleware that enforces authentication and authorization:
 
 - **Public routes**: `/login`, `/register`, `/api/auth/*` - No authentication required
 - **Authenticated routes**: All routes under `(app)` - Requires valid session
@@ -121,25 +118,26 @@ All routes are protected by Next.js middleware that enforces authentication and 
 
 **Security by Convention**:
 - Never manually check `session.user.role === 'ADMIN'` in route handlers
-- All role checks are handled by middleware.ts
+- All role checks are handled by proxy.ts
 - Server Actions use `adminAction` client for automatic role verification
 - Routes are protected at the infrastructure level, not in business logic
 
 ### Authentication Flow
 
-**NextAuth.js v5** handles all authentication with the following setup:
+**Supabase Auth** handles all authentication with the following setup:
 
-- **Provider**: Credentials provider with email/password
-- **Session Strategy**: JWT tokens (no database sessions)
-- **Password Hashing**: Argon2 (via `@node-rs/argon2`)
-- **Middleware**: `src/middleware.ts` protects routes and handles redirects:
-  - Redirects to `/setup` if setup is incomplete
+- **Provider**: Email/password authentication via Supabase Auth
+- **Session Strategy**: Supabase manages sessions via secure HTTP-only cookies
+- **User Storage**: Users stored in `auth.users` table (managed by Supabase)
+- **User Metadata**: Role, name, and username stored in `user_metadata` JSONB field
+- **Proxy Middleware**: `src/proxy.ts` protects routes and handles redirects:
+  - Refreshes Supabase session on every request
   - Redirects to `/login` for unauthenticated users accessing `(app)` routes
-  - Redirects to `/review` for authenticated users accessing `/login`
-- **Role-Based Access**: Users have `role` field (USER/ADMIN) for authorization
+  - Redirects to `/review` for authenticated users accessing `/login` or `/register`
+- **Role-Based Access**: Users have `role` in `user_metadata` (USER/ADMIN) for authorization
 
-**Auth Configuration**: `src/lib/auth.config.ts` defines NextAuth options
-**Auth Service**: `src/lib/services/auth.service.ts` handles registration, credential verification, and user queries
+**Auth Guards**: `src/lib/auth/guards.ts` provides `requireAuth()` and `requireAdmin()` helpers
+**User Queries**: `src/lib/db/queries/users.ts` uses Supabase Auth Admin API to manage users
 
 ### Server Actions Pattern
 
@@ -147,7 +145,7 @@ All server actions use **next-safe-action** for type-safe, validated actions wit
 
 ```typescript
 // Three action clients with different auth requirements
-publicAction    // No auth required (setup wizard)
+publicAction    // No auth required (registration)
 authAction      // Requires authenticated session
 adminAction     // Requires authenticated session + ADMIN role
 ```
@@ -166,40 +164,46 @@ export const voteYes = authAction
   .action(async ({ parsedInput: payload, ctx }) => {
     // ctx.userId is guaranteed to exist
     // payload is validated and typed
-    await voteRepository.create({
-      candidateId: payload.candidateId,
+    const supabase = await createServerSupabaseClient()
+    await supabase.from('votes').insert({
+      candidate_id: payload.candidateId,
       resolution: 'YES',
-      reviewerId: ctx.userId,
+      reviewer_id: ctx.userId,
     })
   })
 ```
 
 **Configuration**: `src/lib/actions.ts` defines the three action clients with middleware
 
-### Repository Pattern
+### Query Helpers Pattern
 
-All database access goes through **repository classes** that extend `BaseRepository`:
+All database access goes through **query helper modules** in `src/lib/db/queries/`:
 
-- **`candidate.repository.ts`**: CRUD for candidates, status updates, field queries
-- **`vote.repository.ts`**: Vote creation, candidate vote history, vote statistics
-- **`user.repository.ts`**: User lookup, registration, authentication checks
-- **`setup.repository.ts`**: ADO configuration management, setup state
+- **`users.ts`**: User lookup via Supabase Auth Admin API, role management
+- **`candidates.ts`**: CRUD for candidates, status updates, field queries
+- **`votes.ts`**: Vote creation, candidate vote history, vote statistics
+- **`settings.ts`**: ADO configuration management, setup state
+- **`agents.ts`**: Background worker registration and management
+- **`background-jobs.ts`**: Job queue operations (claim, complete, fail)
+- **`sync-runs.ts`**: Sync history tracking
+- **`point-events.ts`**: Gamification points tracking
+- **`review-actions.ts`**: Audit trail for reviews
 
 **Benefits**:
-- Single responsibility (one repository per model)
-- Centralized database error handling
-- Easier testing (can mock repositories)
+- Single responsibility (one module per table/domain)
+- Uses Supabase client with RLS policies
+- Type-safe with Supabase generated types
 - Consistent API across all data access
 
-**Base Repository**: `src/lib/repositories/base.repository.ts` provides shared Prisma client and error handling
+**Supabase Clients**: `src/lib/db/supabase.ts` provides `createServerSupabaseClient()` and `createSupabaseAdminClient()`
 
 ### Service Layer
 
-Business logic lives in **service classes** that orchestrate repositories:
+Business logic lives in **service classes** that orchestrate query helpers:
 
-- **`auth.service.ts`**: User registration, password verification, session management
 - **`setup.service.ts`**: ADO connection testing, configuration management, setup flow
 - **`sync.service.ts`**: Azure DevOps sync orchestration (fetch → transform → upsert)
+- **`agent-management.service.ts`**: Worker lifecycle and job management
 
 **Benefits**:
 - Keeps server actions thin (just validation + service calls)
@@ -209,33 +213,41 @@ Business logic lives in **service classes** that orchestrate repositories:
 ### Data Flow: Azure DevOps → Review
 
 1. **Azure DevOps API**: `lib/ado/ado-client.ts` fetches work items using WIQL queries and batch APIs
-2. **Sync Service**: `lib/services/sync.service.ts` orchestrates syncing work items to local database (upsert logic via repositories)
-3. **Feed Layer**: `lib/feed.ts` queries database for next pending candidate (uses `candidate.repository`)
+2. **Sync Service**: `lib/services/sync.service.ts` orchestrates syncing work items to local database (upsert logic via query helpers)
+3. **Feed Layer**: `lib/feed.ts` queries database for next pending candidate (uses `candidates` query helper)
 4. **Review Client**: `src/app/(app)/review/ReviewClient.tsx` handles UI state, keyboard bindings, and vote submissions
 5. **Server Actions**: `src/app/(app)/review/actions.ts` uses `authAction` to validate and persist votes
-6. **Vote Repository**: Persists vote records and updates candidate status
-7. **Database**: PostgreSQL via Prisma stores candidates, votes, users, and ADO configuration
+6. **Vote Queries**: Persists vote records and updates candidate status via Supabase client
+7. **Database**: Supabase PostgreSQL stores candidates, votes (auth.users for authentication), and ADO configuration
 
 ### Security
 
 - **PAT Token Encryption**: Azure DevOps tokens encrypted with AES-256-GCM before storage (`lib/crypto/encryption.ts`)
-- **Password Hashing**: Argon2 for user passwords (industry best practice)
-- **Environment Variables**: Encryption key (`ENCRYPTION_KEY`) and auth secret (`NEXTAUTH_SECRET`) required
+- **Authentication**: Supabase Auth handles password hashing and session management
+- **Environment Variables**: Encryption key (`ENCRYPTION_KEY`), Supabase keys, and database URL required
 - **Role-Based Access**: Admin-only actions use `adminAction` client for automatic role verification
-- **Session Security**: JWT tokens with secure defaults, httpOnly cookies
+- **Row Level Security**: Supabase RLS policies enforce data access rules at database level
+- **Session Security**: Supabase manages secure HTTP-only cookies
 
 ### Core Data Models
 
-The Prisma schema (`prisma/schema.prisma`) defines:
+The database schema is defined in `supabase/migrations/`:
 
-- **User**: Authentication with `email`, `name`, `passwordHash` (Argon2), `role` (USER/ADMIN)
-- **Candidate**: Work item with `title`, `description`, `acceptanceCriteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarityScore`, `isSuggestion`, and `adoWorkItemId` (link to ADO)
-- **Vote**: Records user decisions with `resolution` (YES/NO), `candidateId` foreign key, and optional `reviewerId` (tracks who voted)
-- **ADOConfiguration**: Stores Azure DevOps connection details (`organization`, `project`, `team`, `patTokenEncrypted` (AES-256-GCM), `lastSyncAt`, `itemCount`, `setupComplete`)
-- **Field enum**: TITLE, DESCRIPTION, ACCEPTANCE_CRITERIA
-- **CandidateStatus enum**: PENDING, ACCEPTED, NEEDS_REVISION
-- **VoteResolution enum**: YES, NO
-- **UserRole enum**: USER, ADMIN
+- **auth.users** (Supabase managed): Authentication with `email`, `user_metadata` containing `{role, name, username}`
+- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarity_score`, `is_suggestion`, and `ado_work_item_id` (link to ADO)
+- **votes**: Records user decisions with `resolution` (YES/NO), `candidate_id` foreign key, and `reviewer_id` (references auth.users)
+- **settings**: Key-value store for configuration (ADO connection details with encrypted PAT token)
+- **agents**: Background worker registration and health tracking
+- **background_jobs**: Job queue for async processing
+- **sync_runs**: History of ADO sync operations
+- **point_events**: Gamification points tracking
+- **review_actions**: Immutable audit trail of all reviews
+
+**Enums** (PostgreSQL types):
+- **field_type**: TITLE, DESCRIPTION, ACCEPTANCE_CRITERIA
+- **candidate_status**: PENDING, ACCEPTED, NEEDS_REVISION
+- **vote_resolution**: YES, NO
+- **user_role**: USER, ADMIN
 
 ### Azure DevOps Integration
 
@@ -258,9 +270,11 @@ Required ADO API permissions:
 
 ### Type System
 
-TypeScript types are centralized in `src/lib/types.ts`:
+TypeScript types are defined in multiple locations:
 
-- Base types mirror Prisma enums but use string literals for client compatibility
+- **`src/lib/db/database.types.ts`**: Supabase-generated types for all database tables
+- **`src/lib/types.ts`**: Application-specific types and interfaces
+- Base types use string literals for enums (compatible with Supabase)
 - `ReviewCandidate` extends `Candidate` with `activeFieldValue` (the currently reviewed field's text)
 - `VotePayload` and `VoteResponse` define server action contracts
 
@@ -270,13 +284,11 @@ TypeScript types are centralized in `src/lib/types.ts`:
 src/app/
 ├── (auth)/                    # Unauthenticated routes
 │   ├── layout.tsx             # Minimal layout for auth pages
-│   └── login/
-│       └── page.tsx           # Login page with credentials form
-├── (setup)/                   # First-run wizard routes (public)
-│   └── setup/
-│       ├── page.tsx           # Setup wizard landing page (server component)
-│       ├── SetupWizard.tsx    # Client component: multi-step form with connection testing
-│       └── actions.ts         # Server Actions: completeSetup (publicAction)
+│   ├── login/
+│   │   └── page.tsx           # Login page with email/password form
+│   └── register/
+│       ├── page.tsx           # Registration page (first admin account)
+│       └── actions.ts         # Server Actions: register (publicAction)
 ├── (app)/                     # Authenticated routes
 │   ├── layout.tsx             # App shell with navigation (checks auth)
 │   ├── review/
@@ -289,7 +301,7 @@ src/app/
 │       ├── page.tsx           # Settings page (server component) shows ADO config and sync info
 │       ├── SettingsClient.tsx # Client component: manual sync trigger with progress
 │       └── actions.ts         # Server Actions: manualSync, updateConnection (adminAction)
-└── page.tsx                   # Root redirect (handles initial routing based on setup/auth state)
+└── page.tsx                   # Root redirect (handles initial routing based on auth state)
 
 src/components/
 ├── TopBar.tsx        # Branding header
@@ -301,33 +313,30 @@ src/components/
 
 src/lib/
 ├── actions.ts                      # Safe action clients: publicAction, authAction, adminAction
-├── auth.config.ts                  # NextAuth.js configuration
-├── db.ts                           # Prisma client singleton
-├── feed.ts                         # getNextCandidate() from database (uses candidate.repository)
+├── supabase/
+│   └── server.ts                   # Supabase client creators (server, admin)
+├── auth/
+│   └── guards.ts                   # Auth guards: requireAuth, requireAdmin
+├── db/
+│   ├── supabase.ts                 # Supabase client helpers
+│   ├── database.types.ts           # TypeScript types for database tables
+│   └── queries/                    # Query helpers (replaces repositories)
+│       ├── candidates.ts           # Candidate queries
+│       ├── votes.ts                # Vote queries
+│       ├── users.ts                # User queries (auth.users)
+│       ├── settings.ts             # ADO configuration queries
+│       ├── agents.ts               # Agent queries
+│       ├── background-jobs.ts      # Background job queries
+│       ├── point-events.ts         # Gamification queries
+│       ├── review-actions.ts       # Review action queries
+│       └── consensus.ts            # Consensus queries
 ├── types.ts                        # Shared TypeScript types and interfaces
 ├── a11y.ts                         # Keyboard binding registration helpers
 ├── format.ts                       # Markdown/text formatting utilities
-├── ado/
-│   ├── ado-client.ts               # Azure DevOps API client
-│   └── ado-types.ts                # ADO API response types
-├── crypto/
-│   ├── encryption.ts               # AES-256-GCM encryption for PAT tokens
-│   └── password.ts                 # Argon2 password hashing utilities
-├── repositories/
-│   ├── base.repository.ts          # Base class with shared Prisma client
-│   ├── candidate.repository.ts     # Candidate CRUD operations
-│   ├── vote.repository.ts          # Vote CRUD operations
-│   ├── user.repository.ts          # User CRUD operations
-│   └── setup.repository.ts         # ADO configuration CRUD
-├── services/
-│   ├── auth.service.ts             # Authentication business logic
-│   ├── setup.service.ts            # Setup workflow orchestration
-│   └── sync.service.ts             # ADO sync orchestration
 └── validations/
-    ├── setup.ts                    # Zod schemas for setup wizard
     └── review.ts                   # Zod schemas for review actions
 
-src/middleware.ts     # Next.js middleware: setup check, auth guard, role-based redirects
+src/proxy.ts          # Next.js proxy middleware: session refresh, auth guard, role-based redirects
 ```
 
 ### Keyboard Bindings
@@ -365,16 +374,16 @@ The current setup uses ESLint with `eslint-config-next`. No testing framework is
 
 ## Important Patterns
 
-1. **Database required**: No mock fallback - application requires PostgreSQL connection via `DATABASE_URL`
+1. **Database required**: No mock fallback - application requires Supabase PostgreSQL connection via `DATABASE_URL`
 2. **Server Actions use next-safe-action**: All actions in `actions.ts` files use `publicAction`, `authAction`, or `adminAction` clients
 3. **Server Actions require 'use server'**: All actions in `actions.ts` files must use this directive at the top
-4. **Client components require 'use client'**: `ReviewClient.tsx`, `SetupWizard.tsx`, `SettingsClient.tsx` need this directive
-5. **Repository pattern**: All database access goes through repository classes, never direct Prisma calls in actions/components
+4. **Client components require 'use client'**: `ReviewClient.tsx`, `SettingsClient.tsx` need this directive
+5. **Query Helpers pattern**: All database access goes through query helper modules in `src/lib/db/queries/`, never direct Supabase calls in actions/components
 6. **Service layer**: Business logic lives in services, keeping server actions thin (validation → service call → return)
-7. **Authentication**: NextAuth.js v5 with JWT sessions, Argon2 password hashing, role-based access control
-8. **Middleware-based protection**: `src/middleware.ts` handles all route guards - NEVER manually check roles in route handlers or API routes
+7. **Authentication**: Supabase Auth with JWT sessions, managed password hashing, role-based access control via `user_metadata`
+8. **Proxy-based protection**: `src/proxy.ts` handles all route guards - NEVER manually check roles in route handlers or API routes
 9. **Route naming**: `/settings/*` for admin UI, `/api/admin/*` for REST API - both protected by middleware role checks
-10. **Route groups**: Use `(auth)`, `(setup)`, `(app)` to organize pages by authentication state
+10. **Route groups**: Use `(auth)` and `(app)` to organize pages by authentication state
 11. **Markdown rendering**: Use `react-markdown` with `remark-gfm` for descriptions and acceptance criteria
 12. **Motion and transitions**: Use React's `useTransition` for pending states during server actions
 13. **Azure DevOps API**: Always use Basic auth with Base64-encoded PAT token, handle rate limiting and pagination
@@ -450,8 +459,8 @@ Admins can manage agents at `/settings/agents`:
 
 ### Agent Lifecycle
 
-1. **Registration** - Worker calls `agentRepository.register()` on startup with type and metadata
-2. **Heartbeat** - Worker sends heartbeat every 30 seconds via `agentRepository.updateHeartbeat()`
+1. **Registration** - Worker registers on startup with type and metadata via agent queries
+2. **Heartbeat** - Worker sends heartbeat every 30 seconds to update last_seen timestamp
 3. **Config Polling** - Worker checks for `enabled` and `desiredConcurrency` changes every 30 seconds
 4. **Job Processing** - Worker claims jobs with `FOR UPDATE SKIP LOCKED` (atomic, distributed-safe)
 5. **Deregistration** - Worker marks itself `OFFLINE` during graceful shutdown
@@ -520,9 +529,9 @@ When an agent type is disabled via the admin UI:
 
 ### Key Files
 
-- **Repositories**:
-  - `src/shared/repositories/agent.repository.ts` - Agent CRUD, heartbeat, stats
-  - `src/shared/repositories/background-job.repository.ts` - Job queue operations
+- **Query Helpers**:
+  - `src/lib/db/queries/agents.ts` - Agent CRUD, heartbeat, stats
+  - `src/lib/db/queries/background-jobs.ts` - Job queue operations
 - **Services**:
   - `src/shared/services/agent-management.service.ts` - Admin operations (enable, disable, trigger, retry)
   - `src/shared/jobs/ado-sync.service.ts` - ADO sync job handler
@@ -539,19 +548,10 @@ When an agent type is disabled via the admin UI:
 
 To add a new agent type:
 
-1. **Extend enums** in `prisma/schema.prisma`:
-   ```prisma
-   enum AgentType {
-     CLARITY_SUGGESTION
-     ADO_SYNC
-     MY_NEW_TYPE  // Add here
-   }
-
-   enum BackgroundJobType {
-     CLARITY_SUGGESTION
-     ADO_SYNC
-     MY_NEW_TYPE  // Add here
-   }
+1. **Extend enums** in Supabase migration:
+   ```sql
+   ALTER TYPE agent_type ADD VALUE 'MY_NEW_TYPE';
+   ALTER TYPE background_job_type ADD VALUE 'MY_NEW_TYPE';
    ```
 
 2. **Create job handler** in `src/shared/jobs/my-new-job.service.ts`:
@@ -577,7 +577,7 @@ To add a new agent type:
    - Server action schemas (`src/web/app/(app)/settings/actions.ts`)
    - AgentsTab component for display formatting
 
-5. **Run migration**: `npx prisma db push` or `npx prisma migrate dev`
+5. **Apply migration**: Apply the SQL migration to your Supabase database
 
 6. **Deploy worker** with `WORKER_TYPES=MY_NEW_TYPE`
 

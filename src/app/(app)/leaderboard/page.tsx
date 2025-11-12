@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { pointEventRepository } from '@shared/repositories/point-event.repository'
+import { getLeaderboard } from '@/lib/db/queries/point-events'
 import LeaderboardClient from './leaderboard-client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 
@@ -10,12 +10,19 @@ export const metadata = {
 
 export default async function LeaderboardPage() {
   // Fetch initial all-time leaderboard on server
-  const initialLeaders = await pointEventRepository.getLeaderboard({
+  const initialLeaders = await getLeaderboard({
     period: 'alltime',
     limit: 100,
   })
 
-  const stats = await pointEventRepository.getStatistics()
+  // For now, return placeholder stats since we don't have a getStatistics query yet
+  const stats = {
+    totalPoints: initialLeaders.reduce((sum, l) => sum + l.totalPoints, 0),
+    uniqueUsers: initialLeaders.length,
+    eventsByType: {
+      CLARITY_VOTE: initialLeaders.reduce((sum, l) => sum + l.eventCount, 0),
+    },
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">

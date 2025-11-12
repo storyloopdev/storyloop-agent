@@ -1,4 +1,4 @@
-import { BackgroundJobType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 import {
   JobPlugin,
   JobResult,
@@ -8,6 +8,8 @@ import {
 } from '@/worker/core/interfaces'
 import { RateLimiter } from '@/worker/core/interfaces'
 import { RetryStrategy } from '@/worker/core/interfaces'
+
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
 import {
   processSuggestionJob,
   type SuggestionJobPayload,
@@ -23,7 +25,7 @@ import { OpenAIRateLimiter } from '@/worker/rate-limiting'
  * Uses Azure OpenAI to improve title, description, and acceptance criteria.
  */
 export class ClaritySuggestionPlugin implements JobPlugin<SuggestionJobPayload, { suggestionId: string }> {
-  readonly type = BackgroundJobType.CLARITY_SUGGESTION
+  readonly type = 'CLARITY_SUGGESTION' as BackgroundJobType
   readonly name = 'clarity-suggestion'
   readonly version = '1.0.0'
 

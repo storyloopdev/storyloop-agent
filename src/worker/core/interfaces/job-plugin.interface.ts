@@ -1,7 +1,9 @@
-import type { BackgroundJobType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 import type { Logger } from './logger.interface'
 import type { RetryStrategy } from './retry-strategy.interface'
 import type { RateLimiter } from './rate-limiter.interface'
+
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
 
 /**
  * Result of a job execution

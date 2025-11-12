@@ -1,6 +1,11 @@
-import { BackgroundJobStatus, BackgroundJobType } from '@prisma/client'
-
-import { backgroundJobRepository } from '@shared/repositories/background-job.repository'
+import {
+  claimNextJob,
+  completeJob,
+  failJob,
+  updateJobStatus,
+  type BackgroundJobType,
+  type BackgroundJobStatus,
+} from '@/lib/db/queries/background-jobs'
 
 import {
   type SuggestionJobPayload,
@@ -15,7 +20,7 @@ export async function processPendingClaritySuggestionJobs(
   logger?: SuggestionJobLogger
 ): Promise<void> {
   for (let processed = 0; processed < MAX_JOBS_PER_TICK; processed += 1) {
-    const job = await backgroundJobRepository.claimNextPending([BackgroundJobType.CLARITY_SUGGESTION])
+    const job = await claimNextJob('manual-runner', ['CLARITY_SUGGESTION'])
     if (!job) {
       break
     }
@@ -24,8 +29,8 @@ export async function processPendingClaritySuggestionJobs(
 
     if (!payload?.candidateId) {
       logger?.('error', `Invalid payload for job ${job.id}`, { jobId: job.id })
-      await backgroundJobRepository.updateStatus(job.id, BackgroundJobStatus.COMPLETED, {
-        lastError: 'Invalid payload',
+      await updateJobStatus(job.id, 'COMPLETED', {
+        error: 'Invalid payload',
       })
       continue
     }
@@ -42,22 +47,13 @@ export async function processPendingClaritySuggestionJobs(
         logger?.('info', `Job ${job.id} skipped`, { reason: result.reason })
       }
 
-      await backgroundJobRepository.updateStatus(job.id, BackgroundJobStatus.COMPLETED, {
-        lastError: null,
-      })
+      await completeJob(job.id)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unexpected error processing job'
-      const shouldRetry = job.attempts < job.maxAttempts
 
       logger?.('error', `Job ${job.id} failed`, { error: message })
 
-      if (shouldRetry) {
-        const retryDelayMs = calculateRetryDelay(job.attempts)
-        const retryAt = new Date(Date.now() + retryDelayMs)
-        await backgroundJobRepository.markFailed(job.id, message, { retryAt })
-      } else {
-        await backgroundJobRepository.markFailed(job.id, message)
-      }
+      await failJob(job.id, message)
     }
   }
 }

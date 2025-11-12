@@ -1,4 +1,4 @@
-import { BackgroundJobType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 import {
   JobPlugin,
   JobResult,
@@ -7,6 +7,8 @@ import {
   HealthStatus,
 } from '@/worker/core/interfaces'
 import { RetryStrategy } from '@/worker/core/interfaces'
+
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
 import {
   processAdoSyncJob,
   type AdoSyncJobPayload,
@@ -20,7 +22,7 @@ import {
  * Runs periodically or on-demand to keep work items up to date.
  */
 export class AdoSyncPlugin implements JobPlugin<AdoSyncJobPayload, AdoSyncJobResult> {
-  readonly type = BackgroundJobType.ADO_SYNC
+  readonly type = 'ADO_SYNC' as BackgroundJobType
   readonly name = 'ado-sync'
   readonly version = '1.0.0'
 

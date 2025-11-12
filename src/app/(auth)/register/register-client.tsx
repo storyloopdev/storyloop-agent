@@ -2,13 +2,14 @@
 
 import { useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
 
 import { register } from './actions'
 
 export default function RegisterClient() {
   const router = useRouter()
+  const supabase = createClient()
   const [name, setName] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -21,13 +22,20 @@ export default function RegisterClient() {
     onSettled: () => setIsLoading(false),
     onSuccess: async ({ data }) => {
       if (data?.success) {
-        await signIn('credentials', {
-          usernameOrEmail: username,
+        // Sign in with Supabase after successful registration
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email,
           password,
-          redirect: false,
         })
 
-        router.push('/settings')
+        if (signInError) {
+          console.error('Sign in error after registration:', signInError)
+          // Registration succeeded but auto-login failed - redirect to login
+          router.push('/login')
+        } else {
+          router.push('/settings')
+        }
+
         router.refresh()
       }
     },

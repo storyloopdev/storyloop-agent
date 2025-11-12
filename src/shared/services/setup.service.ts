@@ -1,14 +1,21 @@
-import { Settings } from '@prisma/client'
-
 import { encrypt } from '../crypto/encryption'
-import { userRepository } from '../repositories/user.repository'
-import { setupRepository } from '../repositories/setup.repository'
+import { countUsers } from '@/lib/db/queries/users'
+import {
+  getAdoConfiguration,
+  upsertAdoConfiguration,
+  updateSyncInfo as updateConfigSyncInfo,
+  markSetupComplete as markConfigSetupComplete,
+  clearSetupComplete as clearConfigSetupComplete
+} from '@/lib/db/queries/settings'
 import { DEFAULT_METADATA_FIELDS, isMetadataFieldId } from '../metadata'
 import {
   DEFAULT_ACTIVE_CLARITY_RULE_IDS,
   DEFAULT_CLARITY_RULES,
   type ClarityRuleId,
 } from '../clarity/rules'
+import type { Database } from '@/lib/db/database.types'
+
+type Settings = Database['public']['Tables']['settings']['Row']
 
 export class SetupService {
   /**
@@ -55,20 +62,20 @@ export class SetupService {
    * Checks if Azure DevOps is configured
    */
   async isADOConfigured(): Promise<boolean> {
-    const config = await setupRepository.getConfiguration()
-    return Boolean(config?.setupComplete)
+    const config = await getAdoConfiguration()
+    return Boolean(config?.setup_complete)
   }
 
   /**
    * Checks if setup is complete
    */
   async isSetupComplete(): Promise<boolean> {
-    const [adoConfigured, hasUsers] = await Promise.all([
+    const [adoConfigured, userCount] = await Promise.all([
       this.isADOConfigured(),
-      userRepository.hasUsers(),
+      countUsers(),
     ])
 
-    return adoConfigured && hasUsers
+    return adoConfigured && userCount > 0
   }
 
   /**
@@ -76,15 +83,15 @@ export class SetupService {
    * Onboarding means at least one user exists.
    */
   async needsOnboarding(): Promise<boolean> {
-    const hasUsers = await userRepository.hasUsers()
-    return !hasUsers
+    const userCount = await countUsers()
+    return userCount === 0
   }
 
   /**
    * Gets the current configuration
    */
-  async getConfiguration(): Promise<Settings | null> {
-    return await setupRepository.getConfiguration()
+  async getConfiguration() {
+    return await getAdoConfiguration()
   }
 
   /**
@@ -102,27 +109,27 @@ export class SetupService {
     clarityRules?: ClarityRuleId[]
     clarityEnabled?: boolean
   }): Promise<Settings> {
-    const existing = await setupRepository.getConfiguration()
+    const existing = await getAdoConfiguration()
 
     // Determine which metadata fields to persist
     const selectedMetadata = (config.metadataFields && config.metadataFields.length > 0
       ? config.metadataFields.filter(isMetadataFieldId)
-      : existing?.metadataFields?.filter(isMetadataFieldId) || DEFAULT_METADATA_FIELDS) as string[]
+      : existing?.metadata_fields?.filter(isMetadataFieldId) || DEFAULT_METADATA_FIELDS) as string[]
 
     const patTokenEncrypted = config.patToken
       ? encrypt(config.patToken)
-      : existing?.patTokenEncrypted
+      : existing?.pat_token_encrypted
 
     const previouslyEnabled = Boolean(
-      existing?.clarityEndpoint && existing?.clarityDeployment && existing?.clarityApiKeyEncrypted,
+      existing?.clarity_endpoint && existing?.clarity_deployment && existing?.clarity_api_key_encrypted,
     )
     const clarityEnabled = config.clarityEnabled ?? previouslyEnabled
 
     const clarityEndpoint = clarityEnabled
-      ? config.clarityEndpoint ?? existing?.clarityEndpoint ?? null
+      ? config.clarityEndpoint ?? existing?.clarity_endpoint ?? null
       : null
     const clarityDeployment = clarityEnabled
-      ? config.clarityDeployment ?? existing?.clarityDeployment ?? null
+      ? config.clarityDeployment ?? existing?.clarity_deployment ?? null
       : null
 
     const normalizedClarityRules = clarityEnabled
@@ -130,8 +137,8 @@ export class SetupService {
           new Set(
             (config.clarityRules && config.clarityRules.length > 0
               ? config.clarityRules
-              : existing?.clarityRules?.length
-                ? (existing.clarityRules as ClarityRuleId[])
+              : existing?.clarity_rules?.length
+                ? (existing.clarity_rules as unknown as ClarityRuleId[])
                 : DEFAULT_ACTIVE_CLARITY_RULE_IDS) as ClarityRuleId[],
           ),
         )
@@ -140,21 +147,21 @@ export class SetupService {
     const clarityApiKeyEncrypted = clarityEnabled
       ? config.clarityApiKey
         ? encrypt(config.clarityApiKey)
-        : existing?.clarityApiKeyEncrypted ?? null
+        : existing?.clarity_api_key_encrypted ?? null
       : null
 
-    const existingClarityRules = (existing?.clarityRules as ClarityRuleId[] | undefined) ?? []
+    const existingClarityRules = (existing?.clarity_rules as unknown as ClarityRuleId[] | undefined) ?? []
     const clarityRulesChanged = clarityEnabled
       ? normalizedClarityRules.length !== existingClarityRules.length ||
         normalizedClarityRules.some((rule) => !existingClarityRules.includes(rule))
       : existingClarityRules.length > 0
     const clarityEndpointChanged = clarityEnabled
-      ? clarityEndpoint !== existing?.clarityEndpoint
-      : Boolean(existing?.clarityEndpoint)
+      ? clarityEndpoint !== existing?.clarity_endpoint
+      : Boolean(existing?.clarity_endpoint)
     const clarityDeploymentChanged = clarityEnabled
-      ? clarityDeployment !== existing?.clarityDeployment
-      : Boolean(existing?.clarityDeployment)
-    const clarityApiKeyChanged = clarityEnabled ? Boolean(config.clarityApiKey) : Boolean(existing?.clarityApiKeyEncrypted)
+      ? clarityDeployment !== existing?.clarity_deployment
+      : Boolean(existing?.clarity_deployment)
+    const clarityApiKeyChanged = clarityEnabled ? Boolean(config.clarityApiKey) : Boolean(existing?.clarity_api_key_encrypted)
     const clarityEnabledChanged = clarityEnabled !== previouslyEnabled
     const clarityUpdatedAt =
       clarityEnabledChanged ||
@@ -162,8 +169,8 @@ export class SetupService {
       clarityDeploymentChanged ||
       clarityApiKeyChanged ||
       clarityRulesChanged
-        ? new Date()
-        : existing?.clarityUpdatedAt ?? null
+        ? new Date().toISOString()
+        : existing?.clarity_updated_at ?? null
 
     if (clarityEnabled) {
       if (!clarityEndpoint || !clarityDeployment) {
@@ -178,17 +185,17 @@ export class SetupService {
       throw new Error('A Personal Access Token is required to configure Azure DevOps.')
     }
 
-    return await setupRepository.upsertConfiguration({
+    return await upsertAdoConfiguration({
       organization: config.organization,
       project: config.project,
       team: config.team,
-      patTokenEncrypted,
-      metadataFields: selectedMetadata,
-      clarityEndpoint,
-      clarityDeployment,
-      clarityApiKeyEncrypted,
-      clarityRules: normalizedClarityRules,
-      clarityUpdatedAt,
+      pat_token_encrypted: patTokenEncrypted,
+      metadata_fields: selectedMetadata,
+      clarity_endpoint: clarityEndpoint,
+      clarity_deployment: clarityDeployment,
+      clarity_api_key_encrypted: clarityApiKeyEncrypted,
+      clarity_rules: normalizedClarityRules as unknown as string[],
+      clarity_updated_at: clarityUpdatedAt,
     })
   }
 
@@ -200,21 +207,34 @@ export class SetupService {
     itemCount: number,
     options: { markComplete?: boolean } = {},
   ): Promise<void> {
-    const config = await setupRepository.getConfiguration()
-    if (!config) {
+    const config = await getAdoConfiguration()
+    if (!config || !config.id) {
       throw new Error('Configuration not found')
     }
 
-    await setupRepository.updateSyncInfo(config.id, itemCount, options)
+    await updateConfigSyncInfo(config.id, itemCount, options)
   }
 
   async markSetupComplete(): Promise<void> {
-    const config = await setupRepository.getConfiguration()
+    const config = await getAdoConfiguration()
     if (!config) {
       throw new Error('Configuration not found')
     }
 
-    await setupRepository.markSetupComplete(config.id)
+    await markConfigSetupComplete()
+  }
+
+  /**
+   * Clears setup completion (for unlinking/disconnecting Azure DevOps)
+   * This will trigger the setup guard to redirect admins to /settings/ado
+   */
+  async clearSetupCompletion(): Promise<void> {
+    const config = await getAdoConfiguration()
+    if (!config || !config.id) {
+      return // No config to clear
+    }
+
+    await clearConfigSetupComplete(config.id)
   }
 
   getDefaultClarityRules() {
@@ -222,12 +242,12 @@ export class SetupService {
   }
 
   async hasClarityConfiguration(): Promise<boolean> {
-    const config = await setupRepository.getConfiguration()
+    const config = await getAdoConfiguration()
     if (!config) {
       return false
     }
 
-    return Boolean(config.clarityEndpoint && config.clarityDeployment && config.clarityApiKeyEncrypted)
+    return Boolean(config.clarity_endpoint && config.clarity_deployment && config.clarity_api_key_encrypted)
   }
 }
 

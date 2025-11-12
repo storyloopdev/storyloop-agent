@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { publicAction } from '@/lib/actions'
-import { pointEventRepository } from '@shared/repositories/point-event.repository'
+import { getLeaderboard as getLeaderboardQuery } from '@/lib/db/queries/point-events'
 
 const GetLeaderboardSchema = z.object({
   period: z.enum(['week', 'month', 'alltime']).optional().default('alltime'),
@@ -16,7 +16,7 @@ const GetLeaderboardSchema = z.object({
 export const getLeaderboard = publicAction
   .schema(GetLeaderboardSchema)
   .action(async ({ parsedInput: { period, limit, offset } }) => {
-    const leaders = await pointEventRepository.getLeaderboard({
+    const leaders = await getLeaderboardQuery({
       period,
       limit,
       offset,

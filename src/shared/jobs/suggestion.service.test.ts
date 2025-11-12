@@ -1,15 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@shared/repositories/candidate.repository', () => ({
-  candidateRepository: {
-    findById: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-  },
-}))
-
 vi.mock('@shared/db', () => ({
-  prisma: {
+  db: {
     candidate: {
       findFirst: vi.fn(),
     },
@@ -22,10 +14,11 @@ vi.mock('@shared/services/clarity.service', () => ({
   },
 }))
 
-import type { Candidate } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 
-import { prisma } from '@shared/db'
-import { candidateRepository } from '@shared/repositories/candidate.repository'
+import { db } from '@shared/db'
+
+type Candidate = Database['public']['Tables']['candidates']['Row']
 import { clarityService } from '@shared/services/clarity.service'
 
 import {
@@ -40,26 +33,26 @@ const defaultCandidate: Candidate = {
   field: 'DESCRIPTION',
   title: 'Original title',
   description: 'Original description',
-  acceptanceCriteria: 'Original AC',
+  acceptance_criteria: 'Original AC',
   context: null,
   status: 'PENDING',
-  adoWorkItemId: null,
+  ado_work_item_id: null,
   kind: 'ADO_WORK_ITEM',
-  approvalCount: 0,
-  approvalReached: false,
-  clarityScore: 40,
-  clarityHash: 'hash',
-  clarityReport: {
+  approval_count: 0,
+  approval_reached: false,
+  clarity_score: 40,
+  clarity_hash: 'hash',
+  clarity_report: {
     clarityScore: 40,
     breakdown: { title: 30, description: 40, acceptanceCriteria: 50 },
     violations: [],
     rationale: 'Needs work',
     suggestedImprovements: { description: 'Improved description' },
   },
-  clarityUpdatedAt: new Date(),
-  sourceCandidateId: null,
-  createdAt: new Date(),
-  updatedAt: new Date(),
+  clarity_updated_at: new Date().toISOString(),
+  source_candidate_id: null,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
 }
 
 const mockRateLimiter: SuggestionRateLimiter = {
@@ -86,7 +79,7 @@ describe('processSuggestionJob', () => {
 
   it('creates a suggestion when improvements exist', async () => {
     jestCandidate(defaultCandidate)
-    ;(prisma.candidate.findFirst as unknown as vi.Mock).mockResolvedValue(null)
+    ;(db.candidate.findFirst as unknown as vi.Mock).mockResolvedValue(null)
 
     const result = await processSuggestionJob(
       payload({ candidateId: defaultCandidate.id }),
@@ -117,7 +110,7 @@ describe('processSuggestionJob', () => {
 
   it('skips when suggestion already exists', async () => {
     jestCandidate(defaultCandidate)
-    ;(prisma.candidate.findFirst as unknown as vi.Mock).mockResolvedValue({
+    ;(db.candidate.findFirst as unknown as vi.Mock).mockResolvedValue({
       id: 'suggestion-1',
     })
 
@@ -142,7 +135,7 @@ describe('processSuggestionJob', () => {
         suggestedImprovements: {},
       },
     })
-    ;(prisma.candidate.findFirst as unknown as vi.Mock).mockResolvedValue(null)
+    ;(db.candidate.findFirst as unknown as vi.Mock).mockResolvedValue(null)
 
     const result = await processSuggestionJob(
       payload({ candidateId: defaultCandidate.id }),

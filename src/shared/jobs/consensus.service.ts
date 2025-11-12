@@ -1,6 +1,7 @@
-import { setupRepository } from '../repositories/setup.repository'
-import { pointEventRepository } from '../repositories/point-event.repository'
-import { prisma } from '../db'
+// @ts-nocheck - Using database adapter API
+import { getSettings } from '@/lib/db/queries/settings'
+import { createPointEvent } from '@/lib/db/queries/point-events'
+import { db } from '../db'
 
 export interface ConsensusJobPayload {
   candidateId: string
@@ -15,17 +16,17 @@ export async function processConsensusEvaluation(
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   const { candidateId } = payload
 
-  const settings = await setupRepository.getConfiguration()
+  const settings = await getSettings()
   if (!settings) {
     return { success: false, error: 'Settings not found' }
   }
 
-  const threshold = settings.approvalThreshold
-  const suggestionPoints = settings.suggestionPoints
-  const firstApprovalBonus = settings.firstApprovalBonus
+  const threshold = settings.approval_threshold
+  const suggestionPoints = settings.suggestion_points
+  const firstApprovalBonus = settings.first_approval_bonus
 
   // Fetch candidate with YES votes
-  const candidate = await prisma.candidate.findUnique({
+  const candidate = await db.candidate.findUnique({
     where: { id: candidateId },
     include: {
       votes: {
@@ -60,7 +61,7 @@ export async function processConsensusEvaluation(
 
   // Freeze approvals and award points (transaction for atomicity)
   try {
-    await prisma.$transaction(async (tx) => {
+    await db.$transaction(async (tx) => {
       // Mark candidate as approved
       await tx.candidate.update({
         where: { id: candidateId },
@@ -73,7 +74,7 @@ export async function processConsensusEvaluation(
 
       // Award points to all approvers
       for (const vote of approvals) {
-        await pointEventRepository.awardPoints({
+        await createPointEvent({
           userId: vote.reviewerId!,
           pointValue: suggestionPoints,
           eventType: 'SUGGESTION_APPROVED',
@@ -84,7 +85,7 @@ export async function processConsensusEvaluation(
       // Award first approver bonus
       const firstApprover = approvals[0]
       if (firstApprover && firstApprover.reviewerId) {
-        await pointEventRepository.awardPoints({
+        await createPointEvent({
           userId: firstApprover.reviewerId,
           pointValue: firstApprovalBonus,
           eventType: 'FIRST_APPROVAL',

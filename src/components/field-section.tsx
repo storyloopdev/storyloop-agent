@@ -4,7 +4,7 @@ import { Button } from '@/components/button'
 import { cn } from '@shared/utils'
 import type { ReviewCandidate } from '@shared/types'
 import { CLARITY_VIOLATION_DICTIONARY } from '@shared/clarity/rules'
-import ReactMarkdown, { type Components } from 'react-markdown'
+import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 interface FieldSectionProps {
@@ -78,7 +78,7 @@ export default function FieldSection({
             )}
           >
             <ReactMarkdown
-              remarkPlugins={[remarkGfm] as any}
+              remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
               components={markdownComponents}
             >
               {candidate.activeFieldValue}
@@ -117,7 +117,7 @@ function ClarityInsight({
   const loadingLabel = isRescoring ? 'Rescoring…' : 'Scoring…'
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white/70 p-5 shadow-sm transition-colors dark:border-zinc-800 dark:bg-zinc-900/40">
+    <div className="rounded-lg border border-zinc-200 bg-white p-5 transition-colors dark:border-zinc-800 dark:bg-zinc-900/40">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-zinc-500 dark:text-zinc-400">

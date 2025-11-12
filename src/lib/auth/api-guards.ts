@@ -1,15 +1,22 @@
-import { auth } from '@/lib/auth/config'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
-import type { Session } from 'next-auth'
+import { getUserRole } from '@/lib/db/queries/users'
+import type { User } from '@supabase/supabase-js'
 
 /**
  * API Guard Helpers
  *
  * Defense-in-depth authentication for API route handlers.
- * These helpers verify auth inside handlers (not just middleware).
+ * These helpers verify auth inside handlers (not just proxy middleware).
  */
 
-type AdminSession = Session & { user: { role: 'ADMIN' } }
+interface AuthSession {
+  user: User
+  role: 'USER' | 'ADMIN'
+  userId: string
+}
+
+type AdminSession = AuthSession & { role: 'ADMIN' }
 
 /**
  * Require authenticated user for API routes
@@ -28,15 +35,24 @@ type AdminSession = Session & { user: { role: 'ADMIN' } }
  * ```
  */
 export async function requireAuthApi(): Promise<
-  { session: Session; user: Session['user'] } | NextResponse
+  { session: AuthSession } | NextResponse
 > {
-  const session = await auth()
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  if (!session?.user) {
+  if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  return { session, user: session.user }
+  const role = getUserRole(user)
+
+  return {
+    session: {
+      user,
+      role,
+      userId: user.id,
+    }
+  }
 }
 
 /**
@@ -50,26 +66,36 @@ export async function requireAuthApi(): Promise<
  *   const authResult = await requireAdminApi()
  *   if (authResult instanceof NextResponse) return authResult
  *
- *   const { session, user } = authResult
- *   // ... proceed with admin user (user.role is guaranteed 'ADMIN')
+ *   const { session } = authResult
+ *   // ... proceed with admin user (session.role is guaranteed 'ADMIN')
  * }
  * ```
  */
 export async function requireAdminApi(): Promise<
-  { session: AdminSession; user: AdminSession['user'] } | NextResponse
+  { session: AdminSession } | NextResponse
 > {
-  const session = await auth()
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  if (!session?.user) {
+  if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  if (session.user.role !== 'ADMIN') {
+  const role = getUserRole(user)
+  const isAdmin = role === 'ADMIN'
+
+  if (!isAdmin) {
     return NextResponse.json(
       { error: 'Forbidden - Admin access required' },
       { status: 403 }
     )
   }
 
-  return { session: session as AdminSession, user: session.user as AdminSession['user'] }
+  return {
+    session: {
+      user,
+      role: 'ADMIN',
+      userId: user.id,
+    }
+  }
 }

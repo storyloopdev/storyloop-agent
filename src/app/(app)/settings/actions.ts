@@ -1,18 +1,27 @@
 ﻿'use server'
 
-import { UserRole } from '@prisma/client'
 import { z } from 'zod'
 
 import { adminAction } from '@/lib/actions'
+import { createAdminClient } from '@/lib/supabase/server'
 import { decrypt } from '@shared/crypto/encryption'
-import { userRepository } from '@shared/repositories/user.repository'
-import { authService } from '@shared/services/auth.service'
+import {
+  findUserByEmail,
+  findUserByUsername,
+  findUserById,
+  getUserRole,
+  listUsers as listUsersQuery,
+  updateUserRole as updateUserRoleQuery,
+  deleteUser as deleteUserQuery,
+} from '@/lib/db/queries/users'
 import { setupService } from '@shared/services/setup.service'
 import { syncService } from '@shared/services/sync.service'
 import {
   SetupConnectionSchema,
   transformSetupConnectionInput,
 } from '@shared/validations/setup'
+
+type UserRole = 'USER' | 'ADMIN'
 
 /**
  * Manually triggers a sync from Azure DevOps
@@ -54,7 +63,7 @@ export const testConnection = adminAction
     let patToken = data.patToken && data.patToken.length > 0 ? data.patToken : undefined
 
     if (!patToken) {
-      if (!config?.patTokenEncrypted) {
+      if (!config?.pat_token_encrypted) {
         throw new Error('Enter your Personal Access Token to test the connection.')
       }
 
@@ -65,7 +74,7 @@ export const testConnection = adminAction
         throw new Error('Enter a new Personal Access Token when testing a different organization or project.')
       }
 
-      patToken = decrypt(config.patTokenEncrypted)
+      patToken = decrypt(config.pat_token_encrypted)
     }
 
     if (!patToken) {
@@ -160,65 +169,54 @@ const CreateUserSchema = z.object({
 })
 
 /**
- * Creates a new user (admin invite system)
+ * Creates a new user (Supabase invitation system)
  * Admin-only action
+ * Creates user in Supabase Auth and sends invitation email automatically
  */
 export const createUser = adminAction.schema(CreateUserSchema).action(async ({ parsedInput: data }) => {
   // Check if user already exists by email
-  const existingEmail = await userRepository.findByEmail(data.email)
+  const existingEmail = await findUserByEmail(data.email)
   if (existingEmail) {
     throw new Error('User with this email already exists')
   }
 
   // Check if username already exists
-  const existingUsername = await userRepository.findByUsername(data.username)
+  const existingUsername = await findUserByUsername(data.username)
   if (existingUsername) {
     throw new Error('User with this username already exists')
   }
 
-  // Create user with specified role using Prisma directly (to bypass first-user auto-admin logic)
-  // User is created WITHOUT a password - they'll set it via invitation link
-  const { prisma } = await import('@shared/db')
-  const user = await prisma.user.create({
-    data: {
-      username: data.username,
-      email: data.email,
+  // Generate a temporary password for Supabase user creation
+  const crypto = await import('crypto')
+  const tempPassword = crypto.randomBytes(16).toString('hex')
+
+  // Create user in Supabase Auth using Admin API
+  const supabase = createAdminClient()
+  const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+    email: data.email,
+    password: tempPassword,
+    email_confirm: false, // Require email confirmation (sends invitation)
+    user_metadata: {
       name: data.name,
-      passwordHash: null, // No password yet - user will set via invitation
-      emailVerified: false, // Not verified until they accept invitation
-      role: data.role as UserRole,
+      username: data.username,
+      role: data.role,
     },
   })
 
-  // Generate invitation token (7 day expiry for invitations)
-  const crypto = await import('crypto')
-  const invitationToken = crypto.randomBytes(32).toString('hex')
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days for invitation
-
-  // Set invitation token in database (reusing email verification token field)
-  await userRepository.setEmailVerificationToken(user.id, invitationToken, expiresAt)
-
-  // Send invitation email
-  try {
-    const { emailService } = await import('@shared/services/email.service')
-    await emailService.sendInvitationEmail({
-      to: user.email,
-      name: user.name || user.username,
-      inviteLink: `${process.env.NEXTAUTH_URL}/invite?token=${invitationToken}`,
-    })
-  } catch (emailError) {
-    console.error('Failed to send invitation email:', emailError)
-    // Don't fail user creation if email fails, but log it
+  if (authError || !authData.user) {
+    console.error('Supabase user creation error:', authError)
+    throw new Error(authError?.message || 'Failed to create user in Supabase')
   }
 
   return {
     success: true,
+    message: 'User created successfully. They will receive an invitation email from Supabase to set their password.',
     user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      name: user.name,
-      role: user.role,
+      id: authData.user.id,
+      username: data.username,
+      email: data.email,
+      name: data.name,
+      role: data.role,
     },
   }
 })
@@ -228,20 +226,22 @@ export const createUser = adminAction.schema(CreateUserSchema).action(async ({ p
  * Admin-only action
  */
 export const listUsers = adminAction.action(async () => {
-  const users = await userRepository.findAll()
+  const users = await listUsersQuery()
 
-  // Remove password hashes from response
-  const safeUsers = users.map(user => ({
-    id: user.id,
-    username: user.username,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    emailVerified: user.emailVerified,
-    lastActiveAt: user.lastActiveAt,
-    isActive: user.isActive,
-    createdAt: user.createdAt,
-  }))
+  // Return sanitized user data
+  const safeUsers = users.map(user => {
+    const metadata = user.user_metadata as { name?: string; username?: string; role?: 'USER' | 'ADMIN' }
+    return {
+      id: user.id,
+      username: metadata?.username || '',
+      email: user.email || '',
+      name: metadata?.name || '',
+      role: getUserRole(user),
+      lastActiveAt: user.last_sign_in_at,
+      isActive: true, // Supabase doesn't have an isActive field
+      createdAt: user.created_at,
+    }
+  })
 
   return {
     users: safeUsers,
@@ -260,15 +260,16 @@ const UpdateUserRoleSchema = z.object({
 export const updateUserRole = adminAction
   .schema(UpdateUserRoleSchema)
   .action(async ({ parsedInput: data }) => {
-    const user = await userRepository.updateRole(data.userId, data.role as UserRole)
+    const user = await updateUserRoleQuery(data.userId, data.role as UserRole)
+    const metadata = user.user_metadata as { name?: string; username?: string; role?: 'USER' | 'ADMIN' }
 
     return {
       success: true,
       user: {
         id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
+        email: user.email || '',
+        name: metadata?.name || '',
+        role: getUserRole(user),
       },
     }
   })
@@ -290,22 +291,22 @@ export const deleteUser = adminAction
     }
 
     // Check if user exists
-    const userToDelete = await userRepository.findById(data.userId)
+    const userToDelete = await findUserById(data.userId)
     if (!userToDelete) {
       throw new Error('User not found')
     }
 
     // Safety check: Prevent deletion of last admin
-    if (userToDelete.role === 'ADMIN') {
-      const allUsers = await userRepository.findAll()
-      const adminCount = allUsers.filter(u => u.role === 'ADMIN').length
+    if (getUserRole(userToDelete) === 'ADMIN') {
+      const allUsers = await listUsersQuery()
+      const adminCount = allUsers.filter(u => getUserRole(u) === 'ADMIN').length
       if (adminCount === 1) {
         throw new Error('Cannot delete the last admin user')
       }
     }
 
     // Delete the user
-    await userRepository.delete(data.userId)
+    await deleteUserQuery(data.userId)
 
     return {
       success: true,

@@ -1,11 +1,9 @@
 ﻿import type { Metadata } from 'next'
 
 import { Suspense } from 'react'
-import Link from 'next/link'
 
 import { Card, CardContent } from '@/components/card'
-import { Button } from '@/components/button'
-import { getSessionWithAdminCheck } from '@/lib/auth/guards'
+import { requireSetupCompletion } from '@/lib/auth/guards'
 import { getNextCandidate } from '@shared/feed'
 import { setupService } from '@shared/services/setup.service'
 import type { ReviewCandidate } from '@shared/types'
@@ -23,59 +21,8 @@ export const revalidate = 0
 export const dynamic = 'force-dynamic'
 
 export default async function ReviewPage() {
-  // Check if ADO is configured
-  const isADOConfigured = await setupService.isADOConfigured()
-
-  if (!isADOConfigured) {
-    const { isAdmin } = await getSessionWithAdminCheck()
-
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center px-4">
-        <Card className="w-full max-w-lg border-border/40 bg-white/95">
-          <CardContent className="p-8 text-center space-y-4">
-            <div className="rounded-full bg-zinc-100 w-16 h-16 flex items-center justify-center mx-auto">
-              <svg
-                className="w-8 h-8 text-zinc-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
-            </div>
-            <h2 className="text-2xl font-semibold text-zinc-900">
-              {isAdmin ? 'Azure DevOps Not Configured' : 'System Not Ready'}
-            </h2>
-            <p className="text-zinc-600">
-              {isAdmin
-                ? 'Before you can review work items, you need to configure your Azure DevOps connection.'
-                : 'The workspace administrator needs to configure Azure DevOps before you can start reviewing work items.'}
-            </p>
-            {isAdmin && (
-              <div className="pt-4">
-                <Link href="/settings">
-                  <Button size="lg" className="w-full">
-                    Go to Settings
-                  </Button>
-                </Link>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  // Guard ensures setup is complete (redirects admins to /settings/ado if not)
+  await requireSetupCompletion()
 
   const [candidate, clarityEnabled, configuration] = await Promise.all([
     getNextCandidate(),
@@ -83,7 +30,7 @@ export default async function ReviewPage() {
     setupService.getConfiguration(),
   ])
 
-  const configuredFields = configuration?.metadataFields?.filter(isMetadataFieldId) ?? []
+  const configuredFields = configuration?.metadata_fields?.filter(isMetadataFieldId) ?? []
   const metadataFields = (configuredFields.length > 0
     ? configuredFields
     : DEFAULT_METADATA_FIELDS) as MetadataFieldId[]
@@ -96,7 +43,7 @@ export default async function ReviewPage() {
             candidate={candidate}
             clarityEnabled={clarityEnabled}
             metadataFields={metadataFields}
-            approvalThreshold={configuration?.approvalThreshold ?? 3}
+            approvalThreshold={3}
           />
         </Suspense>
       </main>

@@ -1,19 +1,22 @@
 ﻿'use server'
 
-import { BackgroundJobType, CandidateStatus, Prisma } from '@prisma/client'
 import { z } from 'zod'
 
 import { authAction } from '@/lib/actions'
 import { getCandidateById, getNextCandidate } from '@shared/feed'
-import { candidateRepository } from '@shared/repositories/candidate.repository'
-import { reviewActionRepository } from '@shared/repositories/review-action.repository'
-import { backgroundJobRepository } from '@shared/repositories/background-job.repository'
-import { voteRepository } from '@shared/repositories/vote.repository'
-import { pointEventRepository } from '@shared/repositories/point-event.repository'
-import { setupRepository } from '@shared/repositories/setup.repository'
+import { findCandidateById, updateCandidate } from '@/lib/db/queries/candidates'
+import { createReviewAction } from '@/lib/db/queries/review-actions'
+import { enqueueJob } from '@/lib/db/queries/background-jobs'
+import { createVote } from '@/lib/db/queries/votes'
+import { awardPoints } from '@/lib/db/queries/point-events'
+import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { VoteSchema } from '@shared/validations/review'
 import { clarityService } from '@shared/services/clarity.service'
 import type { ClarityReport } from '@shared/types'
+import type { Json } from '@/lib/db/database.types'
+
+type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
+type BackgroundJobType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_EVALUATION'
 
 const VoteYesSchema = VoteSchema.omit({ resolution: true })
 const VoteNoSchema = VoteSchema.omit({ resolution: true })
@@ -32,7 +35,7 @@ export const voteYes = authAction
   .schema(VoteYesSchema)
   .action(async ({ parsedInput: payload, ctx }) => {
     // Verify candidate exists and field matches
-    const candidate = await candidateRepository.findById(payload.candidateId)
+    const candidate = await findCandidateById(payload.candidateId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -41,33 +44,31 @@ export const voteYes = authAction
       throw new Error('Field mismatch for candidate')
     }
 
-    const clarityReport = (candidate.clarityReport as ClarityReport | null) ?? null
+    const clarityReport = (candidate.clarity_report as ClarityReport | null) ?? null
 
     // Create vote record
-    await voteRepository.create({
-      candidateId: payload.candidateId,
+    await createVote({
+      candidate_id: payload.candidateId,
       resolution: 'YES',
-      reviewerId: ctx.userId,
+      reviewer_id: ctx.userId,
     })
 
-    await reviewActionRepository.create({
+    await createReviewAction({
       candidateId: payload.candidateId,
       reviewerId: ctx.userId,
       resolution: 'YES',
-      clarityScore: candidate.clarityScore ?? null,
-      clarityReport: clarityReport
-        ? (clarityReport as unknown as Prisma.InputJsonValue)
-        : Prisma.JsonNull,
+      clarityScore: candidate.clarity_score ?? undefined,
+      clarityReport: clarityReport ?? undefined,
     })
 
     // Award clarity vote points
-    const settings = await setupRepository.getConfiguration()
-    const clarityVotePoints = settings?.clarityVotePoints ?? 1
+    const settings = await getAdoConfiguration()
+    const clarityVotePoints = settings?.clarity_vote_points ?? 1
 
-    const pointEvent = await pointEventRepository.awardPoints({
+    const pointEvent = await awardPoints({
       userId: ctx.userId,
       pointValue: clarityVotePoints,
-      eventType: 'CLARITY_VOTE',
+      eventType: 'VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'YES' },
     })
@@ -75,19 +76,21 @@ export const voteYes = authAction
     // Handle different candidate types
     if (candidate.kind === 'AI_SUGGESTION') {
       // AI suggestions require consensus - increment approval count
-      await candidateRepository.update(payload.candidateId, {
-        approvalCount: { increment: 1 },
+      const currentCount = candidate.approval_count ?? 0
+      await updateCandidate(payload.candidateId, {
+        approval_count: currentCount + 1,
       })
 
-      // Enqueue consensus evaluation job (idempotent via uniqueKey)
-      await backgroundJobRepository.enqueueJob({
-        type: BackgroundJobType.CONSENSUS_EVALUATION,
+      // Enqueue consensus evaluation job
+      await enqueueJob({
+        jobType: 'CONSENSUS_EVALUATION',
         payload: { candidateId: payload.candidateId },
-        uniqueKey: `consensus:${payload.candidateId}`,
       })
     } else {
       // Regular candidates are accepted immediately
-      await candidateRepository.updateStatus(payload.candidateId, CandidateStatus.ACCEPTED)
+      await updateCandidate(payload.candidateId, {
+        status: 'ACCEPTED',
+      })
     }
 
     // Get next candidate
@@ -106,7 +109,7 @@ export const voteNo = authAction
   .schema(VoteNoSchema)
   .action(async ({ parsedInput: payload, ctx }) => {
     // Verify candidate exists and field matches
-    const candidate = await candidateRepository.findById(payload.candidateId)
+    const candidate = await findCandidateById(payload.candidateId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -115,36 +118,36 @@ export const voteNo = authAction
       throw new Error('Field mismatch for candidate')
     }
 
-    const clarityReport = (candidate.clarityReport as ClarityReport | null) ?? null
+    const clarityReport = (candidate.clarity_report as ClarityReport | null) ?? null
 
     // Create vote record
-    await voteRepository.create({
-      candidateId: payload.candidateId,
+    await createVote({
+      candidate_id: payload.candidateId,
       resolution: 'NO',
-      reviewerId: ctx.userId,
+      reviewer_id: ctx.userId,
     })
 
     // Update candidate status
-    await candidateRepository.updateStatus(payload.candidateId, CandidateStatus.NEEDS_REVISION)
+    await updateCandidate(payload.candidateId, {
+      status: 'NEEDS_REVISION',
+    })
 
-    await reviewActionRepository.create({
+    await createReviewAction({
       candidateId: payload.candidateId,
       reviewerId: ctx.userId,
       resolution: 'NO',
-      clarityScore: candidate.clarityScore ?? null,
-      clarityReport: clarityReport
-        ? (clarityReport as unknown as Prisma.InputJsonValue)
-        : Prisma.JsonNull,
+      clarityScore: candidate.clarity_score ?? undefined,
+      clarityReport: clarityReport ?? undefined,
     })
 
     // Award clarity vote points
-    const settings = await setupRepository.getConfiguration()
-    const clarityVotePoints = settings?.clarityVotePoints ?? 1
+    const settings = await getAdoConfiguration()
+    const clarityVotePoints = settings?.clarity_vote_points ?? 1
 
-    const pointEvent = await pointEventRepository.awardPoints({
+    const pointEvent = await awardPoints({
       userId: ctx.userId,
       pointValue: clarityVotePoints,
-      eventType: 'CLARITY_VOTE',
+      eventType: 'VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'NO' },
     })
@@ -152,8 +155,8 @@ export const voteNo = authAction
     if (clarityReport) {
       // Enqueue background job for AI suggestion generation
       // Worker process will poll and process this job
-      await backgroundJobRepository.enqueueJob({
-        type: BackgroundJobType.CLARITY_SUGGESTION,
+      await enqueueJob({
+        jobType: 'CLARITY_SUGGESTION',
         payload: {
           candidateId: candidate.id,
           triggeredBy: ctx.userId,
@@ -173,7 +176,7 @@ export const voteNo = authAction
 export const ensureClarityScore = authAction
   .schema(EnsureClaritySchema)
   .action(async ({ parsedInput }) => {
-    const candidate = await candidateRepository.findById(parsedInput.candidateId)
+    const candidate = await findCandidateById(parsedInput.candidateId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -181,11 +184,7 @@ export const ensureClarityScore = authAction
     try {
       const evaluation = await clarityService.evaluate(
         {
-          title: candidate.title,
-          description: candidate.description,
-          acceptanceCriteria: candidate.acceptanceCriteria,
-          previousHash: candidate.clarityHash,
-          previousReport: (candidate.clarityReport as ClarityReport | null) ?? null,
+          candidateId: parsedInput.candidateId,
         },
         { force: parsedInput.force },
       )
@@ -199,11 +198,11 @@ export const ensureClarityScore = authAction
       }
 
       if (evaluation.status === 'scored') {
-        await candidateRepository.update(candidate.id, {
-          clarityScore: evaluation.report.clarityScore,
-          clarityHash: evaluation.hash,
-          clarityReport: evaluation.report as unknown as Prisma.InputJsonValue,
-          clarityUpdatedAt: evaluation.completedAt,
+        await updateCandidate(candidate.id, {
+          clarity_score: evaluation.report.clarityScore,
+          clarity_hash: evaluation.hash,
+          clarity_report: evaluation.report as Json,
+          clarity_updated_at: evaluation.completedAt.toISOString(),
         })
       }
 
@@ -227,7 +226,7 @@ export const ensureClarityScore = authAction
 export const rescoreClarity = authAction
   .schema(RescoreSchema)
   .action(async ({ parsedInput }) => {
-    const candidate = await candidateRepository.findById(parsedInput.candidateId)
+    const candidate = await findCandidateById(parsedInput.candidateId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -235,11 +234,7 @@ export const rescoreClarity = authAction
     try {
       const evaluation = await clarityService.evaluate(
         {
-          title: candidate.title,
-          description: candidate.description,
-          acceptanceCriteria: candidate.acceptanceCriteria,
-          previousHash: candidate.clarityHash,
-          previousReport: (candidate.clarityReport as ClarityReport | null) ?? null,
+          candidateId: parsedInput.candidateId,
         },
         { force: true },
       )
@@ -252,11 +247,11 @@ export const rescoreClarity = authAction
         throw new Error('Clarity scoring did not return a result.')
       }
 
-      await candidateRepository.update(candidate.id, {
-        clarityScore: evaluation.report.clarityScore,
-        clarityHash: evaluation.hash,
-        clarityReport: evaluation.report as unknown as Prisma.InputJsonValue,
-        clarityUpdatedAt: evaluation.completedAt,
+      await updateCandidate(candidate.id, {
+        clarity_score: evaluation.report.clarityScore,
+        clarity_hash: evaluation.hash,
+        clarity_report: evaluation.report as Json,
+        clarity_updated_at: evaluation.completedAt.toISOString(),
       })
 
       const refreshed = await getCandidateById(candidate.id)

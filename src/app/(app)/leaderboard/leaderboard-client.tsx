@@ -1,10 +1,17 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import type { LeaderboardEntry } from '@shared/repositories/point-event.repository'
+import { TrophyIcon } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
+import { EmptyState } from '@/components/empty-state'
 import { getLeaderboard } from './actions'
+
+interface LeaderboardEntry {
+  userId: string
+  totalPoints: number
+  eventCount: number
+}
 
 interface LeaderboardClientProps {
   initialLeaders: LeaderboardEntry[]
@@ -55,14 +62,16 @@ export default function LeaderboardClient({ initialLeaders }: LeaderboardClientP
       </CardHeader>
       <CardContent>
         {leaders.length === 0 ? (
-          <div className="py-8 text-center text-neutral-500">
-            No contributors yet. Be the first to review!
-          </div>
+          <EmptyState
+            icon={<TrophyIcon />}
+            title="No contributors yet"
+            description="Be the first to review!"
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-neutral-200 text-left text-sm font-medium text-neutral-600">
+                <tr className="border-b border-neutral-200 text-left text-sm font-medium text-neutral-700">
                   <th className="pb-3 pr-4">Rank</th>
                   <th className="pb-3 pr-4">Contributor</th>
                   <th className="pb-3 pr-4 text-right">Points</th>
@@ -104,16 +113,16 @@ export default function LeaderboardClient({ initialLeaders }: LeaderboardClientP
                     <td className="py-3 pr-4">
                       <div className="flex flex-col">
                         <span className="font-medium text-neutral-900">
-                          {entry.userName || 'Anonymous'}
+                          User {entry.userId.substring(0, 8)}
                         </span>
-                        <span className="text-xs text-neutral-500">{entry.userEmail}</span>
+                        <span className="text-xs text-neutral-500">{entry.eventCount} reviews</span>
                       </div>
                     </td>
                     <td className="py-3 pr-4 text-right">
                       <span className="font-semibold text-neutral-900">{entry.totalPoints}</span>
                     </td>
                     <td className="py-3 text-right">
-                      <span className="text-neutral-600">{entry.eventsCount}</span>
+                      <span className="text-neutral-600">{entry.eventCount}</span>
                     </td>
                   </tr>
                 ))}

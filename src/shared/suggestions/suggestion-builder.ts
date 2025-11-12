@@ -1,14 +1,15 @@
 import { randomUUID } from 'crypto'
 
-import type { Field } from '@prisma/client'
 import type { ClarityReport } from '../types'
+
+type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 /**
  * Build suggested fields based on clarity report
  */
 export function buildSuggestionFields(candidate: any, clarityReport: ClarityReport) {
   const improvements = clarityReport.suggestedImprovements
-  const field = candidate.field as Field
+  const field = candidate.field as FieldType
 
   switch (field) {
     case 'TITLE': {

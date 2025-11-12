@@ -5,7 +5,7 @@ import { Separator } from '@/components/separator'
 import { formatContextKey } from '@shared/format'
 import { getMetadataField, getMetadataValue, resolveMetadataFieldId, type MetadataFieldId } from '@shared/metadata'
 import type { ReviewCandidate } from '@shared/types'
-import ReactMarkdown, { type Components } from 'react-markdown'
+import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 interface ContextPanelProps {
@@ -64,7 +64,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
         <section className="space-y-2">
           <FieldPill field="DESCRIPTION" className="text-[10px]" />
           <ReactMarkdown
-            remarkPlugins={[remarkGfm] as any}
+            remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
             components={contextComponents}
           >
             {candidate.description}
@@ -76,7 +76,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
         <section className="space-y-2">
           <FieldPill field="ACCEPTANCE_CRITERIA" className="text-[10px]" />
           <ReactMarkdown
-            remarkPlugins={[remarkGfm] as any}
+            remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
             components={contextListComponents}
           >
             {candidate.acceptanceCriteria}

@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import { UserPlusIcon, MoreVerticalIcon, ShieldIcon, TrashIcon, ChevronLeftIcon, ChevronRightIcon, MailIcon } from 'lucide-react'
+import { UserPlusIcon, MoreVerticalIcon, ShieldIcon, TrashIcon, ChevronLeftIcon, ChevronRightIcon, MailIcon, UserIcon } from 'lucide-react'
 
 import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 import { Input } from '@/components/input'
 import { Badge } from '@/components/badge'
 import { MemberCounter } from '@/components/member-counter'
+import { EmptyState } from '@/components/empty-state'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +22,7 @@ import { createUser, updateUserRole, deleteUser } from '../actions'
 /**
  * Format a date as relative time (e.g., "2 hours ago", "3 days ago")
  */
-function formatRelativeTime(date: Date | null): string {
+function formatRelativeTime(date: string | Date | null | undefined): string {
   if (!date) return 'Never'
 
   const now = new Date()
@@ -50,12 +51,11 @@ interface User {
   id: string
   username: string
   email: string
-  name: string | null
+  name: string
   role: 'USER' | 'ADMIN'
-  emailVerified: boolean
-  lastActiveAt: Date | null
+  lastActiveAt: string | undefined
   isActive: boolean
-  createdAt: Date
+  createdAt: string
 }
 
 interface UsersTabProps {
@@ -245,7 +245,11 @@ export default function UsersTab({ users }: UsersTabProps) {
         )}
         <CardContent className={showCreateForm ? 'border-t pt-6' : ''}>
           {users.length === 0 ? (
-            <p className="text-center py-8 text-neutral-500">No users found</p>
+            <EmptyState
+              icon={<UserIcon />}
+              title="No users"
+              description="Create your first user to get started managing workspace access."
+            />
           ) : (
             <div className="w-full overflow-x-auto">
               <table className="w-full border-collapse min-w-full">
@@ -255,7 +259,6 @@ export default function UsersTab({ users }: UsersTabProps) {
                     <th className="hidden md:table-cell text-left py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Username</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Email</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Role</th>
-                    <th className="hidden md:table-cell text-left py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Status</th>
                     <th className="hidden lg:table-cell text-left py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Last Active</th>
                     <th className="hidden lg:table-cell text-left py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Joined</th>
                     <th className="text-right py-3 px-4 text-sm font-medium text-neutral-700 whitespace-nowrap">Actions</th>
@@ -274,34 +277,12 @@ export default function UsersTab({ users }: UsersTabProps) {
                         <p className="text-sm text-neutral-600">@{user.username}</p>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 whitespace-nowrap">
-                          <p className="text-sm text-neutral-600">{user.email}</p>
-                          {user.emailVerified ? (
-                            <Badge variant="default" className="bg-green-100 text-green-800 border-green-200 shrink-0">
-                              Verified
-                            </Badge>
-                          ) : (
-                            <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 border-yellow-200 shrink-0">
-                              Pending
-                            </Badge>
-                          )}
-                        </div>
+                        <p className="text-sm text-neutral-600">{user.email}</p>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <Badge variant={user.role === 'ADMIN' ? 'default' : 'secondary'}>
                           {user.role}
                         </Badge>
-                      </td>
-                      <td className="hidden md:table-cell py-3 px-4 whitespace-nowrap">
-                        {user.isActive ? (
-                          <Badge variant="default" className="bg-green-100 text-green-800 border-green-200">
-                            Active
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200">
-                            Suspended
-                          </Badge>
-                        )}
                       </td>
                       <td className="hidden lg:table-cell py-3 px-4 whitespace-nowrap">
                         <p className="text-sm text-neutral-600">{formatRelativeTime(user.lastActiveAt)}</p>

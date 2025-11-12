@@ -1,24 +1,27 @@
-﻿import { redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { countUsers } from '@/lib/db/queries/users'
 
-import { auth } from '@/lib/auth/config'
-import { setupService } from '@shared/services/setup.service'
-
-import LoginWrapper from './login-wrapper'
+import { LoginClient } from './login-client'
 
 export default async function LoginPage() {
-  const needsOnboarding = await setupService.needsOnboarding()
-  if (needsOnboarding) {
+  // Check if this is first-time setup
+  const userCount = await countUsers()
+  if (userCount === 0) {
     redirect('/register')
   }
 
-  const session = await auth()
-  if (session?.user) {
+  // Check if already logged in
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (user) {
     redirect('/review')
   }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">
-      <LoginWrapper />
+      <LoginClient />
     </div>
   )
 }

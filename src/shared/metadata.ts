@@ -86,10 +86,10 @@ const METADATA_FIELD_ALIASES: Record<string, MetadataFieldId> = {
   state: 'state',
   'system.areapath': 'areaPath',
   areapath: 'areaPath',
-  backlogpath: 'areaPath', // Legacy field name from old sync
+  backlogpath: 'areaPath',
   'system.iterationpath': 'iterationPath',
   iterationpath: 'iterationPath',
-  sprintname: 'iterationPath', // Legacy field name from old sync
+  sprintname: 'iterationPath',
   'system.changeddate': 'changedDate',
   changeddate: 'changedDate',
   'system.createddate': 'createdDate',
@@ -130,7 +130,7 @@ export function getMetadataValue(context: Record<string, unknown> | null, fieldI
     return context[fieldId]
   }
 
-  // Try aliases (for backward compatibility with old data)
+  // Try aliases
   const aliasEntries = Object.entries(METADATA_FIELD_ALIASES)
   for (const [alias, targetId] of aliasEntries) {
     if (targetId === fieldId && context[alias] !== undefined) {

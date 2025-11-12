@@ -1,6 +1,8 @@
-import { AgentStatus } from '@prisma/client'
-import { agentRepository } from '@shared/repositories/agent.repository'
+import type { Database } from '@/lib/db/database.types'
+import { updateHeartbeat, getAgentConfig } from '@/lib/db/queries/agents'
 import { Logger } from './interfaces'
+
+type AgentStatus = Database['public']['Enums']['agent_status']
 
 /**
  * Heartbeat manager handles periodic agent health updates
@@ -8,6 +10,8 @@ import { Logger } from './interfaces'
  * Sends heartbeat signals to the database to indicate the worker is alive.
  * Also polls for configuration changes (enabled status).
  */
+type AgentType = Database['public']['Enums']['agent_type']
+
 export class HeartbeatManager {
   private heartbeatInterval: NodeJS.Timeout | null = null
   private configPollInterval: NodeJS.Timeout | null = null
@@ -16,6 +20,7 @@ export class HeartbeatManager {
 
   constructor(
     private readonly workerId: string,
+    private readonly agentType: AgentType,
     private readonly heartbeatIntervalMs: number,
     private readonly configPollIntervalMs: number,
     private readonly logger: Logger,
@@ -87,7 +92,7 @@ export class HeartbeatManager {
   private async sendHeartbeat(): Promise<void> {
     try {
       const status: AgentStatus = this.isProcessing ? 'PROCESSING' : 'IDLE'
-      await agentRepository.updateHeartbeat(this.workerId, status)
+      await updateHeartbeat(this.workerId, status)
     } catch (error) {
       this.logger.error('Failed to send heartbeat', { error })
     }
@@ -98,13 +103,12 @@ export class HeartbeatManager {
    */
   private async pollConfig(): Promise<void> {
     try {
-      const agent = await agentRepository.findByWorkerId(this.workerId)
+      const agent = await getAgentConfig(this.workerId, this.agentType)
       if (!agent) {
         this.logger.warn('Agent not found during config poll')
         return
       }
 
-      // Check if enabled status changed
       if (agent.enabled !== this.isEnabled) {
         const previousState = this.isEnabled
         this.isEnabled = agent.enabled

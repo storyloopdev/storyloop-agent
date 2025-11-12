@@ -1,5 +1,6 @@
-import { Field } from '@prisma/client'
 import TurndownService from 'turndown'
+
+type Field = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 export interface ADOConfig {
   organization: string

@@ -1,6 +1,11 @@
 import { randomUUID } from 'crypto'
-import { AgentType, BackgroundJobType } from '@prisma/client'
+import type { Database } from '@/lib/db/database.types'
 import { workerEnv } from '@shared/env'
+
+type AgentType = Database['public']['Enums']['agent_type']
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
+
+const VALID_JOB_TYPES: BackgroundJobType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']
 
 /**
  * Worker configuration with validated environment variables
@@ -42,7 +47,7 @@ export class WorkerConfig {
   /** OpenAI rate limit configuration */
   readonly rateLimitConfig: RateLimitConfig
 
-  constructor(env: typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string } = process.env as any) {
+  constructor(env: typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string } = process.env as typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string }) {
     // Worker identity
     this.workerId = env.WORKER_ID || `worker-${randomUUID().slice(0, 8)}`
 
@@ -51,17 +56,17 @@ export class WorkerConfig {
     this.workerTypes = workerTypesEnv
       .split(',')
       .map(t => t.trim())
-      .filter(t => Object.values(BackgroundJobType).includes(t as BackgroundJobType))
+      .filter(t => VALID_JOB_TYPES.includes(t as BackgroundJobType))
       .map(t => t as BackgroundJobType)
 
     if (this.workerTypes.length === 0) {
-      throw new Error(`Invalid WORKER_TYPES: ${workerTypesEnv}. Must be one of: ${Object.values(BackgroundJobType).join(', ')}`)
+      throw new Error(`Invalid WORKER_TYPES: ${workerTypesEnv}. Must be one of: ${VALID_JOB_TYPES.join(', ')}`)
     }
 
     // Determine primary agent type (first in list)
-    this.agentType = this.workerTypes[0] === BackgroundJobType.ADO_SYNC
-      ? AgentType.ADO_SYNC
-      : AgentType.CLARITY_SUGGESTION
+    this.agentType = this.workerTypes[0] === 'ADO_SYNC'
+      ? 'ADO_SYNC' as AgentType
+      : 'CLARITY_SUGGESTION' as AgentType
 
     // Polling and concurrency
     this.pollIntervalMs = env.POLL_INTERVAL_MS

@@ -98,6 +98,7 @@ export class WorkerContainer {
 
     const heartbeatManager = new HeartbeatManager(
       this.config.workerId,
+      this.config.agentType,
       this.config.heartbeatIntervalMs,
       this.config.configPollIntervalMs,
       this.logger.child({ component: 'heartbeat' })

@@ -1,7 +1,8 @@
 ﻿import { redirect } from 'next/navigation'
 
-import { auth } from '@/lib/auth/config'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { setupService } from '@shared/services/setup.service'
+import { getUserRole } from '@/lib/db/queries/users'
 
 export default async function AuthLayout({
   children,
@@ -11,11 +12,15 @@ export default async function AuthLayout({
   const needsOnboarding = await setupService.needsOnboarding()
 
   if (!needsOnboarding) {
-    const session = await auth()
-    if (session?.user) {
+    const supabase = await createServerSupabaseClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (user) {
+      const role = getUserRole(user)
+
       const isADOConfigured = await setupService.isADOConfigured()
 
-      if (!isADOConfigured && session.user.role === 'ADMIN') {
+      if (!isADOConfigured && role === 'ADMIN') {
         redirect('/settings')
       }
 

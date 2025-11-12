@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth/config'
+import { requireAuth } from '@/lib/auth/guards'
 import { TopBar } from '@/components/top-bar'
 
 export const dynamic = 'force-dynamic'
@@ -9,11 +8,7 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode
 }) {
-  const session = await auth()
-
-  if (!session?.user) {
-    redirect('/login')
-  }
+  await requireAuth()
 
   return (
     <>

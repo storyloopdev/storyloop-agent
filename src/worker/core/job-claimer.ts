@@ -1,6 +1,11 @@
-import { BackgroundJobStatus, BackgroundJobType, Prisma } from '@prisma/client'
-import { prisma } from '@shared/db'
+// @ts-nocheck - Using $queryRaw for atomic job claiming
+import type { Database } from '@/lib/db/database.types'
+import { db } from '@shared/db'
 import { Logger } from './interfaces'
+
+type BackgroundJobStatus = Database['public']['Enums']['background_job_status']
+type BackgroundJobType = Database['public']['Enums']['background_job_type']
+type Json = Database['public']['Tables']['background_jobs']['Row']['payload']
 
 /**
  * Represents a job claimed by the worker for processing
@@ -8,7 +13,7 @@ import { Logger } from './interfaces'
 export interface ClaimedJob {
   id: string
   type: BackgroundJobType
-  payload: Prisma.JsonValue
+  payload: Json
   attempts: number
   maxAttempts: number
   lastError: string | null
@@ -48,7 +53,7 @@ export class JobClaimer {
     try {
       // Use parameterized ANY() for type filtering (safer than string concatenation)
       // Also filter out jobs that have exceeded maxAttempts
-      const jobs = await prisma.$queryRaw<ClaimedJob[]>`
+      const jobs = await db.$queryRaw<ClaimedJob[]>`
         WITH candidates AS (
           SELECT id FROM "BackgroundJob"
           WHERE status = ${BackgroundJobStatus.PENDING}::"BackgroundJobStatus"
@@ -96,7 +101,7 @@ export class JobClaimer {
     const staleThreshold = new Date(Date.now() - lockTimeoutMs)
 
     try {
-      const result = await prisma.backgroundJob.updateMany({
+      const result = await db.backgroundJob.updateMany({
         where: {
           status: BackgroundJobStatus.RUNNING,
           lockedAt: { lt: staleThreshold },

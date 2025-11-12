@@ -11,7 +11,7 @@ export default async function AgentsSettingsPage() {
   const stats = await agentManagementService.getDashboardStats()
 
   return (
-    <section className="bg-neutral-50">
+    <section>
       <div className="mx-auto w-full max-w-6xl space-y-8">
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
