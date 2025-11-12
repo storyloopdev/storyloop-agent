@@ -9,12 +9,13 @@ export type BackgroundJobType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_E
 export type BackgroundJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 
 /**
- * Enqueue a new background job
+ * Enqueue a new background job (organization-scoped)
  */
 export async function enqueueJob(data: {
   jobType: BackgroundJobType
   payload?: any
   maxAttempts?: number
+  organizationId: string
 }): Promise<BackgroundJob> {
   const supabase = createSupabaseAdminClient()
 
@@ -25,6 +26,7 @@ export async function enqueueJob(data: {
       payload: data.payload,
       max_attempts: data.maxAttempts || 3,
       status: 'PENDING',
+      organization_id: data.organizationId,
     })
     .select()
     .single()
@@ -169,20 +171,27 @@ export async function releaseStaleJobs(timeoutMs = 300000): Promise<number> {
 }
 
 /**
- * List jobs by status
+ * List jobs by status (optionally organization-scoped)
  */
 export async function listJobsByStatus(
   status: BackgroundJobStatus,
-  limit = 50
+  limit = 50,
+  organizationId?: string
 ): Promise<BackgroundJob[]> {
   const supabase = createSupabaseAdminClient()
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('background_jobs')
     .select('*')
     .eq('status', status)
     .order('created_at', { ascending: false })
     .limit(limit)
+
+  if (organizationId) {
+    query = query.eq('organization_id', organizationId)
+  }
+
+  const { data, error } = await query
 
   if (error) {
     throw new Error(`Failed to list jobs: ${error.message}`)
@@ -451,16 +460,18 @@ export async function retryFailedJobsByType(jobType: BackgroundJobType): Promise
 }
 
 /**
- * Enqueue job (alias for compatibility)
+ * Enqueue job (alias for compatibility) - organization-scoped
  */
 export async function enqueueJobForType(data: {
   type: BackgroundJobType
   payload?: any
   runAt?: Date
+  organizationId: string
 }): Promise<BackgroundJob | null> {
   return enqueueJob({
     jobType: data.type,
     payload: data.payload,
+    organizationId: data.organizationId,
   })
 }
 

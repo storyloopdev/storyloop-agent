@@ -140,10 +140,11 @@ export class AgentManagementService {
 
 
   /**
-   * Trigger a manual job run for an agent type
+   * Trigger a manual job run for an agent type (organization-scoped)
    */
   async triggerAgentRun(
     type: AgentType,
+    organizationId: string,
     payload?: Record<string, unknown>,
   ) {
     const jobType = type as unknown as BackgroundJobType
@@ -151,6 +152,7 @@ export class AgentManagementService {
     const job = await enqueueJob({
       jobType,
       payload: payload ?? undefined,
+      organizationId,
     })
 
     if (!job) {

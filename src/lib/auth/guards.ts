@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getUserRole, type UserMetadata } from '@/lib/db/queries/users'
-import { getAdoConfiguration } from '@/lib/db/queries/settings'
+import { getCurrentOrganizationId, getUserOrganizations } from '@/lib/organization/context'
 import type { User } from '@supabase/supabase-js'
 
 /**
@@ -15,21 +15,39 @@ export interface AuthSession {
   user: User
   role: 'USER' | 'ADMIN'
   userId: string
+  organizationId: string // Current organization context
 }
 
 export type AdminSession = AuthSession & { role: 'ADMIN' }
 
 /**
- * Get authenticated user with role from Supabase Auth
+ * Get authenticated user with role and organization from Supabase Auth
  *
- * @returns AuthSession with user and role
+ * @returns AuthSession with user, role, and organizationId
  * @returns null if not authenticated
  */
 async function getAuthSession(): Promise<AuthSession | null> {
   const supabase = await createServerSupabaseClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   if (!user) {
+    return null
+  }
+
+  // Get current organization
+  const organizationId = await getCurrentOrganizationId()
+
+  // If no organization context, check if user has any organizations
+  if (!organizationId) {
+    const orgs = await getUserOrganizations()
+    if (orgs.length === 0) {
+      // User exists but has no organizations - shouldn't happen due to trigger
+      // but handle gracefully
+      return null
+    }
+    // User has organizations but no current one set - this will trigger redirect
     return null
   }
 
@@ -37,6 +55,7 @@ async function getAuthSession(): Promise<AuthSession | null> {
     user,
     role: getUserRole(user),
     userId: user.id,
+    organizationId,
   }
 }
 
@@ -121,7 +140,7 @@ export async function getSessionWithAdminCheck(): Promise<{
 /**
  * Require Azure DevOps setup completion in server components
  *
- * Checks if Azure DevOps is configured. If not configured:
+ * Checks if Azure DevOps is configured for the current organization. If not configured:
  * - Admins are redirected to /settings/ado
  * - Non-admins are allowed to proceed (they'll see messages on pages that need setup)
  *
@@ -148,13 +167,23 @@ export async function requireSetupCompletion(options?: {
   }
 
   // Allow bypass routes (like /settings/ado) to proceed without setup check
-  if (options?.currentPath && options?.allowBypassRoutes?.some((route) => options.currentPath?.startsWith(route))) {
+  if (
+    options?.currentPath &&
+    options?.allowBypassRoutes?.some((route) => options.currentPath?.startsWith(route))
+  ) {
     return session
   }
 
-  // Check if ADO is configured
-  const adoConfig = await getAdoConfiguration()
-  const isADOConfigured = adoConfig !== null
+  // Check if ADO is configured for this organization
+  const supabase = await createServerSupabaseClient()
+  const { data: org } = await supabase
+    .from('organizations')
+    .select('ado_organization, ado_project, ado_pat_token_encrypted')
+    .eq('id', session.organizationId)
+    .single()
+
+  const isADOConfigured =
+    org && org.ado_organization && org.ado_project && org.ado_pat_token_encrypted
 
   if (!isADOConfigured && session.role === 'ADMIN') {
     redirect('/settings/ado')

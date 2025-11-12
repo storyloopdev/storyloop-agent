@@ -109,7 +109,9 @@ export function LoginClient() {
       </form>
 
       <div className="mt-6 text-center text-sm text-zinc-500">
-        <p>Need access? Contact your workspace administrator.</p>
+        <p>
+          Need access? Ask your organization admin to send you an invitation.
+        </p>
       </div>
     </div>
   )

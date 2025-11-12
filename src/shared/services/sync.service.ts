@@ -42,18 +42,18 @@ export interface SyncResult {
 const SYNC_SCOPE_DESCRIPTION = "User Story · states ≠ New/Closed/Removed"
 
 export class SyncService {
-  async syncFromADO(): Promise<SyncResult> {
+  async syncFromADO(organizationId: string): Promise<SyncResult> {
     let runId: string | null = null
 
     try {
-      const config = await getAdoConfiguration()
+      const config = await getAdoConfiguration(organizationId)
       if (!config) {
         return { success: false, error: 'Configuration not found' }
       }
 
       const patToken = decrypt(config.patToken)
 
-      const run = await startSyncRun()
+      const run = await startSyncRun(organizationId)
       runId = run.id
 
       const workItems = await fetchWorkItemsFromADO({
@@ -77,6 +77,7 @@ export class SyncService {
 
           const existing = await findCandidateByAdoId(
             transformed.adoWorkItemId!,
+            organizationId,
           )
 
           if (existing) {
@@ -96,7 +97,7 @@ export class SyncService {
                   existing.status === 'NEEDS_REVISION'
                     ? 'PENDING'
                     : existing.status,
-              })
+              }, organizationId)
               updated++
             } else {
               skipped++
@@ -114,7 +115,7 @@ export class SyncService {
               ado_work_item_id: String(transformed.adoWorkItemId!),
               status: 'PENDING',
               kind: 'ADO_WORK_ITEM',
-            })
+            }, organizationId)
             imported++
           }
         } catch (error) {
@@ -122,11 +123,11 @@ export class SyncService {
         }
       }
 
-      await updateLastSync(workItems.length)
+      await updateLastSync(organizationId, workItems.length)
 
-      const setupComplete = await isSetupComplete()
+      const setupComplete = await isSetupComplete(organizationId)
       if (!setupComplete) {
-        await markSetupComplete()
+        await markSetupComplete(organizationId)
       }
 
       await completeSyncRun(runId, workItems.length)
@@ -161,13 +162,13 @@ export class SyncService {
     }
   }
 
-  async getLastSyncInfo() {
-    const config = await getAdoConfiguration()
+  async getLastSyncInfo(organizationId: string) {
+    const config = await getAdoConfiguration(organizationId)
     if (!config) {
       return null
     }
 
-    const latest = await getLatestSyncRun()
+    const latest = await getLatestSyncRun(organizationId)
 
     return {
       lastSyncAt: latest?.completed_at ?? config.lastSync ?? null,
@@ -177,13 +178,13 @@ export class SyncService {
     }
   }
 
-  async getRecentRuns(limit = 8) {
-    const config = await getAdoConfiguration()
+  async getRecentRuns(organizationId: string, limit = 8) {
+    const config = await getAdoConfiguration(organizationId)
     if (!config) {
       return []
     }
 
-    const runs = await listRecentSyncRuns(limit)
+    const runs = await listRecentSyncRuns(organizationId, limit)
 
     return runs.map((run) => ({
       id: run.id,

@@ -27,8 +27,8 @@ type UserRole = 'USER' | 'ADMIN'
  * Manually triggers a sync from Azure DevOps
  * Admin-only action
  */
-export const manualSync = adminAction.action(async () => {
-  const result = await syncService.syncFromADO()
+export const manualSync = adminAction.action(async ({ ctx }) => {
+  const result = await syncService.syncFromADO(ctx.organizationId)
 
   if (!result.success) {
     throw new Error(result.error || 'Sync failed')
@@ -57,8 +57,8 @@ export const testConnection = adminAction
       patToken: z.union([z.string().min(1), z.literal('')]).optional(),
     })
   )
-  .action(async ({ parsedInput: data }) => {
-    const config = await setupService.getConfiguration()
+  .action(async ({ parsedInput: data, ctx }) => {
+    const config = await setupService.getConfiguration(ctx.organizationId)
 
     let patToken = data.patToken && data.patToken.length > 0 ? data.patToken : undefined
 
@@ -104,8 +104,8 @@ export const testConnection = adminAction
  */
 export const updateConnection = adminAction
   .schema(SetupConnectionSchema)
-  .action(async ({ parsedInput: data }) => {
-    const config = await setupService.getConfiguration()
+  .action(async ({ parsedInput: data, ctx }) => {
+    const config = await setupService.getConfiguration(ctx.organizationId)
     const input = transformSetupConnectionInput(data)
 
     const metadataFields = input.metadataFields
@@ -133,7 +133,7 @@ export const updateConnection = adminAction
       }
     }
 
-    await setupService.saveConfiguration({
+    await setupService.saveConfiguration(ctx.organizationId, {
       organization: input.organization,
       project: input.project,
       patToken: input.patToken,
@@ -145,8 +145,8 @@ export const updateConnection = adminAction
       clarityEnabled: input.clarityEnabled,
     })
 
-    if (!(await setupService.isADOConfigured())) {
-      await setupService.markSetupComplete()
+    if (!(await setupService.isADOConfigured(ctx.organizationId))) {
+      await setupService.markSetupComplete(ctx.organizationId)
     }
 
     return {
@@ -348,10 +348,10 @@ const TriggerAgentRunSchema = z.object({
 
 export const triggerAgentRun = adminAction
   .schema(TriggerAgentRunSchema)
-  .action(async ({ parsedInput: data }) => {
+  .action(async ({ parsedInput: data, ctx }) => {
     const { agentManagementService } = await import('@shared/services/agent-management.service')
 
-    const result = await agentManagementService.triggerAgentRun(data.type, data.payload)
+    const result = await agentManagementService.triggerAgentRun(data.type, data.payload, ctx.organizationId)
 
     return result
   })

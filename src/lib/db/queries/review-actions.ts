@@ -8,15 +8,18 @@ type ReviewActionInsert = Database['public']['Tables']['review_actions']['Insert
 export type ReviewActionResolution = 'YES' | 'NO'
 
 /**
- * Create a review action (audit trail)
+ * Create a review action (audit trail) - organization-scoped
  */
-export async function createReviewAction(data: {
-  candidateId: string
-  reviewerId: string | null
-  resolution: ReviewActionResolution
-  clarityScore?: number
-  clarityReport?: any
-}): Promise<ReviewAction> {
+export async function createReviewAction(
+  data: {
+    candidateId: string
+    reviewerId: string | null
+    resolution: ReviewActionResolution
+    clarityScore?: number
+    clarityReport?: any
+  },
+  organizationId: string
+): Promise<ReviewAction> {
   const supabase = await createSupabaseServerClient()
 
   const { data: action, error } = await supabase
@@ -27,6 +30,7 @@ export async function createReviewAction(data: {
       resolution: data.resolution,
       clarity_score: data.clarityScore,
       clarity_report: data.clarityReport,
+      organization_id: organizationId,
     })
     .select()
     .single()
@@ -39,10 +43,11 @@ export async function createReviewAction(data: {
 }
 
 /**
- * List review actions for a candidate
+ * List review actions for a candidate (organization-scoped)
  */
 export async function listReviewActionsForCandidate(
-  candidateId: string
+  candidateId: string,
+  organizationId: string
 ): Promise<ReviewAction[]> {
   const supabase = await createSupabaseServerClient()
 
@@ -50,6 +55,7 @@ export async function listReviewActionsForCandidate(
     .from('review_actions')
     .select('*')
     .eq('candidate_id', candidateId)
+    .eq('organization_id', organizationId)
     .order('recorded_at', { ascending: false })
 
   if (error) {
@@ -60,10 +66,11 @@ export async function listReviewActionsForCandidate(
 }
 
 /**
- * List review actions by a reviewer
+ * List review actions by a reviewer (organization-scoped)
  */
 export async function listReviewActionsByReviewer(
   reviewerId: string,
+  organizationId: string,
   limit = 50
 ): Promise<ReviewAction[]> {
   const supabase = await createSupabaseServerClient()
@@ -72,6 +79,7 @@ export async function listReviewActionsByReviewer(
     .from('review_actions')
     .select('*')
     .eq('reviewer_id', reviewerId)
+    .eq('organization_id', organizationId)
     .order('recorded_at', { ascending: false })
     .limit(limit)
 
@@ -83,14 +91,15 @@ export async function listReviewActionsByReviewer(
 }
 
 /**
- * Get recent review actions
+ * Get recent review actions (organization-scoped)
  */
-export async function getRecentReviewActions(limit = 100): Promise<ReviewAction[]> {
+export async function getRecentReviewActions(organizationId: string, limit = 100): Promise<ReviewAction[]> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
     .from('review_actions')
     .select('*')
+    .eq('organization_id', organizationId)
     .order('recorded_at', { ascending: false })
     .limit(limit)
 
@@ -102,10 +111,11 @@ export async function getRecentReviewActions(limit = 100): Promise<ReviewAction[
 }
 
 /**
- * Count review actions by resolution
+ * Count review actions by resolution (organization-scoped)
  */
 export async function countReviewActionsByResolution(
-  resolution: ReviewActionResolution
+  resolution: ReviewActionResolution,
+  organizationId: string
 ): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
@@ -113,6 +123,7 @@ export async function countReviewActionsByResolution(
     .from('review_actions')
     .select('*', { count: 'exact', head: true })
     .eq('resolution', resolution)
+    .eq('organization_id', organizationId)
 
   if (error) {
     throw new Error(`Failed to count review actions: ${error.message}`)
@@ -122,9 +133,9 @@ export async function countReviewActionsByResolution(
 }
 
 /**
- * Get review action statistics
+ * Get review action statistics (organization-scoped)
  */
-export async function getReviewActionStats(): Promise<{
+export async function getReviewActionStats(organizationId: string): Promise<{
   yesCount: number
   noCount: number
   total: number
@@ -135,6 +146,7 @@ export async function getReviewActionStats(): Promise<{
   const { data, error } = await supabase
     .from('review_actions')
     .select('resolution, clarity_score')
+    .eq('organization_id', organizationId)
 
   if (error) {
     throw new Error(`Failed to get review action stats: ${error.message}`)

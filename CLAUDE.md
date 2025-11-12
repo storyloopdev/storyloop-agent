@@ -139,6 +139,194 @@ All routes are protected by Next.js proxy middleware that enforces authenticatio
 **Auth Guards**: `src/lib/auth/guards.ts` provides `requireAuth()` and `requireAdmin()` helpers
 **User Queries**: `src/lib/db/queries/users.ts` uses Supabase Auth Admin API to manage users
 
+### Multi-Tenant Architecture
+
+**adno** is a fully multi-tenant SaaS platform following the **SonarCloud pattern** where users belong to organizations and all resources are organization-scoped.
+
+#### Organization Model
+
+- **Organizations**: Top-level tenant isolation boundary
+  - Each organization has a unique `slug` (URL-friendly identifier)
+  - Resources (candidates, votes, settings, jobs) are scoped to organizations
+  - Created via organization creation dialog in the UI
+
+- **Organization Members**: Users can belong to multiple organizations with different roles
+  - **OWNER**: Full control, cannot be removed or have role changed
+  - **ADMIN**: Can manage members, invitations, settings, and ADO configuration
+  - **MEMBER**: Basic access to review interface and leaderboard
+
+- **Organization Context**: Tracked throughout the request lifecycle
+  - Stored in cookie (`current_organization_id`) via `lib/organization/context.ts`
+  - Also stored in `user_metadata.current_organization_id` for persistence across sessions
+  - Automatically injected into `authAction` and `adminAction` contexts as `ctx.organizationId`
+  - All query helpers accept `organizationId` parameter for data isolation
+
+#### Data Isolation
+
+All resources are isolated by organization using **Row-Level Security (RLS)** and query filtering:
+
+```sql
+-- Example RLS policy pattern
+CREATE POLICY "Users can only access their organization's candidates"
+ON candidates FOR SELECT
+USING (
+  organization_id IN (
+    SELECT organization_id FROM organization_members
+    WHERE user_id = auth.uid()
+  )
+);
+```
+
+**Query Helper Pattern**: All query helpers filter by `organization_id`:
+```typescript
+export async function findCandidateById(
+  candidateId: string,
+  organizationId: string
+): Promise<Candidate | null> {
+  const { data } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('id', candidateId)
+    .eq('organization_id', organizationId)  // Organization filter
+    .single()
+  return data
+}
+```
+
+#### Organization Context Flow
+
+```
+User Login
+    ↓
+Auth Middleware → Load current_organization_id from cookie
+    ↓
+Auth Action Context → ctx.organizationId injected
+    ↓
+Services → Accept organizationId parameter
+    ↓
+Query Helpers → Filter by organization_id
+    ↓
+Database → RLS policies enforce organization boundary
+```
+
+#### Invitation System
+
+New users join organizations via **token-based invitations**:
+
+1. **Admin creates invitation**: `/settings/organization` → Invite member form
+   - Requires ADMIN or OWNER role
+   - Generates secure 32-byte random token
+   - 7-day expiration window
+   - Status: PENDING → ACCEPTED
+
+2. **Invitee receives invitation link**: `/invitations/[token]`
+   - Token validated (not expired, status PENDING)
+   - Email must match authenticated user's email
+   - Accept button adds user to organization with specified role
+
+3. **Invitation management**: Admins can revoke pending invitations
+
+**Key Files**:
+- `src/lib/db/queries/invitations.ts` - Invitation CRUD operations
+- `src/app/(app)/settings/invitations/actions.ts` - Server actions for invitation management
+- `src/app/(app)/invitations/[token]/page.tsx` - Invitation acceptance page
+
+#### Organization Management UI
+
+- **Organization Switcher**: Dropdown in top navigation bar
+  - Shows all organizations user belongs to with roles
+  - Switch between organizations (updates context cookie)
+  - Create new organization option
+
+- **Organization Settings**: `/settings/organization` (ADMIN/OWNER only)
+  - Member management table with inline role editing
+  - Invite new members form (email + role)
+  - Remove members (with safety checks)
+  - Pending invitations table with revoke option
+
+**Key Files**:
+- `src/components/OrganizationSwitcher.tsx` - Organization dropdown component
+- `src/components/CreateOrganizationDialog.tsx` - Create org modal
+- `src/app/(app)/settings/organization/OrganizationSettingsClient.tsx` - Member management UI
+
+#### Organization-Scoped Resources
+
+All major resources are organization-scoped:
+
+- **Candidates**: Work items synced from Azure DevOps belong to organization
+- **Votes**: Clarity votes are scoped to organization's candidates
+- **Settings**: ADO configuration is per-organization (`organizations` table)
+- **Background Jobs**: Jobs are org-specific (e.g., ADO sync for org X)
+- **Sync Runs**: Sync history tracked per organization
+- **Point Events**: Gamification points are per user per organization
+
+**Background Jobs**: Workers are global but jobs are organization-specific. Job payload includes `organizationId` and workers fetch org context from related records (e.g., candidate's `organization_id`).
+
+#### Permission Checks
+
+Permission checks happen at multiple layers:
+
+1. **Middleware Layer**: `src/proxy.ts` enforces route-level authentication
+2. **Action Layer**: `adminAction` client validates ADMIN/OWNER role
+3. **Business Logic**: Services and actions enforce organization-specific rules:
+   - Cannot change your own role
+   - Cannot remove yourself
+   - Cannot modify/remove OWNER role
+   - OWNER must transfer ownership before leaving (if other members exist)
+
+**Example Safety Check**:
+```typescript
+export const updateMemberRoleAction = authAction
+  .schema(UpdateMemberRoleSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Check permissions
+    const currentUserRole = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
+    if (currentUserRole !== 'ADMIN' && currentUserRole !== 'OWNER') {
+      throw new Error('Only admins and owners can update member roles')
+    }
+
+    // Safety checks
+    if (data.userId === ctx.userId) {
+      throw new Error('You cannot change your own role')
+    }
+
+    const targetUserRole = await getUserRoleInOrganization(data.userId, ctx.organizationId)
+    if (targetUserRole === 'OWNER') {
+      throw new Error('Cannot change the role of an owner')
+    }
+
+    await updateMemberRole(ctx.organizationId, data.userId, data.role)
+  })
+```
+
+#### Organization Context Injection
+
+Organization context is automatically injected into server actions via middleware:
+
+**`src/lib/actions.ts`**:
+```typescript
+export const authAction = createSafeActionClient()
+  .use(async ({ next, clientInput, metadata }) => {
+    const session = await requireAuth()
+    const organizationId = await getCurrentOrganizationId()
+
+    if (!organizationId) {
+      throw new Error('No organization selected')
+    }
+
+    return next({
+      ctx: {
+        userId: session.user.id,
+        session,
+        user: session.user,
+        organizationId,  // Injected into all authAction contexts
+      },
+    })
+  })
+```
+
+All actions using `authAction` or `adminAction` automatically receive `ctx.organizationId` without manual context passing.
+
 ### Server Actions Pattern
 
 All server actions use **next-safe-action** for type-safe, validated actions with automatic error handling:
@@ -233,21 +421,44 @@ Business logic lives in **service classes** that orchestrate query helpers:
 
 The database schema is defined in `supabase/migrations/`:
 
-- **auth.users** (Supabase managed): Authentication with `email`, `user_metadata` containing `{role, name, username}`
-- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarity_score`, `is_suggestion`, and `ado_work_item_id` (link to ADO)
-- **votes**: Records user decisions with `resolution` (YES/NO), `candidate_id` foreign key, and `reviewer_id` (references auth.users)
-- **settings**: Key-value store for configuration (ADO connection details with encrypted PAT token)
+#### Multi-Tenant Tables
+
+- **organizations**: Top-level tenant isolation boundary
+  - `id` (uuid), `name`, `slug` (unique URL-friendly identifier)
+  - `ado_organization`, `ado_project`, `encrypted_pat_token` (ADO config per org)
+  - `clarity_*` fields for AI scoring configuration
+  - `created_by` (references auth.users), `created_at`
+
+- **organization_members**: User membership in organizations
+  - `organization_id` (references organizations), `user_id` (references auth.users)
+  - `role` (OWNER/ADMIN/MEMBER enum)
+  - `created_at` (join date)
+  - Unique constraint on `(organization_id, user_id)`
+
+- **organization_invitations**: Token-based invitation system
+  - `id` (uuid), `organization_id`, `email`, `role`, `token` (32-byte hex)
+  - `status` (PENDING/ACCEPTED/EXPIRED), `invited_by` (references auth.users)
+  - `expires_at` (7 days), `accepted_at`, `accepted_by`
+  - `created_at`
+
+#### Core Application Tables
+
+- **auth.users** (Supabase managed): Authentication with `email`, `user_metadata` containing `{role, name, username, current_organization_id}`
+- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarity_score`, `is_suggestion`, `ado_work_item_id` (link to ADO), and **`organization_id`** (foreign key to organizations)
+- **votes**: Records user decisions with `resolution` (YES/NO), `candidate_id` foreign key, `reviewer_id` (references auth.users), and **`organization_id`**
 - **agents**: Background worker registration and health tracking
-- **background_jobs**: Job queue for async processing
-- **sync_runs**: History of ADO sync operations
-- **point_events**: Gamification points tracking
-- **review_actions**: Immutable audit trail of all reviews
+- **background_jobs**: Job queue for async processing with **`organization_id`** for org-specific jobs
+- **sync_runs**: History of ADO sync operations per **`organization_id`**
+- **point_events**: Gamification points tracking per user per **`organization_id`**
+- **review_actions**: Immutable audit trail of all reviews with **`organization_id`**
 
 **Enums** (PostgreSQL types):
 - **field_type**: TITLE, DESCRIPTION, ACCEPTANCE_CRITERIA
 - **candidate_status**: PENDING, ACCEPTED, NEEDS_REVISION
 - **vote_resolution**: YES, NO
 - **user_role**: USER, ADMIN
+- **organization_role**: MEMBER, ADMIN, OWNER
+- **invitation_status**: PENDING, ACCEPTED, EXPIRED
 
 ### Azure DevOps Integration
 
@@ -393,6 +604,14 @@ The current setup uses ESLint with `eslint-config-next`. No testing framework is
 17. **Upsert logic**: Sync updates existing candidates by `adoWorkItemId`, creates new ones if not found
 18. **Error handling**: Throw errors in safe actions (they're automatically caught and returned as action errors)
 19. **Type safety**: All actions fully typed with Zod schemas, no manual validation or type assertions needed
+20. **Multi-tenant architecture**: All resources are organization-scoped - query helpers ALWAYS accept `organizationId` parameter
+21. **Organization context**: Automatically injected into `authAction` and `adminAction` via `ctx.organizationId` - never manually fetch
+22. **Data isolation**: All query helpers filter by `organization_id` - RLS policies enforce organization boundaries
+23. **Service pattern**: Services accept `organizationId` as first parameter and pass through to query helpers
+24. **Background jobs**: Jobs are org-specific but workers are global - job handlers fetch org context from related records
+25. **Permission checks**: Layered checks (middleware → action client → business logic) with comprehensive safety rules
+26. **Invitation system**: Token-based with 7-day expiry, email matching validation, and single-use acceptance
+27. **Organization switching**: Updates context cookie via `setCurrentOrganizationId()`, then calls `router.refresh()` to reload
 
 ## Agent Management System
 

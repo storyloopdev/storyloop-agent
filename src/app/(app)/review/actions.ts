@@ -35,7 +35,7 @@ export const voteYes = authAction
   .schema(VoteYesSchema)
   .action(async ({ parsedInput: payload, ctx }) => {
     // Verify candidate exists and field matches
-    const candidate = await findCandidateById(payload.candidateId)
+    const candidate = await findCandidateById(payload.candidateId, ctx.organizationId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -51,7 +51,7 @@ export const voteYes = authAction
       candidate_id: payload.candidateId,
       resolution: 'YES',
       reviewer_id: ctx.userId,
-    })
+    }, ctx.organizationId)
 
     await createReviewAction({
       candidateId: payload.candidateId,
@@ -59,10 +59,10 @@ export const voteYes = authAction
       resolution: 'YES',
       clarityScore: candidate.clarity_score ?? undefined,
       clarityReport: clarityReport ?? undefined,
-    })
+    }, ctx.organizationId)
 
     // Award clarity vote points
-    const settings = await getAdoConfiguration()
+    const settings = await getAdoConfiguration(ctx.organizationId)
     const clarityVotePoints = settings?.clarity_vote_points ?? 1
 
     const pointEvent = await awardPoints({
@@ -71,7 +71,7 @@ export const voteYes = authAction
       eventType: 'VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'YES' },
-    })
+    }, ctx.organizationId)
 
     // Handle different candidate types
     if (candidate.kind === 'AI_SUGGESTION') {
@@ -79,22 +79,23 @@ export const voteYes = authAction
       const currentCount = candidate.approval_count ?? 0
       await updateCandidate(payload.candidateId, {
         approval_count: currentCount + 1,
-      })
+      }, ctx.organizationId)
 
       // Enqueue consensus evaluation job
       await enqueueJob({
         jobType: 'CONSENSUS_EVALUATION',
         payload: { candidateId: payload.candidateId },
+        organizationId: ctx.organizationId,
       })
     } else {
       // Regular candidates are accepted immediately
       await updateCandidate(payload.candidateId, {
         status: 'ACCEPTED',
-      })
+      }, ctx.organizationId)
     }
 
     // Get next candidate
-    const nextCandidate = await getNextCandidate()
+    const nextCandidate = await getNextCandidate(ctx.organizationId)
 
     return {
       nextCandidate,
@@ -109,7 +110,7 @@ export const voteNo = authAction
   .schema(VoteNoSchema)
   .action(async ({ parsedInput: payload, ctx }) => {
     // Verify candidate exists and field matches
-    const candidate = await findCandidateById(payload.candidateId)
+    const candidate = await findCandidateById(payload.candidateId, ctx.organizationId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -125,12 +126,12 @@ export const voteNo = authAction
       candidate_id: payload.candidateId,
       resolution: 'NO',
       reviewer_id: ctx.userId,
-    })
+    }, ctx.organizationId)
 
     // Update candidate status
     await updateCandidate(payload.candidateId, {
       status: 'NEEDS_REVISION',
-    })
+    }, ctx.organizationId)
 
     await createReviewAction({
       candidateId: payload.candidateId,
@@ -138,10 +139,10 @@ export const voteNo = authAction
       resolution: 'NO',
       clarityScore: candidate.clarity_score ?? undefined,
       clarityReport: clarityReport ?? undefined,
-    })
+    }, ctx.organizationId)
 
     // Award clarity vote points
-    const settings = await getAdoConfiguration()
+    const settings = await getAdoConfiguration(ctx.organizationId)
     const clarityVotePoints = settings?.clarity_vote_points ?? 1
 
     const pointEvent = await awardPoints({
@@ -150,7 +151,7 @@ export const voteNo = authAction
       eventType: 'VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'NO' },
-    })
+    }, ctx.organizationId)
 
     if (clarityReport) {
       // Enqueue background job for AI suggestion generation
@@ -161,11 +162,12 @@ export const voteNo = authAction
           candidateId: candidate.id,
           triggeredBy: ctx.userId,
         },
+        organizationId: ctx.organizationId,
       })
     }
 
     // Get next candidate
-    const nextCandidate = await getNextCandidate()
+    const nextCandidate = await getNextCandidate(ctx.organizationId)
 
     return {
       nextCandidate,
@@ -175,8 +177,8 @@ export const voteNo = authAction
 
 export const ensureClarityScore = authAction
   .schema(EnsureClaritySchema)
-  .action(async ({ parsedInput }) => {
-    const candidate = await findCandidateById(parsedInput.candidateId)
+  .action(async ({ parsedInput, ctx }) => {
+    const candidate = await findCandidateById(parsedInput.candidateId, ctx.organizationId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -185,12 +187,13 @@ export const ensureClarityScore = authAction
       const evaluation = await clarityService.evaluate(
         {
           candidateId: parsedInput.candidateId,
+          organizationId: ctx.organizationId,
         },
         { force: parsedInput.force },
       )
 
       if (evaluation.status === 'disabled') {
-        const refreshed = await getCandidateById(candidate.id)
+        const refreshed = await getCandidateById(candidate.id, ctx.organizationId)
         return {
           status: 'disabled' as const,
           candidate: refreshed,
@@ -203,11 +206,11 @@ export const ensureClarityScore = authAction
           clarity_hash: evaluation.hash,
           clarity_report: evaluation.report as Json,
           clarity_updated_at: evaluation.completedAt.toISOString(),
-        })
+        }, ctx.organizationId)
       }
 
       if (evaluation.status === 'scored' || evaluation.status === 'skipped') {
-        const refreshed = await getCandidateById(candidate.id)
+        const refreshed = await getCandidateById(candidate.id, ctx.organizationId)
         return {
           status: evaluation.status,
           candidate: refreshed,
@@ -225,8 +228,8 @@ export const ensureClarityScore = authAction
 
 export const rescoreClarity = authAction
   .schema(RescoreSchema)
-  .action(async ({ parsedInput }) => {
-    const candidate = await findCandidateById(parsedInput.candidateId)
+  .action(async ({ parsedInput, ctx }) => {
+    const candidate = await findCandidateById(parsedInput.candidateId, ctx.organizationId)
     if (!candidate) {
       throw new Error('Candidate not found')
     }
@@ -235,6 +238,7 @@ export const rescoreClarity = authAction
       const evaluation = await clarityService.evaluate(
         {
           candidateId: parsedInput.candidateId,
+          organizationId: ctx.organizationId,
         },
         { force: true },
       )
@@ -252,9 +256,9 @@ export const rescoreClarity = authAction
         clarity_hash: evaluation.hash,
         clarity_report: evaluation.report as Json,
         clarity_updated_at: evaluation.completedAt.toISOString(),
-      })
+      }, ctx.organizationId)
 
-      const refreshed = await getCandidateById(candidate.id)
+      const refreshed = await getCandidateById(candidate.id, ctx.organizationId)
 
       return {
         candidate: refreshed,

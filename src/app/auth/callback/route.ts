@@ -3,8 +3,9 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
 /**
- * Auth callback handler for Supabase
+ * Auth callback handler for Supabase OAuth
  * Exchanges the code from the URL for a session
+ * Redirects to profile completion if user metadata is incomplete
  */
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
@@ -30,9 +31,29 @@ export async function GET(request: Request) {
       }
     )
 
-    await supabase.auth.exchangeCodeForSession(code)
+    // Exchange code for session
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+
+    if (error) {
+      console.error('OAuth callback error:', error)
+      return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
+    }
+
+    // Get user to check if profile is complete
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.redirect(new URL('/login?error=no_user', requestUrl.origin))
+    }
+
+    // Check if profile is complete (has username and name)
+    const metadata = user.user_metadata
+    if (!metadata?.username || !metadata?.name) {
+      // Redirect to profile completion
+      return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
+    }
   }
 
-  // URL to redirect to after sign in process completes
+  // Profile is complete or no code, redirect to app
   return NextResponse.redirect(new URL('/review', request.url))
 }

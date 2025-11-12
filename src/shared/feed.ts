@@ -15,7 +15,7 @@ type Field = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
  * For ADO work items, fetches fresh data from Azure DevOps on-demand
  * For AI suggestions, uses stored data
  */
-export async function mapCandidateToReview(candidate: Candidate): Promise<ReviewCandidate> {
+export async function mapCandidateToReview(candidate: Candidate, organizationId: string): Promise<ReviewCandidate> {
   let title: string
   let description: string
   let acceptanceCriteria: string
@@ -24,7 +24,7 @@ export async function mapCandidateToReview(candidate: Candidate): Promise<Review
   // Fetch data based on candidate kind
   if (candidate.kind === 'ADO_WORK_ITEM' && candidate.ado_work_item_id) {
     // Fetch from Azure DevOps on-demand
-    const adoConfig = await getAdoConfiguration()
+    const adoConfig = await getAdoConfiguration(organizationId)
     if (!adoConfig) {
       throw new Error('Azure DevOps configuration not found')
     }
@@ -91,19 +91,19 @@ export async function mapCandidateToReview(candidate: Candidate): Promise<Review
 }
 
 /**
- * Gets the next pending candidate for review.
+ * Gets the next pending candidate for review (organization-scoped).
  * Prioritizes candidates from Azure DevOps (with adoWorkItemId).
  * Fetches ADO data on-demand for fresh content.
  */
-export async function getNextCandidate(): Promise<ReviewCandidate | null> {
+export async function getNextCandidate(organizationId: string): Promise<ReviewCandidate | null> {
   try {
-    const candidate = await getNextPendingCandidate()
+    const candidate = await getNextPendingCandidate(organizationId)
 
     if (!candidate) {
       return null
     }
 
-    return await mapCandidateToReview(candidate)
+    return await mapCandidateToReview(candidate, organizationId)
   } catch (error) {
     console.error('Failed to load next candidate', error)
     throw error
@@ -111,13 +111,13 @@ export async function getNextCandidate(): Promise<ReviewCandidate | null> {
 }
 
 /**
- * Gets a specific candidate by ID
+ * Gets a specific candidate by ID (organization-scoped)
  * Fetches ADO data on-demand for fresh content.
  */
-export async function getCandidateById(id: string): Promise<ReviewCandidate | null> {
+export async function getCandidateById(id: string, organizationId: string): Promise<ReviewCandidate | null> {
   try {
-    const candidate = await findCandidateById(id)
-    return candidate ? await mapCandidateToReview(candidate) : null
+    const candidate = await findCandidateById(id, organizationId)
+    return candidate ? await mapCandidateToReview(candidate, organizationId) : null
   } catch (error) {
     console.error('Failed to load candidate by id', error)
     throw error

@@ -8,15 +8,18 @@ type PointEventInsert = Database['public']['Tables']['point_events']['Insert']
 export type PointEventType = 'VOTE' | 'QUALITY_VOTE' | 'CONSENSUS' | 'STREAK'
 
 /**
- * Award points to a user
+ * Award points to a user (organization-scoped)
  */
-export async function awardPoints(data: {
-  userId: string
-  pointValue: number
-  eventType: PointEventType
-  sourceCandidateId?: string
-  metadata?: any
-}): Promise<PointEvent> {
+export async function awardPoints(
+  data: {
+    userId: string
+    pointValue: number
+    eventType: PointEventType
+    sourceCandidateId?: string
+    metadata?: any
+  },
+  organizationId: string
+): Promise<PointEvent> {
   const supabase = createSupabaseAdminClient()
 
   const { data: event, error } = await supabase
@@ -27,6 +30,7 @@ export async function awardPoints(data: {
       event_type: data.eventType,
       source_candidate_id: data.sourceCandidateId,
       metadata: data.metadata,
+      organization_id: organizationId,
     })
     .select()
     .single()
@@ -39,15 +43,16 @@ export async function awardPoints(data: {
 }
 
 /**
- * Get user's total points
+ * Get user's total points (organization-scoped)
  */
-export async function getUserTotalPoints(userId: string): Promise<number> {
+export async function getUserTotalPoints(userId: string, organizationId: string): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
     .from('point_events')
     .select('point_value')
     .eq('user_id', userId)
+    .eq('organization_id', organizationId)
 
   if (error) {
     throw new Error(`Failed to get user total points: ${error.message}`)
@@ -57,22 +62,23 @@ export async function getUserTotalPoints(userId: string): Promise<number> {
 }
 
 /**
- * Get user's point summary with recent events
+ * Get user's point summary with recent events (organization-scoped)
  */
 export async function getUserPointSummary(
   userId: string,
+  organizationId: string,
   options: { includeRecentEvents?: boolean } = {}
 ): Promise<{
   totalPoints: number
   recentEvents?: PointEvent[]
 }> {
-  const totalPoints = await getUserTotalPoints(userId)
+  const totalPoints = await getUserTotalPoints(userId, organizationId)
 
   if (!options.includeRecentEvents) {
     return { totalPoints }
   }
 
-  const recentEvents = await getUserPointEvents(userId, 10)
+  const recentEvents = await getUserPointEvents(userId, organizationId, 10)
 
   return {
     totalPoints,
@@ -81,10 +87,11 @@ export async function getUserPointSummary(
 }
 
 /**
- * Get user's point events
+ * Get user's point events (organization-scoped)
  */
 export async function getUserPointEvents(
   userId: string,
+  organizationId: string,
   limit = 50
 ): Promise<PointEvent[]> {
   const supabase = await createSupabaseServerClient()
@@ -93,6 +100,7 @@ export async function getUserPointEvents(
     .from('point_events')
     .select('*')
     .eq('user_id', userId)
+    .eq('organization_id', organizationId)
     .order('awarded_at', { ascending: false })
     .limit(limit)
 
@@ -104,13 +112,16 @@ export async function getUserPointEvents(
 }
 
 /**
- * Get leaderboard (top users by points)
+ * Get leaderboard (top users by points) - organization-scoped
  */
-export async function getLeaderboard(options: {
-  period?: 'week' | 'month' | 'alltime'
-  limit?: number
-  offset?: number
-} = {}): Promise<
+export async function getLeaderboard(
+  organizationId: string,
+  options: {
+    period?: 'week' | 'month' | 'alltime'
+    limit?: number
+    offset?: number
+  } = {}
+): Promise<
   Array<{
     userId: string
     totalPoints: number
@@ -123,6 +134,7 @@ export async function getLeaderboard(options: {
   let query = supabase
     .from('point_events')
     .select('user_id, point_value, awarded_at')
+    .eq('organization_id', organizationId)
 
   // Apply period filter
   if (period !== 'alltime') {
@@ -166,15 +178,16 @@ export async function getLeaderboard(options: {
 }
 
 /**
- * Get points awarded for a specific candidate
+ * Get points awarded for a specific candidate (organization-scoped)
  */
-export async function getCandidatePointEvents(candidateId: string): Promise<PointEvent[]> {
+export async function getCandidatePointEvents(candidateId: string, organizationId: string): Promise<PointEvent[]> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
     .from('point_events')
     .select('*')
     .eq('source_candidate_id', candidateId)
+    .eq('organization_id', organizationId)
     .order('awarded_at', { ascending: false })
 
   if (error) {
@@ -185,12 +198,13 @@ export async function getCandidatePointEvents(candidateId: string): Promise<Poin
 }
 
 /**
- * Check if points already awarded (idempotency check)
+ * Check if points already awarded (idempotency check) - organization-scoped
  */
 export async function hasPointsAwarded(
   userId: string,
   candidateId: string,
-  eventType: PointEventType
+  eventType: PointEventType,
+  organizationId: string
 ): Promise<boolean> {
   const supabase = createSupabaseAdminClient()
 
@@ -200,6 +214,7 @@ export async function hasPointsAwarded(
     .eq('user_id', userId)
     .eq('source_candidate_id', candidateId)
     .eq('event_type', eventType)
+    .eq('organization_id', organizationId)
 
   if (error) {
     throw new Error(`Failed to check points awarded: ${error.message}`)
@@ -209,9 +224,9 @@ export async function hasPointsAwarded(
 }
 
 /**
- * Get point statistics by event type
+ * Get point statistics by event type (organization-scoped)
  */
-export async function getPointStatsByType(): Promise<
+export async function getPointStatsByType(organizationId: string): Promise<
   Array<{
     eventType: PointEventType
     totalPoints: number
@@ -223,6 +238,7 @@ export async function getPointStatsByType(): Promise<
   const { data, error } = await supabase
     .from('point_events')
     .select('event_type, point_value')
+    .eq('organization_id', organizationId)
 
   if (error) {
     throw new Error(`Failed to get point stats: ${error.message}`)

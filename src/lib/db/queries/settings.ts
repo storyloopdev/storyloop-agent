@@ -1,9 +1,8 @@
-import { createSupabaseAdminClient } from '../supabase'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '../supabase'
 import type { Database } from '../database.types'
 
-type Setting = Database['public']['Tables']['settings']['Row']
-type SettingInsert = Database['public']['Tables']['settings']['Insert']
-type SettingUpdate = Database['public']['Tables']['settings']['Update']
+type Organization = Database['public']['Tables']['organizations']['Row']
+type OrganizationUpdate = Database['public']['Tables']['organizations']['Update']
 
 export interface AdoConfiguration {
   id?: string
@@ -25,136 +24,111 @@ export interface AdoConfiguration {
 }
 
 /**
- * Get the first (and typically only) settings record
+ * Get organization settings by organization ID
  */
-export async function getSettings(): Promise<Setting | null> {
+export async function getOrganizationSettings(organizationId: string): Promise<Organization | null> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('settings')
+    .from('organizations')
     .select('*')
-    .limit(1)
-    .maybeSingle()
+    .eq('id', organizationId)
+    .single()
 
   if (error) {
-    throw new Error(`Failed to get settings: ${error.message}`)
+    if (error.code === 'PGRST116') return null // Not found
+    throw new Error(`Failed to get organization settings: ${error.message}`)
   }
 
   return data
 }
 
 /**
- * Get ADO configuration
+ * Get ADO configuration for an organization
  */
-export async function getAdoConfiguration(): Promise<AdoConfiguration | null> {
-  const settings = await getSettings()
+export async function getAdoConfiguration(organizationId: string): Promise<AdoConfiguration | null> {
+  const org = await getOrganizationSettings(organizationId)
 
-  if (!settings) {
+  if (!org) {
     return null
   }
 
-  if (!settings.organization || !settings.project || !settings.pat_token_encrypted) {
+  if (!org.ado_organization || !org.ado_project || !org.ado_pat_token_encrypted) {
     return null
   }
 
   return {
-    id: settings.id,
-    organization: settings.organization,
-    project: settings.project,
-    team: settings.team || '',
-    patToken: settings.pat_token_encrypted,
-    pat_token_encrypted: settings.pat_token_encrypted,
-    lastSync: settings.last_sync_at || undefined,
-    itemCount: settings.last_sync_item_count || undefined,
-    clarity_endpoint: settings.clarity_endpoint,
-    clarity_deployment: settings.clarity_deployment,
-    clarity_api_key_encrypted: settings.clarity_api_key_encrypted,
-    clarity_rules: settings.clarity_rules || [],
-    clarity_updated_at: settings.clarity_updated_at || undefined,
-    clarity_vote_points: settings.clarity_vote_points || 1,
-    metadata_fields: settings.metadata_fields || [],
-    setup_complete: settings.setup_complete || false,
+    id: org.id,
+    organization: org.ado_organization,
+    project: org.ado_project,
+    team: org.ado_team || '',
+    patToken: org.ado_pat_token_encrypted,
+    pat_token_encrypted: org.ado_pat_token_encrypted,
+    lastSync: org.last_sync_at || undefined,
+    itemCount: org.last_sync_item_count || undefined,
+    clarity_endpoint: org.clarity_endpoint,
+    clarity_deployment: org.clarity_deployment,
+    clarity_api_key_encrypted: org.clarity_api_key_encrypted,
+    clarity_rules: org.clarity_rules || [],
+    clarity_updated_at: org.clarity_updated_at || undefined,
+    clarity_vote_points: org.clarity_vote_points || 1,
+    metadata_fields: org.metadata_fields || [],
+    setup_complete: org.setup_complete || false,
   }
 }
 
 /**
- * Set ADO configuration (upsert)
+ * Set ADO configuration for an organization (update existing)
  */
-export async function setAdoConfiguration(config: Partial<AdoConfiguration>): Promise<void> {
+export async function setAdoConfiguration(
+  organizationId: string,
+  config: Partial<AdoConfiguration>
+): Promise<void> {
   const supabase = createSupabaseAdminClient()
-  const existing = await getSettings()
 
-  const updateData: any = {}
+  const updateData: OrganizationUpdate = {}
 
-  if (config.organization) updateData.organization = config.organization
-  if (config.project) updateData.project = config.project
-  if (config.team !== undefined) updateData.team = config.team
+  if (config.organization) updateData.ado_organization = config.organization
+  if (config.project) updateData.ado_project = config.project
+  if (config.team !== undefined) updateData.ado_team = config.team
   if (config.patToken || config.pat_token_encrypted) {
-    updateData.pat_token_encrypted = config.patToken || config.pat_token_encrypted
+    updateData.ado_pat_token_encrypted = config.patToken || config.pat_token_encrypted
   }
   if (config.lastSync !== undefined) updateData.last_sync_at = config.lastSync
   if (config.itemCount !== undefined) updateData.last_sync_item_count = config.itemCount
   if (config.clarity_endpoint !== undefined) updateData.clarity_endpoint = config.clarity_endpoint
   if (config.clarity_deployment !== undefined) updateData.clarity_deployment = config.clarity_deployment
-  if (config.clarity_api_key_encrypted !== undefined) updateData.clarity_api_key_encrypted = config.clarity_api_key_encrypted
+  if (config.clarity_api_key_encrypted !== undefined)
+    updateData.clarity_api_key_encrypted = config.clarity_api_key_encrypted
   if (config.clarity_rules !== undefined) updateData.clarity_rules = config.clarity_rules
   if (config.clarity_updated_at !== undefined) updateData.clarity_updated_at = config.clarity_updated_at
   if (config.clarity_vote_points !== undefined) updateData.clarity_vote_points = config.clarity_vote_points
   if (config.metadata_fields !== undefined) updateData.metadata_fields = config.metadata_fields
   if (config.setup_complete !== undefined) updateData.setup_complete = config.setup_complete
 
-  if (existing) {
-    // Update existing record
-    const { error } = await supabase
-      .from('settings')
-      .update(updateData)
-      .eq('id', existing.id)
+  const { error } = await supabase
+    .from('organizations')
+    .update(updateData)
+    .eq('id', organizationId)
 
-    if (error) {
-      throw new Error(`Failed to update settings: ${error.message}`)
-    }
-  } else {
-    // Insert new record - require org, project, pat_token_encrypted
-    if (!config.organization || !config.project || !(config.patToken || config.pat_token_encrypted)) {
-      throw new Error('organization, project, and patToken are required for new settings')
-    }
-
-    const insertData: SettingInsert = {
-      organization: config.organization,
-      project: config.project,
-      team: config.team || null,
-      pat_token_encrypted: config.patToken || config.pat_token_encrypted!,
-      ...updateData,
-    }
-
-    const { error } = await supabase
-      .from('settings')
-      .insert(insertData)
-
-    if (error) {
-      throw new Error(`Failed to create settings: ${error.message}`)
-    }
+  if (error) {
+    throw new Error(`Failed to update organization settings: ${error.message}`)
   }
 }
 
 /**
- * Update last sync timestamp
+ * Update last sync timestamp for an organization
  */
-export async function updateLastSync(itemCount: number): Promise<void> {
+export async function updateLastSync(organizationId: string, itemCount: number): Promise<void> {
   const supabase = createSupabaseAdminClient()
-  const existing = await getSettings()
-
-  if (!existing) {
-    throw new Error('Settings not found - cannot update sync info')
-  }
 
   const { error } = await supabase
-    .from('settings')
+    .from('organizations')
     .update({
       last_sync_at: new Date().toISOString(),
       last_sync_item_count: itemCount,
     })
-    .eq('id', existing.id)
+    .eq('id', organizationId)
 
   if (error) {
     throw new Error(`Failed to update sync info: ${error.message}`)
@@ -162,28 +136,23 @@ export async function updateLastSync(itemCount: number): Promise<void> {
 }
 
 /**
- * Check if setup is complete
+ * Check if setup is complete for an organization
  */
-export async function isSetupComplete(): Promise<boolean> {
-  const settings = await getSettings()
-  return settings?.setup_complete === true
+export async function isSetupComplete(organizationId: string): Promise<boolean> {
+  const org = await getOrganizationSettings(organizationId)
+  return org?.setup_complete === true
 }
 
 /**
- * Mark setup as complete
+ * Mark setup as complete for an organization
  */
-export async function markSetupComplete(): Promise<void> {
+export async function markSetupComplete(organizationId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
-  const existing = await getSettings()
-
-  if (!existing) {
-    throw new Error('Settings not found - cannot mark setup complete')
-  }
 
   const { error } = await supabase
-    .from('settings')
+    .from('organizations')
     .update({ setup_complete: true })
-    .eq('id', existing.id)
+    .eq('id', organizationId)
 
   if (error) {
     throw new Error(`Failed to mark setup complete: ${error.message}`)
@@ -191,30 +160,16 @@ export async function markSetupComplete(): Promise<void> {
 }
 
 /**
- * List all settings (returns array with 0 or 1 item)
- */
-export async function listSettings(): Promise<Setting[]> {
-  const supabase = createSupabaseAdminClient()
-
-  const { data, error } = await supabase
-    .from('settings')
-    .select('*')
-
-  if (error) {
-    throw new Error(`Failed to list settings: ${error.message}`)
-  }
-
-  return data
-}
-
-/**
  * Upsert ADO configuration (used by setup.service.ts)
  */
-export async function upsertAdoConfiguration(config: any): Promise<Setting> {
-  await setAdoConfiguration(config)
-  const result = await getSettings()
+export async function upsertAdoConfiguration(
+  organizationId: string,
+  config: any
+): Promise<Organization> {
+  await setAdoConfiguration(organizationId, config)
+  const result = await getOrganizationSettings(organizationId)
   if (!result) {
-    throw new Error('Failed to retrieve settings after upsert')
+    throw new Error('Failed to retrieve organization settings after upsert')
   }
   return result
 }
@@ -227,9 +182,10 @@ export async function updateSyncInfo(
   itemCount: number,
   options: { markComplete?: boolean } = {}
 ): Promise<void> {
-  await updateLastSync(itemCount)
+  // configId is the organizationId in new schema
+  await updateLastSync(configId, itemCount)
   if (options.markComplete) {
-    await markSetupComplete()
+    await markSetupComplete(configId)
   }
 }
 
@@ -238,36 +194,13 @@ export async function updateSyncInfo(
  */
 export async function clearSetupComplete(configId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
-  const existing = await getSettings()
-
-  if (!existing) {
-    return // Nothing to clear
-  }
 
   const { error } = await supabase
-    .from('settings')
+    .from('organizations')
     .update({ setup_complete: false })
-    .eq('id', existing.id)
+    .eq('id', configId)
 
   if (error) {
     throw new Error(`Failed to clear setup complete: ${error.message}`)
   }
 }
-
-// Legacy compatibility exports (no longer used but kept for backward compatibility)
-export const SETTING_KEYS = {
-  ADO_ORGANIZATION: 'ado.organization',
-  ADO_PROJECT: 'ado.project',
-  ADO_TEAM: 'ado.team',
-  ADO_PAT_TOKEN: 'ado.patToken',
-  ADO_LAST_SYNC: 'ado.lastSync',
-  ADO_ITEM_COUNT: 'ado.itemCount',
-  SETUP_COMPLETE: 'setup.complete',
-  CLARITY_ENDPOINT: 'clarity.endpoint',
-  CLARITY_DEPLOYMENT: 'clarity.deployment',
-  CLARITY_API_KEY: 'clarity.apiKey',
-  CLARITY_RULES: 'clarity.rules',
-  CLARITY_UPDATED_AT: 'clarity.updatedAt',
-  CLARITY_VOTE_POINTS: 'clarity.votePoints',
-  METADATA_FIELDS: 'metadata.fields',
-} as const

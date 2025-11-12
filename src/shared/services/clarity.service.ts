@@ -51,6 +51,7 @@ interface ClarityConfig {
 
 export interface ClarityEvaluationInput {
   candidateId: string
+  organizationId: string
 }
 
 export type ClarityEvaluationOutcome =
@@ -143,8 +144,8 @@ function resolveActiveRules(ruleIds: ClarityRuleId[] | undefined): ClarityRule[]
   return rules.length > 0 ? rules : fallback
 }
 
-async function fetchClarityConfig(): Promise<ClarityConfig | null> {
-  const config = await getAdoConfiguration()
+async function fetchClarityConfig(organizationId: string): Promise<ClarityConfig | null> {
+  const config = await getAdoConfiguration(organizationId)
   if (!config) {
     return null
   }
@@ -176,10 +177,10 @@ export class ClarityService {
     input: ClarityEvaluationInput,
     options: { force?: boolean } = {},
   ): Promise<ClarityEvaluationOutcome> {
-    const { candidateId } = input
+    const { candidateId, organizationId } = input
 
     // Step 1: Fetch candidate from database
-    const candidate = await findCandidateById(candidateId)
+    const candidate = await findCandidateById(candidateId, organizationId)
     if (!candidate) {
       throw new Error(`Candidate ${candidateId} not found`)
     }
@@ -195,7 +196,7 @@ export class ClarityService {
         throw new Error(`Candidate ${candidateId} is marked as ADO work item but has no ado_work_item_id`)
       }
 
-      const adoConfig = await getAdoConfiguration()
+      const adoConfig = await getAdoConfiguration(organizationId)
       if (!adoConfig) {
         throw new Error('Azure DevOps configuration not found')
       }
@@ -222,7 +223,7 @@ export class ClarityService {
     // Step 3: Compute hash and check for staleness
     const hash = computeContentHash(title, description, acceptanceCriteria)
 
-    const clarityConfig = await fetchClarityConfig()
+    const clarityConfig = await fetchClarityConfig(organizationId)
 
     if (!clarityConfig) {
       return {

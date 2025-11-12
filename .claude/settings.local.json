@@ -27,7 +27,11 @@
       "Bash(del \"C:\\Users\\ryanw\\source\\repos\\adno\\src\\app\\(app)\\settings\\agents\\[type]\\page.tsx\")",
       "Bash(git log:*)",
       "Bash(git show:*)",
-      "Bash(scoop bucket add:*)"
+      "Bash(scoop bucket add:*)",
+      "Bash(supabase db reset:*)",
+      "Bash(where:*)",
+      "Bash(find:*)",
+      "Bash(ls:*)"
     ],
     "deny": [],
     "ask": []

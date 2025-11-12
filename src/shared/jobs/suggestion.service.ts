@@ -65,12 +65,22 @@ export async function processSuggestionJob(
     return { status: 'missing', reason: 'candidateId missing in payload' }
   }
 
-  const candidate = await findCandidateById(payload.candidateId)
+  // First fetch without organizationId to get the organizationId from the candidate
+  // Background jobs have organizationId in the job record, which comes from the candidate
+  const supabase = createSupabaseAdminClient()
+  const { data: candidateData, error: candidateError } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('id', payload.candidateId)
+    .single()
 
-  if (!candidate) {
+  if (candidateError || !candidateData) {
     log(logger, 'warn', `Candidate ${payload.candidateId} not found`, { workerId })
     return { status: 'missing', reason: 'Candidate not found (may have been deleted)' }
   }
+
+  const candidate = candidateData as Candidate
+  const organizationId = candidate.organization_id
 
   if (candidate.kind !== 'ADO_WORK_ITEM') {
     log(logger, 'info', `Candidate ${candidate.id} is already a suggestion`, { workerId })
@@ -85,7 +95,7 @@ export async function processSuggestionJob(
   // Fetch ADO data if this is an ADO work item (for building suggestions from latest data)
   let enrichedCandidate = candidate
   if (candidate.kind === 'ADO_WORK_ITEM' && candidate.ado_work_item_id) {
-    const adoConfig = await getAdoConfiguration()
+    const adoConfig = await getAdoConfiguration(organizationId)
     if (!adoConfig) {
       throw new Error('Azure DevOps configuration not found')
     }
@@ -111,7 +121,7 @@ export async function processSuggestionJob(
   let clarityReport = candidate.clarity_report as ClarityReport | null
 
   if (!clarityReport && generateClarityIfMissing) {
-    clarityReport = await generateClarityReport(candidate, { logger, workerId, rateLimiter })
+    clarityReport = await generateClarityReport(candidate, organizationId, { logger, workerId, rateLimiter })
   }
 
   if (!clarityReport || !clarityReport.suggestedImprovements) {
@@ -131,13 +141,13 @@ export async function processSuggestionJob(
   }
 
   // Check for existing suggestion
-  const supabase = createSupabaseAdminClient()
   const { data: duplicate } = await supabase
     .from('candidates')
     .select('id')
     .eq('source_candidate_id', candidate.id)
     .eq('field', candidate.field)
     .eq('kind', 'AI_SUGGESTION')
+    .eq('organization_id', organizationId)
     .single()
 
   if (duplicate) {
@@ -163,7 +173,7 @@ export async function processSuggestionJob(
     clarity_updated_at: null,
     status: 'PENDING',
     is_suggestion: true,
-  })
+  }, organizationId)
 
   log(logger, 'info', `Created suggestion for candidate ${candidate.id}`, {
     workerId,
@@ -175,6 +185,7 @@ export async function processSuggestionJob(
 
 async function generateClarityReport(
   candidate: Candidate,
+  organizationId: string,
   options: {
     logger?: SuggestionJobLogger
     workerId?: string
@@ -189,7 +200,7 @@ async function generateClarityReport(
     estimatedTokens = rateLimiter.estimateTokens(
       candidate.title,
       candidate.description,
-      candidate.acceptanceCriteria
+      candidate.acceptance_criteria
     )
 
     const waitMs = await rateLimiter.checkLimit(estimatedTokens)
@@ -205,6 +216,7 @@ async function generateClarityReport(
   const evaluation = await clarityService.evaluate(
     {
       candidateId: candidate.id,
+      organizationId,
     },
     { force: true }
   )
@@ -222,8 +234,8 @@ async function generateClarityReport(
     clarity_score: evaluation.report.clarityScore,
     clarity_hash: evaluation.hash,
     clarity_report: evaluation.report as Json,
-    clarity_updated_at: evaluation.completedAt,
-  })
+    clarity_updated_at: evaluation.completedAt.toISOString(),
+  }, organizationId)
 
   return evaluation.report
 }
@@ -237,7 +249,13 @@ async function exceedsMaxDepth(candidate: Candidate): Promise<boolean> {
   let currentId: string | null = candidate.source_candidate_id
 
   while (currentId && depth < MAX_SUGGESTION_DEPTH) {
-    const parent = await findCandidateById(currentId)
+    const supabase = createSupabaseAdminClient()
+    const { data: parent } = await supabase
+      .from('candidates')
+      .select('*')
+      .eq('id', currentId)
+      .single()
+
     if (!parent || !parent.source_candidate_id) {
       break
     }

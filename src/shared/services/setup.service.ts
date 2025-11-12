@@ -19,7 +19,7 @@ type Settings = Database['public']['Tables']['settings']['Row']
 
 export class SetupService {
   /**
-   * Tests Azure DevOps connection
+   * Tests Azure DevOps connection (no organizationId needed - just testing credentials)
    */
   async testADOConnection(config: {
     organization: string
@@ -59,19 +59,19 @@ export class SetupService {
   }
 
   /**
-   * Checks if Azure DevOps is configured
+   * Checks if Azure DevOps is configured for an organization
    */
-  async isADOConfigured(): Promise<boolean> {
-    const config = await getAdoConfiguration()
+  async isADOConfigured(organizationId: string): Promise<boolean> {
+    const config = await getAdoConfiguration(organizationId)
     return Boolean(config?.setup_complete)
   }
 
   /**
-   * Checks if setup is complete
+   * Checks if setup is complete for an organization
    */
-  async isSetupComplete(): Promise<boolean> {
+  async isSetupComplete(organizationId: string): Promise<boolean> {
     const [adoConfigured, userCount] = await Promise.all([
-      this.isADOConfigured(),
+      this.isADOConfigured(organizationId),
       countUsers(),
     ])
 
@@ -88,28 +88,31 @@ export class SetupService {
   }
 
   /**
-   * Gets the current configuration
+   * Gets the current configuration for an organization
    */
-  async getConfiguration() {
-    return await getAdoConfiguration()
+  async getConfiguration(organizationId: string) {
+    return await getAdoConfiguration(organizationId)
   }
 
   /**
-   * Saves system configuration with encrypted secrets
+   * Saves system configuration with encrypted secrets for an organization
    */
-  async saveConfiguration(config: {
-    organization: string
-    project: string
-    team?: string
-    patToken?: string
-    metadataFields?: string[]
-    clarityEndpoint?: string | null
-    clarityDeployment?: string | null
-    clarityApiKey?: string
-    clarityRules?: ClarityRuleId[]
-    clarityEnabled?: boolean
-  }): Promise<Settings> {
-    const existing = await getAdoConfiguration()
+  async saveConfiguration(
+    organizationId: string,
+    config: {
+      organization: string
+      project: string
+      team?: string
+      patToken?: string
+      metadataFields?: string[]
+      clarityEndpoint?: string | null
+      clarityDeployment?: string | null
+      clarityApiKey?: string
+      clarityRules?: ClarityRuleId[]
+      clarityEnabled?: boolean
+    }
+  ): Promise<Settings> {
+    const existing = await getAdoConfiguration(organizationId)
 
     // Determine which metadata fields to persist
     const selectedMetadata = (config.metadataFields && config.metadataFields.length > 0
@@ -185,7 +188,7 @@ export class SetupService {
       throw new Error('A Personal Access Token is required to configure Azure DevOps.')
     }
 
-    return await upsertAdoConfiguration({
+    return await upsertAdoConfiguration(organizationId, {
       organization: config.organization,
       project: config.project,
       team: config.team,
@@ -200,49 +203,40 @@ export class SetupService {
   }
 
   /**
-   * Updates sync information after a sync completes
+   * Updates sync information after a sync completes for an organization
    */
   async updateSyncInfo(
-    configId: string,
+    organizationId: string,
     itemCount: number,
     options: { markComplete?: boolean } = {},
   ): Promise<void> {
-    const config = await getAdoConfiguration()
-    if (!config || !config.id) {
-      throw new Error('Configuration not found')
-    }
-
-    await updateConfigSyncInfo(config.id, itemCount, options)
-  }
-
-  async markSetupComplete(): Promise<void> {
-    const config = await getAdoConfiguration()
-    if (!config) {
-      throw new Error('Configuration not found')
-    }
-
-    await markConfigSetupComplete()
+    await updateConfigSyncInfo(organizationId, itemCount, options)
   }
 
   /**
-   * Clears setup completion (for unlinking/disconnecting Azure DevOps)
+   * Marks setup as complete for an organization
+   */
+  async markSetupComplete(organizationId: string): Promise<void> {
+    await markConfigSetupComplete(organizationId)
+  }
+
+  /**
+   * Clears setup completion for an organization (for unlinking/disconnecting Azure DevOps)
    * This will trigger the setup guard to redirect admins to /settings/ado
    */
-  async clearSetupCompletion(): Promise<void> {
-    const config = await getAdoConfiguration()
-    if (!config || !config.id) {
-      return // No config to clear
-    }
-
-    await clearConfigSetupComplete(config.id)
+  async clearSetupCompletion(organizationId: string): Promise<void> {
+    await clearConfigSetupComplete(organizationId)
   }
 
   getDefaultClarityRules() {
     return DEFAULT_CLARITY_RULES
   }
 
-  async hasClarityConfiguration(): Promise<boolean> {
-    const config = await getAdoConfiguration()
+  /**
+   * Checks if clarity configuration exists for an organization
+   */
+  async hasClarityConfiguration(organizationId: string): Promise<boolean> {
+    const config = await getAdoConfiguration(organizationId)
     if (!config) {
       return false
     }
