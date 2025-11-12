@@ -69,12 +69,12 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
 
   // Public routes (no auth required) + auth flow routes
-  const publicRoutes = ['/login', '/register', '/auth/callback', '/auth/complete-profile']
+  const publicRoutes = ['/login', '/auth/callback', '/auth/complete-profile']
   const isPublicRoute = publicRoutes.some(route => path.startsWith(route))
 
   if (isPublicRoute) {
-    // If logged in and trying to access login/register, redirect to review
-    if (user && (path.startsWith('/login') || path.startsWith('/register'))) {
+    // If logged in and trying to access login, redirect to review
+    if (user && path.startsWith('/login')) {
       return NextResponse.redirect(new URL('/review', request.url))
     }
     return response

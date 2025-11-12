@@ -6,11 +6,6 @@ import { getUserRole } from '@/lib/db/queries/users'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
 
 export default async function Home() {
-  const needsOnboarding = await setupService.needsOnboarding()
-  if (needsOnboarding) {
-    redirect('/register')
-  }
-
   // Check authentication
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()

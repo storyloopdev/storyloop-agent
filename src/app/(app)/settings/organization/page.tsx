@@ -16,7 +16,7 @@ export default async function OrganizationSettingsPage() {
   const invitations = invitationsResult?.data?.invitations || []
 
   return (
-    <div className="container max-w-4xl mx-auto py-8">
+    <div className="w-full">
       <OrganizationSettingsClient
         initialMembers={members}
         initialInvitations={invitations}

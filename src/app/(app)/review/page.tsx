@@ -44,7 +44,7 @@ export default async function ReviewPage() {
 
   return (
     <div className="min-h-screen bg-zinc-100 pb-16 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 lg:flex-row lg:items-start">
+      <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 lg:flex-row lg:items-start">
         <Suspense fallback={<ReviewLoading />}>
           <ReviewBody
             candidate={candidate}

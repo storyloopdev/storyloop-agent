@@ -1,7 +1,7 @@
 export default function SettingsLoading() {
   return (
     <section>
-      <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-8 lg:px-8">
+      <div className="w-full space-y-8">
         {/* Header skeleton */}
         <header className="space-y-1 animate-pulse">
           <div className="h-7 w-48 rounded bg-neutral-200" />

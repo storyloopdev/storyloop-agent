@@ -1,5 +1,6 @@
 import { requireAuth } from '@/lib/auth/guards'
 import { TopBar } from '@/components/top-bar'
+import { OrganizationOnboarding } from '@/components/layout/organization-onboarding'
 import { listMyOrganizations } from '@/app/(app)/organizations/actions'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
 import { findOrganizationById } from '@/lib/db/queries/organizations'
@@ -20,6 +21,9 @@ export default async function AppLayout({
   const currentOrgId = await getCurrentOrganizationId()
   const currentOrg = currentOrgId ? await findOrganizationById(currentOrgId) : null
 
+  // If user has no organizations, show onboarding
+  const hasNoOrganizations = organizations.length === 0
+
   return (
     <>
       <TopBar
@@ -30,7 +34,11 @@ export default async function AppLayout({
           slug: currentOrg.slug,
         } : undefined}
       />
-      {children}
+      {hasNoOrganizations ? (
+        <OrganizationOnboarding />
+      ) : (
+        children
+      )}
     </>
   )
 }

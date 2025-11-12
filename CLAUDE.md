@@ -53,8 +53,8 @@ The application uses **Supabase** for PostgreSQL database and authentication:
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Public anon key
    - `SUPABASE_SERVICE_ROLE_KEY` - Service role key (admin access)
    - `DATABASE_URL` - PostgreSQL connection string
-3. **Run migrations**: Migrations are in `supabase/migrations/` directory
-4. **Complete setup wizard**: Visit `http://localhost:3000/register` on first run to create the first admin user
+3. **Run migrations**: `npm run db:push` (see [MIGRATIONS.md](MIGRATIONS.md) for details)
+4. **First user setup**: Visit `http://localhost:3000/login` and sign in with OAuth (GitHub/Microsoft). The first user is automatically assigned as OWNER of a new organization
 
 The database connection is managed via `@supabase/ssr` and `@supabase/supabase-js`. All data access uses Supabase client with proper authentication and RLS policies.
 
@@ -83,8 +83,9 @@ Supabase PostgreSQL + Auth
 The Next.js app uses two route groups to organize pages by authentication state:
 
 1. **`(auth)`**: Unauthenticated routes with minimal layout
-   - `/login` - Sign-in with email/password via Supabase Auth
-   - `/register` - First-time admin account creation
+   - `/login` - Sign-in with OAuth (GitHub/Microsoft) or email/password
+   - `/auth/callback` - OAuth callback handler
+   - `/auth/complete-profile` - Profile completion for OAuth users
 
 2. **`(app)`**: Authenticated routes with navigation shell
    - `/review` - Main clarity review interface (swipe yes/no)
@@ -96,7 +97,7 @@ The Next.js app uses two route groups to organize pages by authentication state:
 
 All routes are protected by Next.js proxy middleware that enforces authentication and authorization:
 
-- **Public routes**: `/login`, `/register`, `/api/auth/*` - No authentication required
+- **Public routes**: `/login`, `/auth/callback`, `/auth/complete-profile`, `/api/auth/*` - No authentication required
 - **Authenticated routes**: All routes under `(app)` - Requires valid session
 - **Admin-only UI routes**: `/settings/*` - Requires ADMIN role, redirects non-admins to `/review`
 - **Admin-only API routes**: `/api/admin/*` - Requires ADMIN role, returns 401/403 for non-admins
@@ -126,14 +127,21 @@ All routes are protected by Next.js proxy middleware that enforces authenticatio
 
 **Supabase Auth** handles all authentication with the following setup:
 
-- **Provider**: Email/password authentication via Supabase Auth
+- **Providers**: OAuth (GitHub, Microsoft) or email/password authentication via Supabase Auth
 - **Session Strategy**: Supabase manages sessions via secure HTTP-only cookies
 - **User Storage**: Users stored in `auth.users` table (managed by Supabase)
 - **User Metadata**: Role, name, and username stored in `user_metadata` JSONB field
+- **OAuth Flow**:
+  1. User clicks OAuth button on `/login` → Redirects to provider
+  2. Provider redirects to `/auth/callback?code=...` with auth code
+  3. Callback exchanges code for session, checks metadata completeness
+  4. If missing name/username → redirect to `/auth/complete-profile`
+  5. If no organization membership → auto-assign to first org or create new one as OWNER
+  6. Redirect to `/review` with full profile + organization context
 - **Proxy Middleware**: `src/proxy.ts` protects routes and handles redirects:
   - Refreshes Supabase session on every request
   - Redirects to `/login` for unauthenticated users accessing `(app)` routes
-  - Redirects to `/review` for authenticated users accessing `/login` or `/register`
+  - Redirects to `/review` for authenticated users accessing `/login`
 - **Role-Based Access**: Users have `role` in `user_metadata` (USER/ADMIN) for authorization
 
 **Auth Guards**: `src/lib/auth/guards.ts` provides `requireAuth()` and `requireAdmin()` helpers

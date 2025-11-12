@@ -11,7 +11,7 @@ export default async function UsersPage() {
 
   return (
     <section>
-      <div className="mx-auto w-full max-w-6xl space-y-8">
+      <div className="w-full space-y-8">
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-neutral-900">User Management</h1>
           <p className="text-sm text-neutral-500">

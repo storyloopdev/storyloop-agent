@@ -74,18 +74,20 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
    npm run dev
    ```
 
-5. **Complete first-run registration**
+5. **Sign in with OAuth**
 
-   Browse to `http://localhost:3000`. Because no users exist yet, the app automatically redirects to `/register` where you:
-   - Create the first administrator account (email + password)
-   - Set up Azure DevOps connection (organization, project, team, PAT)
+   Browse to `http://localhost:3000/login` and click **Continue with GitHub** or **Continue with Microsoft**:
+   - OAuth providers handle authentication (no passwords to manage)
+   - First user is automatically assigned as OWNER of a new organization
+   - You'll be prompted to complete your profile (name, username)
+   - After profile completion, you're redirected to `/review`
+
+6. **Configure Azure DevOps (optional)**
+
+   Once signed in, navigate to `/settings/ado` to connect your Azure DevOps account:
+   - Enter organization, project, team, and Personal Access Token (PAT)
    - PAT is stored encrypted with AES-256-GCM
-
-   Once registration completes, you'll be redirected to `/login`.
-
-6. **Sign in**
-
-   Sign in with the admin credentials you created. The application uses Supabase Auth with secure sessions and password hashing.
+   - Trigger manual sync to import work items
 
 ### Manual Sync
 

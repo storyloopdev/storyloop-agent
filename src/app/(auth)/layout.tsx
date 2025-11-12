@@ -10,27 +10,24 @@ export default async function AuthLayout({
 }: {
   children: React.ReactNode
 }) {
-  const needsOnboarding = await setupService.needsOnboarding()
+  // Redirect authenticated users away from auth pages
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  if (!needsOnboarding) {
-    const supabase = await createServerSupabaseClient()
-    const { data: { user } } = await supabase.auth.getUser()
+  if (user) {
+    const role = getUserRole(user)
 
-    if (user) {
-      const role = getUserRole(user)
+    // Get organization context
+    const organizationId = await getCurrentOrganizationId()
+    if (organizationId) {
+      const isADOConfigured = await setupService.isADOConfigured(organizationId)
 
-      // Get organization context
-      const organizationId = await getCurrentOrganizationId()
-      if (organizationId) {
-        const isADOConfigured = await setupService.isADOConfigured(organizationId)
-
-        if (!isADOConfigured && role === 'ADMIN') {
-          redirect('/settings')
-        }
+      if (!isADOConfigured && role === 'ADMIN') {
+        redirect('/settings')
       }
-
-      redirect('/review')
     }
+
+    redirect('/review')
   }
 
   return (

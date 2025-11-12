@@ -12,7 +12,7 @@ export default async function AgentsSettingsPage() {
 
   return (
     <section>
-      <div className="mx-auto w-full max-w-6xl space-y-8">
+      <div className="w-full space-y-8">
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
           <p className="text-sm text-neutral-500">

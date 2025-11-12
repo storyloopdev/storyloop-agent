@@ -1,17 +1,10 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { countUsers } from '@/lib/db/queries/users'
 
 import LoginWrapper from './login-wrapper'
 import { OAuthButtons } from './oauth-buttons'
 
 export default async function LoginPage() {
-  // Check if this is first-time setup
-  const userCount = await countUsers()
-  if (userCount === 0) {
-    redirect('/register')
-  }
-
   // Check if already logged in
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
