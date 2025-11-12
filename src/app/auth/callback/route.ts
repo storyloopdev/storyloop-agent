@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { listUserOrganizations } from '@/lib/db/queries/organizations'
 
 /**
  * Auth callback handler for Supabase OAuth
@@ -50,6 +51,13 @@ export async function GET(request: Request) {
     const metadata = user.user_metadata
     if (!metadata?.username || !metadata?.name) {
       // Redirect to profile completion
+      return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
+    }
+
+    // Check if user has an organization
+    const userOrgs = await listUserOrganizations(user.id)
+    if (userOrgs.length === 0) {
+      // No organization - redirect to profile completion to auto-assign
       return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
     }
   }

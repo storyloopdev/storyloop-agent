@@ -1,5 +1,5 @@
 import { requireAdmin } from '@/lib/auth/guards'
-import { OrganizationSettingsClient } from './OrganizationSettingsClient'
+import { OrganizationSettingsClient } from './organization-settings-client'
 import { listMembers } from '@/app/(app)/organizations/actions'
 import { listInvitations } from '@/app/(app)/settings/invitations/actions'
 

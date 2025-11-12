@@ -47,6 +47,6 @@ CREATE INDEX idx_background_jobs_org_type_status
   ON background_jobs(organization_id, type, status);
 
 CREATE INDEX idx_agents_org_type_status
-  ON agents(organization_id, agent_type, status);
+  ON agents(organization_id, type, status);
 
 -- Note: settings table will be dropped in favor of organization config columns

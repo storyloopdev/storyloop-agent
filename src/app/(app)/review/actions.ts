@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 
-import { authAction } from '@/lib/actions'
+import { authActionWithOrg } from '@/lib/actions'
 import { getCandidateById, getNextCandidate } from '@shared/feed'
 import { findCandidateById, updateCandidate } from '@/lib/db/queries/candidates'
 import { createReviewAction } from '@/lib/db/queries/review-actions'
@@ -31,7 +31,7 @@ const EnsureClaritySchema = z.object({
 /**
  * Records a YES vote for a candidate
  */
-export const voteYes = authAction
+export const voteYes = authActionWithOrg
   .schema(VoteYesSchema)
   .action(async ({ parsedInput: payload, ctx }) => {
     // Verify candidate exists and field matches
@@ -106,7 +106,7 @@ export const voteYes = authAction
 /**
  * Records a NO vote for a candidate
  */
-export const voteNo = authAction
+export const voteNo = authActionWithOrg
   .schema(VoteNoSchema)
   .action(async ({ parsedInput: payload, ctx }) => {
     // Verify candidate exists and field matches
@@ -175,7 +175,7 @@ export const voteNo = authAction
     }
   })
 
-export const ensureClarityScore = authAction
+export const ensureClarityScore = authActionWithOrg
   .schema(EnsureClaritySchema)
   .action(async ({ parsedInput, ctx }) => {
     const candidate = await findCandidateById(parsedInput.candidateId, ctx.organizationId)
@@ -226,7 +226,7 @@ export const ensureClarityScore = authAction
     }
   })
 
-export const rescoreClarity = authAction
+export const rescoreClarity = authActionWithOrg
   .schema(RescoreSchema)
   .action(async ({ parsedInput, ctx }) => {
     const candidate = await findCandidateById(parsedInput.candidateId, ctx.organizationId)

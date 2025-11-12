@@ -129,7 +129,8 @@ ALTER TABLE agents ALTER COLUMN organization_id SET NOT NULL;
 ALTER TABLE sync_runs ALTER COLUMN organization_id SET NOT NULL;
 ALTER TABLE point_events ALTER COLUMN organization_id SET NOT NULL;
 
--- Drop old settings table now that data is migrated
-DROP TABLE IF EXISTS settings;
+-- Drop foreign key constraint from sync_runs to settings before dropping settings table
+ALTER TABLE sync_runs DROP CONSTRAINT IF EXISTS sync_runs_configuration_id_fkey;
 
-RAISE NOTICE 'Migration complete! All data migrated to default organization.';
+-- Drop old settings table now that data is migrated
+DROP TABLE IF EXISTS settings CASCADE;

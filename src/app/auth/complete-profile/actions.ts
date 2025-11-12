@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { authActionNoOrg } from '@/lib/actions'
+import { authAction } from '@/lib/actions'
 import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import {
   listUserOrganizations,
@@ -21,7 +21,7 @@ const CompleteProfileSchema = z.object({
     .toLowerCase(),
 })
 
-export const completeProfile = authActionNoOrg
+export const completeProfile = authAction
   .schema(CompleteProfileSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     const supabase = createSupabaseAdminClient()

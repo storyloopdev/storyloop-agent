@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { requireAuth } from '@/lib/auth/guards'
-import { InvitationAcceptanceClient } from './InvitationAcceptanceClient'
+import { InvitationAcceptanceClient } from './invitation-acceptance-client'
 
 interface InvitationPageProps {
   params: {

@@ -12,6 +12,8 @@
     "start:worker": "node dist/worker/job-worker.js",
     "worker": "npm run start:worker",
     "worker:dev": "tsx src/worker/job-worker.ts",
+    "db:push": "supabase db push",
+    "db:reset": "supabase db reset",
     "lint": "eslint",
     "test": "vitest"
   },

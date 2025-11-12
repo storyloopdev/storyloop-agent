@@ -31,7 +31,13 @@
       "Bash(supabase db reset:*)",
       "Bash(where:*)",
       "Bash(find:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(npx supabase:*)",
+      "Bash(npm run:*)",
+      "Bash(cat:*)",
+      "Bash(../combined-multi-tenant-migration.sql)",
+      "Bash(node scripts/run-migrations.mjs:*)",
+      "Bash(del \"scripts\\run-migration.ts\" \"scripts\\run-migrations.mjs\" \"run-migrations.ps1\")"
     ],
     "deny": [],
     "ask": []

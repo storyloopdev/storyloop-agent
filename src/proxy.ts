@@ -68,8 +68,8 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname
 
-  // Public routes (no auth required)
-  const publicRoutes = ['/login', '/register']
+  // Public routes (no auth required) + auth flow routes
+  const publicRoutes = ['/login', '/register', '/auth/callback', '/auth/complete-profile']
   const isPublicRoute = publicRoutes.some(route => path.startsWith(route))
 
   if (isPublicRoute) {

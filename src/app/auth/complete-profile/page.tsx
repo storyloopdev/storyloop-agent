@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { listUserOrganizations } from '@/lib/db/queries/organizations'
 import { ProfileCompletionClient } from './profile-completion-client'
 
 export default async function CompleteProfilePage() {
@@ -10,9 +11,12 @@ export default async function CompleteProfilePage() {
     redirect('/login')
   }
 
-  // Check if profile is already complete (has username and name)
+  // Check if user has an organization
+  const userOrgs = await listUserOrganizations(user.id)
+
+  // Check if profile is already complete (has username, name, AND organization)
   const metadata = user.user_metadata
-  if (metadata?.username && metadata?.name) {
+  if (metadata?.username && metadata?.name && userOrgs.length > 0) {
     redirect('/review')
   }
 

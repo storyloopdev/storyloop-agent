@@ -64,8 +64,10 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
    Populate it with Supabase credentials, `DATABASE_URL`, and `ENCRYPTION_KEY`. (Azure DevOps values are collected during first-run registration.)
 
 3. **Run database migrations**
-
-   Apply the migrations from `supabase/migrations/` to your Supabase database via the Supabase Dashboard or CLI.
+   ```bash
+   npm run db:reset
+   ```
+   This resets your local database and applies all migrations. See [MIGRATIONS.md](MIGRATIONS.md) for details.
 
 4. **Launch the dev server**
    ```bash

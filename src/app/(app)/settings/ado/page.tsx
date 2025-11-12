@@ -6,10 +6,10 @@ import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
 export const dynamic = 'force-dynamic'
 
 export default async function ADOSettingsPage() {
-  await requireAdmin()
+  const session = await requireAdmin()
 
-  const config = await setupService.getConfiguration()
-  const isConfigured = await setupService.isADOConfigured()
+  const config = await setupService.getConfiguration(session.organizationId)
+  const isConfigured = await setupService.isADOConfigured(session.organizationId)
 
   return (
     <section>

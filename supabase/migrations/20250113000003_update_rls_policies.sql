@@ -4,6 +4,56 @@
 -- ============================================================================
 
 -- ============================================================================
+-- DROP EXISTING POLICIES
+-- ============================================================================
+
+DROP POLICY IF EXISTS "Users can read their organizations" ON organizations;
+DROP POLICY IF EXISTS "Authenticated users can create organizations" ON organizations;
+DROP POLICY IF EXISTS "Org admins can update organizations" ON organizations;
+DROP POLICY IF EXISTS "Org owners can delete organizations" ON organizations;
+
+DROP POLICY IF EXISTS "Users can read their org members" ON organization_members;
+DROP POLICY IF EXISTS "Org admins can add members" ON organization_members;
+DROP POLICY IF EXISTS "Org admins can update members" ON organization_members;
+DROP POLICY IF EXISTS "Org admins can remove members" ON organization_members;
+
+DROP POLICY IF EXISTS "Users can read their org invitations" ON invitations;
+DROP POLICY IF EXISTS "Org admins can create invitations" ON invitations;
+DROP POLICY IF EXISTS "Org admins can update invitations" ON invitations;
+DROP POLICY IF EXISTS "Org admins can delete invitations" ON invitations;
+
+DROP POLICY IF EXISTS "Users can read their org candidates" ON candidates;
+DROP POLICY IF EXISTS "Users can create candidates in their orgs" ON candidates;
+DROP POLICY IF EXISTS "Users can update their org candidates" ON candidates;
+DROP POLICY IF EXISTS "Org admins can delete candidates" ON candidates;
+
+DROP POLICY IF EXISTS "Users can read their org votes" ON votes;
+DROP POLICY IF EXISTS "Users can create votes in their orgs" ON votes;
+DROP POLICY IF EXISTS "Users can update their own votes" ON votes;
+DROP POLICY IF EXISTS "Users can delete their own votes" ON votes;
+
+DROP POLICY IF EXISTS "Users can read their org review actions" ON review_actions;
+DROP POLICY IF EXISTS "Users can create review actions in their orgs" ON review_actions;
+
+DROP POLICY IF EXISTS "Users can read their org background jobs" ON background_jobs;
+DROP POLICY IF EXISTS "Users can create background jobs in their orgs" ON background_jobs;
+DROP POLICY IF EXISTS "Users can update their org background jobs" ON background_jobs;
+DROP POLICY IF EXISTS "Org admins can delete background jobs" ON background_jobs;
+
+DROP POLICY IF EXISTS "Users can read their org agents" ON agents;
+DROP POLICY IF EXISTS "Users can create agents in their orgs" ON agents;
+DROP POLICY IF EXISTS "Users can update their org agents" ON agents;
+DROP POLICY IF EXISTS "Org admins can delete agents" ON agents;
+
+DROP POLICY IF EXISTS "Users can read their org sync runs" ON sync_runs;
+DROP POLICY IF EXISTS "Users can create sync runs in their orgs" ON sync_runs;
+DROP POLICY IF EXISTS "Users can update their org sync runs" ON sync_runs;
+DROP POLICY IF EXISTS "Org admins can delete sync runs" ON sync_runs;
+
+DROP POLICY IF EXISTS "Users can read their org point events" ON point_events;
+DROP POLICY IF EXISTS "Users can create point events in their orgs" ON point_events;
+
+-- ============================================================================
 -- ORGANIZATIONS TABLE RLS
 -- ============================================================================
 

@@ -10,10 +10,10 @@ import { getCurrentOrganizationId } from '@/lib/organization/context'
 export const publicAction = createSafeActionClient()
 
 /**
- * Authenticated action client without organization requirement
- * Use for: profile completion, organization creation (before user has an org)
+ * Authenticated action client (standard - no organization requirement)
+ * Use for: profile completion, organization creation, listing user's organizations
  */
-export const authActionNoOrg = createSafeActionClient().use(async ({ next }) => {
+export const authAction = createSafeActionClient().use(async ({ next }) => {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
@@ -46,10 +46,10 @@ export const authActionNoOrg = createSafeActionClient().use(async ({ next }) => 
 })
 
 /**
- * Authenticated action client (requires valid Supabase session and organization context)
- * Use for: general user actions
+ * Authenticated action client with organization context
+ * Use for: actions that operate on organization-specific data
  */
-export const authAction = createSafeActionClient().use(async ({ next }) => {
+export const authActionWithOrg = createSafeActionClient().use(async ({ next }) => {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },

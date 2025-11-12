@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { authAction } from '@/lib/actions'
+import { authAction, authActionWithOrg } from '@/lib/actions'
 import {
   createOrganization,
   listUserOrganizations,
@@ -60,7 +60,7 @@ export const createOrganizationAction = authAction
 
 /**
  * List all organizations for current user
- * Authenticated action
+ * Authenticated action (no org context required - used in layout)
  */
 export const listMyOrganizations = authAction.action(async ({ ctx }) => {
   const organizations = await listUserOrganizations(ctx.userId)
@@ -84,7 +84,7 @@ const SwitchOrganizationSchema = z.object({
   organizationId: z.string(),
 })
 
-export const switchOrganization = authAction
+export const switchOrganization = authActionWithOrg
   .schema(SwitchOrganizationSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Verify user is a member of this organization
@@ -116,7 +116,7 @@ const UpdateOrganizationSchema = z.object({
   name: z.string().min(2).max(100).optional(),
 })
 
-export const updateOrganizationAction = authAction
+export const updateOrganizationAction = authActionWithOrg
   .schema(UpdateOrganizationSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if user is admin or owner
@@ -150,7 +150,7 @@ export const updateOrganizationAction = authAction
  * List members of current organization
  * Authenticated action (all members can see member list)
  */
-export const listMembers = authAction.action(async ({ ctx }) => {
+export const listMembers = authActionWithOrg.action(async ({ ctx }) => {
   const members = await listOrganizationMembers(ctx.organizationId)
 
   return {
@@ -173,7 +173,7 @@ const UpdateMemberRoleSchema = z.object({
   role: z.enum(['MEMBER', 'ADMIN']),
 })
 
-export const updateMemberRoleAction = authAction
+export const updateMemberRoleAction = authActionWithOrg
   .schema(UpdateMemberRoleSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if current user is admin or owner
@@ -209,7 +209,7 @@ const RemoveMemberSchema = z.object({
   userId: z.string(),
 })
 
-export const removeMemberAction = authAction
+export const removeMemberAction = authActionWithOrg
   .schema(RemoveMemberSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if current user is admin or owner
@@ -241,7 +241,7 @@ export const removeMemberAction = authAction
  * Leave organization
  * Authenticated action
  */
-export const leaveOrganization = authAction.action(async ({ ctx }) => {
+export const leaveOrganization = authActionWithOrg.action(async ({ ctx }) => {
   // Check user's role
   const role = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
   if (role === 'OWNER') {
