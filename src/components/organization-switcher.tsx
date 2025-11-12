@@ -63,11 +63,12 @@ export function OrganizationSwitcher({
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild suppressHydrationWarning>
         <Button
           variant="outline"
           className="w-[200px] justify-between"
           disabled={isPending}
+          suppressHydrationWarning
         >
           <div className="flex items-center gap-2 truncate">
             <Building2 className="h-4 w-4 shrink-0" />
