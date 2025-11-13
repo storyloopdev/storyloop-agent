@@ -32,7 +32,7 @@ export default async function ReviewPage() {
   }
 
   const [candidate, clarityEnabled, configuration] = await Promise.all([
-    getNextCandidate(),
+    getNextCandidate(organizationId),
     setupService.hasClarityConfiguration(organizationId),
     setupService.getConfiguration(organizationId),
   ])

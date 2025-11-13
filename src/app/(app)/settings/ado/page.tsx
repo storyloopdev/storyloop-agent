@@ -1,4 +1,4 @@
-﻿import { requireAdmin } from '@/lib/auth/guards'
+﻿import { requireOrgAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
 import ADOConfigTab from '../tabs/ado-config-tab'
 import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
@@ -6,7 +6,7 @@ import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
 export const dynamic = 'force-dynamic'
 
 export default async function ADOSettingsPage() {
-  const session = await requireAdmin()
+  const session = await requireOrgAdmin()
 
   const config = await setupService.getConfiguration(session.organizationId)
   const isConfigured = await setupService.isADOConfigured(session.organizationId)

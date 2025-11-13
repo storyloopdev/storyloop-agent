@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { ActivityIcon, AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon, BotIcon } from 'lucide-react'
 import type { Database } from '@/lib/db/database.types'
 
-import { requireAdmin } from '@/lib/auth/guards'
+import { requireOrgAdmin } from '@/lib/auth/guards'
 import { Badge } from '@/components/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
@@ -111,7 +111,7 @@ interface AgentDetailsPageProps {
 }
 
 export default async function AgentDetailsPage({ params }: AgentDetailsPageProps) {
-  await requireAdmin()
+  await requireOrgAdmin()
 
   const { type: rawTypeParam } = await params
   const rawType = rawTypeParam?.toUpperCase()

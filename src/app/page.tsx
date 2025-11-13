@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { setupService } from '@shared/services/setup.service'
 import { getUserRole } from '@/lib/db/queries/users'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { PlatformPermissions } from '@/lib/permissions'
 
 export default async function Home() {
   // Check authentication
@@ -19,7 +20,7 @@ export default async function Home() {
   const organizationId = await getCurrentOrganizationId()
   if (organizationId) {
     const isADOConfigured = await setupService.isADOConfigured(organizationId)
-    if (!isADOConfigured && role === 'ADMIN') {
+    if (!isADOConfigured && PlatformPermissions.isAdmin(role)) {
       redirect('/settings')
     }
   }

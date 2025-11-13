@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { publicAction } from '@/lib/actions'
+import { authActionWithOrg } from '@/lib/actions'
 import { getLeaderboard as getLeaderboardQuery } from '@/lib/db/queries/point-events'
 
 const GetLeaderboardSchema = z.object({
@@ -13,10 +13,10 @@ const GetLeaderboardSchema = z.object({
 /**
  * Fetch leaderboard with time-based filtering
  */
-export const getLeaderboard = publicAction
+export const getLeaderboard = authActionWithOrg
   .schema(GetLeaderboardSchema)
-  .action(async ({ parsedInput: { period, limit, offset } }) => {
-    const leaders = await getLeaderboardQuery({
+  .action(async ({ parsedInput: { period, limit, offset }, ctx }) => {
+    const leaders = await getLeaderboardQuery(ctx.organizationId, {
       period,
       limit,
       offset,

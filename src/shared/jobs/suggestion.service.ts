@@ -172,7 +172,6 @@ export async function processSuggestionJob(
     clarity_report: null,
     clarity_updated_at: null,
     status: 'PENDING',
-    is_suggestion: true,
   }, organizationId)
 
   log(logger, 'info', `Created suggestion for candidate ${candidate.id}`, {

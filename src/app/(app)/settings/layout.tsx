@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth/guards'
 import { listMyOrganizations } from '@/app/(app)/organizations/actions'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
 import { findOrganizationById } from '@/lib/db/queries/organizations'
+import { OrgPermissions } from '@/lib/permissions'
 
 const adminNavGroups = [
   {
@@ -14,14 +15,16 @@ const adminNavGroups = [
     title: 'Management',
     items: [
       { href: '/settings/agents', label: 'Agents' },
+      { href: '/settings/organization', label: 'Organization' },
+      { href: '/settings/invitations', label: 'Invitations' },
       { href: '/settings/users', label: 'Users' },
     ],
   },
 ]
 
-const userNavGroups = [
+const memberNavGroups = [
   {
-    items: [{ href: '/settings/ado', label: 'Azure DevOps' }],
+    items: [{ href: '/settings/organization', label: 'Organization' }],
   },
 ]
 
@@ -32,10 +35,9 @@ export default async function SettingsLayout({
 }) {
   const session = await requireAuth()
 
-  const isAdmin = session.role === 'ADMIN'
-  const navGroups = isAdmin ? adminNavGroups : userNavGroups
+  const userIsOrgAdmin = OrgPermissions.isAdmin(session.organizationRole)
+  const navGroups = userIsOrgAdmin ? adminNavGroups : memberNavGroups
 
-  // Fetch organizations and current organization for context switcher
   const organizationsResult = await listMyOrganizations()
   const organizations = organizationsResult?.data?.organizations || []
   const currentOrgId = await getCurrentOrganizationId()
@@ -45,7 +47,7 @@ export default async function SettingsLayout({
     <div className="min-h-[calc(100vh-3.5rem)] bg-neutral-50">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex w-full flex-col gap-8 py-8 lg:flex-row">
-          <aside className="lg:w-60 lg:shrink-0 lg:pr-6 lg:relative lg:before:content-[''] lg:before:absolute lg:before:right-0 lg:before:top-[calc(-2rem-3.5rem)] lg:before:-bottom-8 lg:before:w-px lg:before:bg-neutral-200">
+          <aside className="w-full lg:w-60 lg:shrink-0 lg:pr-6 lg:relative lg:before:content-[''] lg:before:absolute lg:before:right-0 lg:before:top-[calc(-2rem-3.5rem)] lg:before:-bottom-8 lg:before:w-px lg:before:bg-neutral-200">
             <div className="lg:sticky lg:top-[calc(3.5rem+2rem)]">
               {currentOrg && organizations.length > 0 && (
                 <OrganizationContext

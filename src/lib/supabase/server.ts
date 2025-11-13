@@ -21,7 +21,7 @@ export async function createServerSupabaseClient() {
             cookieStore.set(name, value, options)
           } catch {
             // The `set` method was called from a Server Component.
-            // This can be ignored if you have proxy middleware refreshing
+            // This can be ignored if you have proxy refreshing
             // user sessions.
           }
         },
@@ -30,7 +30,7 @@ export async function createServerSupabaseClient() {
             cookieStore.set(name, '', options)
           } catch {
             // The `delete` method was called from a Server Component.
-            // This can be ignored if you have proxy middleware refreshing
+            // This can be ignored if you have proxy refreshing
             // user sessions.
           }
         },

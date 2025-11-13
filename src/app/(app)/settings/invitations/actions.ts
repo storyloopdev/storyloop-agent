@@ -39,8 +39,8 @@ export const inviteUser = adminAction
     }
 
     // Check for existing pending invitation
-    const { default: invitationsQuery } = await import('@/lib/db/queries/invitations')
-    const pendingInvitations = await invitationsQuery.findPendingInvitationsByEmail(data.email)
+    const { findPendingInvitationsByEmail } = await import('@/lib/db/queries/invitations')
+    const pendingInvitations = await findPendingInvitationsByEmail(data.email)
     const existingInvitation = pendingInvitations.find(
       (inv) => inv.organization_id === ctx.organizationId
     )

@@ -2,6 +2,11 @@ import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getUserRole, type UserMetadata } from '@/lib/db/queries/users'
 import { getCurrentOrganizationId, getUserOrganizations } from '@/lib/organization/context'
+import {
+  getUserRoleInOrganization,
+  type OrganizationRole,
+} from '@/lib/db/queries/organizations'
+import { OrgPermissions, PlatformPermissions } from '@/lib/permissions'
 import type { User } from '@supabase/supabase-js'
 
 /**
@@ -15,10 +20,12 @@ export interface AuthSession {
   user: User
   role: 'USER' | 'ADMIN'
   userId: string
-  organizationId: string // Current organization context
+  organizationId: string
+  organizationRole: OrganizationRole | null
 }
 
 export type AdminSession = AuthSession & { role: 'ADMIN' }
+export type OrgAdminSession = AuthSession & { organizationRole: 'ADMIN' | 'OWNER' }
 
 /**
  * Get authenticated user with role and organization from Supabase Auth
@@ -36,26 +43,24 @@ async function getAuthSession(): Promise<AuthSession | null> {
     return null
   }
 
-  // Get current organization
   const organizationId = await getCurrentOrganizationId()
 
-  // If no organization context, check if user has any organizations
   if (!organizationId) {
     const orgs = await getUserOrganizations()
     if (orgs.length === 0) {
-      // User exists but has no organizations - shouldn't happen due to trigger
-      // but handle gracefully
       return null
     }
-    // User has organizations but no current one set - this will trigger redirect
     return null
   }
+
+  const organizationRole = await getUserRoleInOrganization(user.id, organizationId)
 
   return {
     user,
     role: getUserRole(user),
     userId: user.id,
     organizationId,
+    organizationRole,
   }
 }
 
@@ -104,11 +109,63 @@ export async function requireAdmin(): Promise<AdminSession> {
     redirect('/login')
   }
 
-  if (session.role !== 'ADMIN') {
-    redirect('/review')
+  if (!PlatformPermissions.isAdmin(session.role)) {
+    redirect('/forbidden')
   }
 
   return session as AdminSession
+}
+
+/**
+ * Require organization ADMIN or OWNER role in server components
+ *
+ * @returns OrgAdminSession if authorized in current organization
+ * @throws Redirects to /login if not authenticated, /forbidden if not org admin
+ *
+ * @example
+ * ```typescript
+ * export default async function SettingsPage() {
+ *   const session = await requireOrgAdmin()
+ *   // User is guaranteed to be ADMIN or OWNER in current organization
+ * }
+ * ```
+ */
+export async function requireOrgAdmin(): Promise<OrgAdminSession> {
+  const session = await getAuthSession()
+
+  if (!session) {
+    redirect('/login')
+  }
+
+  if (!OrgPermissions.isAdmin(session.organizationRole)) {
+    redirect('/forbidden')
+  }
+
+  return session as OrgAdminSession
+}
+
+/**
+ * Get session with organization admin check (non-redirecting)
+ *
+ * @returns Object with session and isOrgAdmin flag
+ *
+ * @example
+ * ```typescript
+ * export default async function DashboardPage() {
+ *   const { session, isOrgAdmin } = await getSessionWithOrgAdminCheck()
+ *   return <Dashboard showAdminPanel={isOrgAdmin} />
+ * }
+ * ```
+ */
+export async function getSessionWithOrgAdminCheck(): Promise<{
+  session: AuthSession | null
+  isOrgAdmin: boolean
+}> {
+  const session = await getAuthSession()
+  return {
+    session,
+    isOrgAdmin: OrgPermissions.isAdmin(session?.organizationRole ?? null),
+  }
 }
 
 /**
@@ -133,7 +190,7 @@ export async function getSessionWithAdminCheck(): Promise<{
   const session = await getAuthSession()
   return {
     session,
-    isAdmin: session?.role === 'ADMIN',
+    isAdmin: PlatformPermissions.isAdmin(session?.role ?? null),
   }
 }
 
@@ -178,7 +235,7 @@ export async function requireSetupCompletion(options?: {
   const { isSetupComplete } = await import('@/lib/onboarding/status')
   const setupComplete = await isSetupComplete(session.organizationId)
 
-  if (!setupComplete && session.role === 'ADMIN') {
+  if (!setupComplete && PlatformPermissions.isAdmin(session.role)) {
     redirect('/onboarding')
   }
 

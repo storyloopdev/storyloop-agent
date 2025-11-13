@@ -173,11 +173,7 @@ export function ADOConnectionStep({ organizationId, initialConfig, onComplete }:
           placeholder="••••••••••"
           disabled={isLoading || isTesting}
           required
-          helpText={
-            <span>
-              Create a PAT in Azure DevOps with <span className="font-medium">Work Items - Read</span> permissions.
-            </span>
-          }
+          helpText="Create a PAT in Azure DevOps with Work Items - Read permissions."
         />
       </FormSection>
 

@@ -163,10 +163,10 @@ export function ClarityStep({ organizationId, initialConfig, onComplete, onSkip,
                 <ToggleTile
                   key={rule.id}
                   id={rule.id}
-                  label={rule.name}
+                  title={rule.title}
                   description={rule.description}
                   checked={selectedClarityRules.includes(rule.id)}
-                  onCheckedChange={(checked) => handleClarityRuleToggle(rule.id, checked)}
+                  onClick={() => handleClarityRuleToggle(rule.id, !selectedClarityRules.includes(rule.id))}
                   disabled={isLoading}
                 />
               ))}

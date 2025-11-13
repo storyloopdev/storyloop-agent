@@ -60,7 +60,7 @@ export function LoginClient() {
         <p className="text-zinc-600">Sign in to continue</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
             Email
@@ -70,9 +70,9 @@ export function LoginClient() {
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            required
             className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
             placeholder="you@example.com"
+            autoComplete="email"
             disabled={isLoading}
           />
         </div>
@@ -86,9 +86,9 @@ export function LoginClient() {
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            required
             className="w-full rounded-md border border-zinc-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-zinc-900"
             placeholder="••••••••"
+            autoComplete="current-password"
             disabled={isLoading}
           />
         </div>

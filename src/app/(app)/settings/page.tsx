@@ -1,15 +1,13 @@
 ﻿import { redirect } from 'next/navigation'
-import { getSessionWithAdminCheck } from '@/lib/auth/guards'
+import { requireAuth } from '@/lib/auth/guards'
+import { getUserRole } from '@/lib/db/queries/users'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SettingsPage() {
-  const { isAdmin } = await getSessionWithAdminCheck()
+  const session = await requireAuth()
+  const isAdmin = getUserRole(session.user) === 'ADMIN'
 
-  // Redirect to appropriate first section
-  if (isAdmin) {
-    redirect('/settings/ado')
-  } else {
-    redirect('/settings/sync')
-  }
+  // Redirect to first settings tab (Azure DevOps) - better UX than showing a landing page
+  redirect('/settings/ado')
 }

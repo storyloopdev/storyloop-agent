@@ -1,11 +1,11 @@
-import { requireAdmin } from '@/lib/auth/guards'
+import { requireOrgAdmin } from '@/lib/auth/guards'
 import UsersTab from '../tabs/users-tab'
 import { listUsers } from '../actions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function UsersPage() {
-  await requireAdmin()
+  await requireOrgAdmin()
 
   const result = await listUsers()
 

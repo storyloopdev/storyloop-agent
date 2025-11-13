@@ -204,7 +204,7 @@ export const ensureClarityScore = authActionWithOrg
         await updateCandidate(candidate.id, {
           clarity_score: evaluation.report.clarityScore,
           clarity_hash: evaluation.hash,
-          clarity_report: evaluation.report as Json,
+          clarity_report: evaluation.report as unknown as Json,
           clarity_updated_at: evaluation.completedAt.toISOString(),
         }, ctx.organizationId)
       }
@@ -254,7 +254,7 @@ export const rescoreClarity = authActionWithOrg
       await updateCandidate(candidate.id, {
         clarity_score: evaluation.report.clarityScore,
         clarity_hash: evaluation.hash,
-        clarity_report: evaluation.report as Json,
+        clarity_report: evaluation.report as unknown as Json,
         clarity_updated_at: evaluation.completedAt.toISOString(),
       }, ctx.organizationId)
 

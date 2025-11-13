@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Settings, RefreshCw, Menu, X, Activity } from 'lucide-react'
+import { Settings, Menu, X, Activity } from 'lucide-react'
 
 interface SettingsNavProps {
   isAdmin: boolean
@@ -20,13 +20,6 @@ export default function SettingsNav({ isAdmin }: SettingsNavProps) {
       href: '/settings/ado',
       icon: Settings,
       adminOnly: true,
-    },
-    {
-      id: 'sync',
-      label: 'Sync',
-      href: '/settings/sync',
-      icon: RefreshCw,
-      adminOnly: false,
     },
     {
       id: 'agents',

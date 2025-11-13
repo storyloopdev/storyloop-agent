@@ -351,7 +351,7 @@ export const triggerAgentRun = adminAction
   .action(async ({ parsedInput: data, ctx }) => {
     const { agentManagementService } = await import('@shared/services/agent-management.service')
 
-    const result = await agentManagementService.triggerAgentRun(data.type, data.payload, ctx.organizationId)
+    const result = await agentManagementService.triggerAgentRun(data.type, ctx.organizationId, data.payload)
 
     return result
   })

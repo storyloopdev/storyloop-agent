@@ -12,11 +12,14 @@ import {
 import { setCurrentOrganizationId } from '@/lib/organization/context'
 
 const CompleteProfileSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+  name: z
+    .string({ message: 'Please enter your name' })
+    .min(2, 'Name must be at least 2 characters')
+    .max(100, 'Name must be less than 100 characters'),
   username: z
-    .string()
+    .string({ message: 'Please enter a username' })
     .min(3, 'Username must be at least 3 characters')
-    .max(50)
+    .max(50, 'Username must be less than 50 characters')
     .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens')
     .toLowerCase(),
 })
@@ -53,45 +56,22 @@ export const completeProfile = authAction
     const userOrgs = await listUserOrganizations(ctx.userId)
 
     if (userOrgs.length === 0) {
-      // User has no organization - try to find the first/default organization or create one
-      const { data: existingOrgs } = await supabase
-        .from('organizations')
-        .select('id')
-        .order('created_at', { ascending: true })
-        .limit(1)
+      const orgName = `${data.name}'s Workspace`
+      const slug = await generateUniqueSlug(orgName)
 
-      let organizationId: string
+      const organization = await createOrganization({
+        name: orgName,
+        slug,
+        ownerId: ctx.userId,
+      })
 
-      if (existingOrgs && existingOrgs.length > 0) {
-        // Join the first/default organization as MEMBER
-        organizationId = existingOrgs[0].id
-        await addOrganizationMember({
-          organizationId,
-          userId: ctx.userId,
-          role: 'MEMBER',
-        })
-      } else {
-        // No organizations exist - create one (user becomes OWNER)
-        const orgName = `${data.name}'s Workspace`
-        const slug = await generateUniqueSlug(orgName)
+      await addOrganizationMember({
+        organizationId: organization.id,
+        userId: ctx.userId,
+        role: 'OWNER',
+      })
 
-        const organization = await createOrganization({
-          name: orgName,
-          slug,
-          ownerId: ctx.userId,
-        })
-
-        organizationId = organization.id
-
-        await addOrganizationMember({
-          organizationId,
-          userId: ctx.userId,
-          role: 'OWNER',
-        })
-      }
-
-      // Set as current organization
-      await setCurrentOrganizationId(organizationId)
+      await setCurrentOrganizationId(organization.id)
     }
 
     return { success: true }

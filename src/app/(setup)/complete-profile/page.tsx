@@ -21,7 +21,7 @@ export default async function CompleteProfilePage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-neutral-50 p-4 sm:p-6">
       <ProfileCompletionClient user={user} />
     </div>
   )

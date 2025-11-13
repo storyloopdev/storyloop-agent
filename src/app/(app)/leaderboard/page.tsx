@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
 import { getLeaderboard } from '@/lib/db/queries/point-events'
+import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { requireAuth } from '@/lib/auth/guards'
 import LeaderboardClient from './leaderboard-client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 
@@ -9,8 +11,15 @@ export const metadata = {
 }
 
 export default async function LeaderboardPage() {
+  await requireAuth()
+  const organizationId = await getCurrentOrganizationId()
+
+  if (!organizationId) {
+    throw new Error('No organization context')
+  }
+
   // Fetch initial all-time leaderboard on server
-  const initialLeaders = await getLeaderboard({
+  const initialLeaders = await getLeaderboard(organizationId, {
     period: 'alltime',
     limit: 100,
   })

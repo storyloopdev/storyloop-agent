@@ -5,11 +5,7 @@ import { OrganizationOnboarding } from '@/components/layout/organization-onboard
 import { listMyOrganizations } from '@/app/(app)/organizations/actions'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
 import { findOrganizationById } from '@/lib/db/queries/organizations'
-import { isSetupComplete } from '@/lib/onboarding/status'
-import { registerDefaultSteps } from '@/lib/onboarding/steps'
-
-// Register steps on module load
-registerDefaultSteps()
+import { OrgPermissions } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,14 +32,17 @@ export default async function AppLayout({
         <TopBar
           organizations={organizations}
           currentOrganization={undefined}
+          userOrganizationRole={null}
         />
         <OrganizationOnboarding />
       </>
     )
   }
 
-  // If organization exists but setup is incomplete, redirect to onboarding
-  if (currentOrgId && session.role === 'ADMIN') {
+  // Redirect incomplete admins to onboarding (setup route group)
+  // This is safe now - onboarding is in different route group, no infinite loops
+  if (currentOrgId && OrgPermissions.isAdmin(session.organizationRole)) {
+    const { isSetupComplete } = await import('@/lib/onboarding/status')
     const setupComplete = await isSetupComplete(currentOrgId)
     if (!setupComplete) {
       redirect('/onboarding')
@@ -59,6 +58,7 @@ export default async function AppLayout({
           name: currentOrg.name,
           slug: currentOrg.slug,
         } : undefined}
+        userOrganizationRole={session.organizationRole}
       />
       {children}
     </>

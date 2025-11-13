@@ -69,7 +69,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
 
   // Public routes (no auth required) + auth flow routes
-  const publicRoutes = ['/login', '/auth/callback', '/auth/complete-profile']
+  const publicRoutes = ['/login', '/auth/callback']
   const isPublicRoute = publicRoutes.some(route => path.startsWith(route))
 
   if (isPublicRoute) {
@@ -86,7 +86,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Admin-only routes - role check happens in route handlers via requireAdmin() guard
-  // We can't easily query user metadata in middleware, so defer to guards.ts
+  // We can't easily query user metadata in proxy, so defer to guards.ts
 
   return response
 }

@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // Webpack configuration (fallback for --webpack flag)
   webpack: (config, { isServer, nextRuntime }) => {
     // Exclude argon2 from Edge Runtime bundle (Webpack)
-    // Middleware only checks JWT sessions, never hashes passwords
+    // Proxy only checks JWT sessions, never hashes passwords
     if (isServer && nextRuntime === 'edge') {
       config.resolve.alias = {
         ...config.resolve.alias,

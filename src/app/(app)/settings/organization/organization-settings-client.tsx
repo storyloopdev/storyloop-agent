@@ -28,12 +28,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import { AlertCircle, Loader2, Mail, Trash2, UserX, X } from 'lucide-react'
 import { inviteUser, revokeInvitationAction } from '@/app/(app)/settings/invitations/actions'
 import { updateMemberRoleAction, removeMemberAction } from '@/app/(app)/organizations/actions'
+import { OrgPermissions, type OrganizationRole } from '@/lib/permissions'
 
 interface Member {
   userId: string
   email: string
   name: string
-  role: string
+  role: OrganizationRole
   joinedAt: string
 }
 
@@ -173,7 +174,7 @@ export function OrganizationSettingsClient({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleInvite} className="space-y-4">
+              <form onSubmit={handleInvite} className="space-y-4" noValidate>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="email">Email address</Label>
@@ -184,7 +185,7 @@ export function OrganizationSettingsClient({
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                       disabled={isPending}
-                      required
+                      autoComplete="email"
                     />
                   </div>
                   <div className="space-y-2">
@@ -237,7 +238,7 @@ export function OrganizationSettingsClient({
                       <TableCell className="font-medium">{member.name}</TableCell>
                       <TableCell>{member.email}</TableCell>
                       <TableCell>
-                        {member.role === 'OWNER' ? (
+                        {OrgPermissions.isOwner(member.role) ? (
                           <Badge variant="default">Owner</Badge>
                         ) : (
                           <Select
@@ -245,7 +246,7 @@ export function OrganizationSettingsClient({
                             onValueChange={(value) =>
                               handleUpdateRole(member.userId, value as 'MEMBER' | 'ADMIN')
                             }
-                            disabled={isPending || member.role === 'OWNER'}
+                            disabled={isPending}
                           >
                             <SelectTrigger className="w-[120px]">
                               <SelectValue />
@@ -261,7 +262,7 @@ export function OrganizationSettingsClient({
                         {new Date(member.joinedAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
-                        {member.role !== 'OWNER' && (
+                        {!OrgPermissions.isOwner(member.role) && (
                           <Button
                             variant="ghost"
                             size="sm"

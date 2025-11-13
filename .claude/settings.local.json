@@ -37,7 +37,10 @@
       "Bash(cat:*)",
       "Bash(../combined-multi-tenant-migration.sql)",
       "Bash(node scripts/run-migrations.mjs:*)",
-      "Bash(del \"scripts\\run-migration.ts\" \"scripts\\run-migrations.mjs\" \"run-migrations.ps1\")"
+      "Bash(del \"scripts\\run-migration.ts\" \"scripts\\run-migrations.mjs\" \"run-migrations.ps1\")",
+      "Bash(NUL)",
+      "Bash(robocopy:*)",
+      "Bash(npx next --version)"
     ],
     "deny": [],
     "ask": []

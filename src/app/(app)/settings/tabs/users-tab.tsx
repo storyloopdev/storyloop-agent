@@ -8,6 +8,7 @@ import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 import { Input } from '@/components/input'
 import { Badge } from '@/components/badge'
+import { PlatformPermissions } from '@/lib/permissions'
 import { MemberCounter } from '@/components/member-counter'
 import { EmptyState } from '@/components/empty-state'
 import {
@@ -160,7 +161,7 @@ export default function UsersTab({ users }: UsersTabProps) {
         </CardHeader>
         {showCreateForm && (
           <CardContent className="border-t">
-            <form onSubmit={handleCreateUser} className="space-y-4 pt-4">
+            <form onSubmit={handleCreateUser} className="space-y-4 pt-4" noValidate>
               <div>
                 <label htmlFor="name" className="text-sm font-medium text-neutral-700">
                   Name
@@ -170,7 +171,7 @@ export default function UsersTab({ users }: UsersTabProps) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="John Doe"
-                  required
+                  autoComplete="name"
                   disabled={createStatus === 'executing'}
                 />
               </div>
@@ -183,7 +184,7 @@ export default function UsersTab({ users }: UsersTabProps) {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="johndoe"
-                  required
+                  autoComplete="username"
                   disabled={createStatus === 'executing'}
                 />
                 <p className="mt-1 text-xs text-neutral-500">
@@ -200,7 +201,7 @@ export default function UsersTab({ users }: UsersTabProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="john@example.com"
-                  required
+                  autoComplete="email"
                   disabled={createStatus === 'executing'}
                 />
               </div>
@@ -280,7 +281,7 @@ export default function UsersTab({ users }: UsersTabProps) {
                         <p className="text-sm text-neutral-600">{user.email}</p>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <Badge variant={user.role === 'ADMIN' ? 'default' : 'secondary'}>
+                        <Badge variant={PlatformPermissions.isAdmin(user.role) ? 'default' : 'secondary'}>
                           {user.role}
                         </Badge>
                       </td>

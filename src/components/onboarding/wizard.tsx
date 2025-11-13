@@ -148,7 +148,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
     <div className="w-full max-w-4xl mx-auto">
       <WizardProgress
         steps={steps}
-        currentStepId={currentStepId}
+        currentStepId={currentStepId!}
         completedStepIds={completedStepIds}
       />
 

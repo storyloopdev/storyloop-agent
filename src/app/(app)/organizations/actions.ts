@@ -242,9 +242,11 @@ export const removeMemberAction = authActionWithOrg
  * Authenticated action
  */
 export const leaveOrganization = authActionWithOrg.action(async ({ ctx }) => {
+  const { OrgPermissions } = await import('@/lib/permissions')
+
   // Check user's role
   const role = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
-  if (role === 'OWNER') {
+  if (OrgPermissions.isOwner(role)) {
     // Check if there are other members
     const memberCount = await countOrganizationMembers(ctx.organizationId)
     if (memberCount > 1) {

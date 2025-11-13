@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { getUserRole } from '@/lib/db/queries/users'
+import { PlatformPermissions } from '@/lib/permissions'
 import type { User } from '@supabase/supabase-js'
 
 /**
@@ -82,7 +83,7 @@ export async function requireAdminApi(): Promise<
   }
 
   const role = getUserRole(user)
-  const isAdmin = role === 'ADMIN'
+  const isAdmin = PlatformPermissions.isAdmin(role)
 
   if (!isAdmin) {
     return NextResponse.json(

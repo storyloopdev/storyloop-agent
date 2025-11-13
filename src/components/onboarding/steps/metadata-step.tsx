@@ -73,10 +73,10 @@ export function MetadataStep({ organizationId, initialConfig, onComplete, onSkip
             <ToggleTile
               key={field.id}
               id={field.id}
-              label={field.label}
+              title={field.label}
               description={field.description}
               checked={metadataFields.includes(field.id)}
-              onCheckedChange={(checked) => toggleMetadataField(field.id)}
+              onClick={() => toggleMetadataField(field.id)}
               disabled={isLoading}
             />
           ))}

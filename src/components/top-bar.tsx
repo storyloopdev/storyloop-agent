@@ -8,6 +8,7 @@ import { cn } from '@shared/utils'
 import { Button } from '@/components/button'
 import { getUserPoints } from '@/app/(app)/actions'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
+import { OrgPermissions, type OrganizationRole } from '@/lib/permissions'
 
 interface TopBarProps {
   organizations?: Array<{
@@ -21,9 +22,11 @@ interface TopBarProps {
     name: string
     slug: string
   }
+  userOrganizationRole: OrganizationRole | null
 }
 
-export function TopBar({ organizations = [], currentOrganization }: TopBarProps) {
+export function TopBar({ organizations = [], currentOrganization, userOrganizationRole }: TopBarProps) {
+  const canViewSettings = OrgPermissions.canViewSettings(userOrganizationRole)
   const pathname = usePathname()
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
@@ -73,17 +76,19 @@ export function TopBar({ organizations = [], currentOrganization }: TopBarProps)
             >
               Leaderboard
             </Link>
-            <Link
-              href="/settings"
-              className={cn(
-                'text-sm font-medium transition-colors hover:text-zinc-900',
-                pathname.startsWith('/settings')
-                  ? 'text-zinc-900'
-                  : 'text-zinc-600'
-              )}
-            >
-              Settings
-            </Link>
+            {canViewSettings && (
+              <Link
+                href="/settings"
+                className={cn(
+                  'text-sm font-medium transition-colors hover:text-zinc-900',
+                  pathname.startsWith('/settings')
+                    ? 'text-zinc-900'
+                    : 'text-zinc-600'
+                )}
+              >
+                Settings
+              </Link>
+            )}
           </nav>
         </div>
         {user && (
