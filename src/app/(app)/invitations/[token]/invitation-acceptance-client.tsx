@@ -5,17 +5,22 @@ import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
 import { Alert, AlertDescription } from '@/components/alert'
-import { Loader2, AlertCircle, CheckCircle, Building2, Mail, Shield } from 'lucide-react'
+import { Loader2, AlertCircle, Building2, Mail, Shield, Clock } from 'lucide-react'
 import { getInvitation, acceptInvitation } from '@/app/(app)/organizations/actions'
 import { SuccessAnimation } from '@/components/invitation/success-animation'
+import { SecurityShield, TrustBadge, SecureFooter } from '@/components/invitation/trust-indicators'
+import { OAuthButtons } from '@/app/(auth)/login/oauth-buttons'
+import { Badge } from '@/components/ui/badge'
+import { formatRelativeTime, getExpiryMessage } from '@/lib/utils/date-formatting'
 import { createBrowserClient } from '@supabase/ssr'
+import type { User } from '@supabase/supabase-js'
 
 interface InvitationAcceptanceClientProps {
   token: string
-  userEmail: string
+  user: User | null  // null if not authenticated
 }
 
-export function InvitationAcceptanceClient({ token, userEmail }: InvitationAcceptanceClientProps) {
+export function InvitationAcceptanceClient({ token, user }: InvitationAcceptanceClientProps) {
   const [invitation, setInvitation] = useState<{
     email: string
     role: string
@@ -31,6 +36,10 @@ export function InvitationAcceptanceClient({ token, userEmail }: InvitationAccep
   const [success, setSuccess] = useState(false)
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
+
+  // Determine auth state
+  const isAuthenticated = !!user
+  const userEmail = user?.email || ''
 
   useEffect(() => {
     async function loadInvitation() {
@@ -118,8 +127,101 @@ export function InvitationAcceptanceClient({ token, userEmail }: InvitationAccep
   }
 
   // Check if invitation email matches current user
-  const emailMismatch = invitation.email.toLowerCase() !== userEmail.toLowerCase()
+  const emailMismatch = isAuthenticated && invitation.email.toLowerCase() !== userEmail.toLowerCase()
 
+  const getRoleBadgeVariant = (role: string) => {
+    switch (role) {
+      case 'ADMIN':
+        return 'default' as const
+      case 'OWNER':
+        return 'default' as const
+      default:
+        return 'secondary' as const
+    }
+  }
+
+  // UNAUTHENTICATED STATE: Show public preview with OAuth buttons
+  if (!isAuthenticated) {
+    const expiryInfo = getExpiryMessage(invitation.expiresAt)
+
+    return (
+      <div className="max-w-md mx-auto space-y-6">
+        {/* Header with trust signals */}
+        <div className="text-center space-y-3">
+          <SecurityShield />
+          <h1 className="text-3xl font-bold">You've been invited!</h1>
+          <p className="text-zinc-600 text-lg">
+            Join <span className="font-semibold text-zinc-900">{invitation.organization.name}</span> as{' '}
+            <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
+              {invitation.role}
+            </Badge>
+          </p>
+        </div>
+
+        {/* Trust Badge */}
+        <div className="flex justify-center">
+          <TrustBadge />
+        </div>
+
+        {/* Invitation Details */}
+        <Card>
+          <CardContent className="pt-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <Mail className="h-4 w-4 text-zinc-500" />
+              <span className="font-mono text-sm bg-zinc-100 px-2 py-1 rounded">
+                {invitation.email}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <Clock className="h-4 w-4 text-zinc-500" />
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-zinc-600">
+                  Expires {formatRelativeTime(invitation.expiresAt)}
+                </span>
+                <Badge variant={expiryInfo.variant} className="text-xs">
+                  {expiryInfo.text}
+                </Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* OAuth Buttons - PRIMARY ACTION */}
+        <div className="space-y-3">
+          <OAuthButtons variant="invitation" />
+
+          {/* Divider */}
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-zinc-500">Or</span>
+            </div>
+          </div>
+
+          <Button
+            variant="outline"
+            onClick={() => router.push('/login')}
+            className="w-full"
+          >
+            Continue with Email
+          </Button>
+        </div>
+
+        {/* Trust Signals Footer */}
+        <SecureFooter />
+
+        {/* Help Text */}
+        <div className="text-center text-sm text-zinc-500 space-y-1">
+          <p>After signing in, you'll be automatically added to the organization.</p>
+          <p className="text-xs">This invitation is valid only for {invitation.email}</p>
+        </div>
+      </div>
+    )
+  }
+
+  // AUTHENTICATED STATE: Show accept/decline or email mismatch error
   return (
     <Card>
       <CardHeader>
