@@ -8,6 +8,12 @@ type OrganizationMember = Database['public']['Tables']['organization_members']['
 
 export type OrganizationRole = 'MEMBER' | 'ADMIN' | 'OWNER'
 
+// Type for joined query result from organization_members with organizations
+type OrganizationMemberWithOrg = {
+  role: OrganizationRole
+  organizations: Organization
+}
+
 /**
  * Create a new organization
  */
@@ -105,7 +111,8 @@ export async function listUserOrganizations(userId: string): Promise<Array<Organ
     throw new Error(`Failed to list user organizations: ${error.message}`)
   }
 
-  return data.map((item: any) => ({
+  // Type-safe mapping with proper assertion
+  return (data as unknown as OrganizationMemberWithOrg[]).map((item) => ({
     ...item.organizations,
     role: item.role,
   }))
@@ -259,22 +266,34 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
     throw new Error(`Failed to list organization members: ${error.message}`)
   }
 
-  // Batch fetch user details to avoid N+1 queries
-  // TODO: Consider creating a database view or function to join organization_members with auth.users
-  const membersWithDetails = await Promise.all(
-    data.map(async (member) => {
-      const { data: userData } = await adminSupabase.auth.admin.getUserById(member.user_id)
-      const metadata = userData.user?.user_metadata as { name?: string; username?: string } | undefined
+  // Batch fetch all users in a single query to avoid N+1 queries
+  // Supabase doesn't support getUsersByIds, so we fetch all users and filter in memory
+  const { data: { users }, error: usersError } = await adminSupabase.auth.admin.listUsers({
+    perPage: 1000, // Adjust based on expected team size
+  })
 
-      return {
-        userId: member.user_id,
-        role: member.role,
-        joinedAt: member.created_at,
-        email: userData.user?.email || '',
-        name: metadata?.name || metadata?.username || 'Unknown',
-      }
-    })
+  if (usersError) {
+    throw new Error(`Failed to fetch users: ${usersError.message}`)
+  }
+
+  // Create a map for O(1) lookups
+  const usersById = new Map(
+    users.map(u => [u.id, u])
   )
+
+  // Map members with user details using the lookup map
+  const membersWithDetails = data.map((member) => {
+    const user = usersById.get(member.user_id)
+    const metadata = user?.user_metadata as { name?: string; username?: string } | undefined
+
+    return {
+      userId: member.user_id,
+      role: member.role,
+      joinedAt: member.created_at,
+      email: user?.email || '',
+      name: metadata?.name || metadata?.username || 'Unknown',
+    }
+  })
 
   return membersWithDetails
 }

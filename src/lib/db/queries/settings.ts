@@ -4,6 +4,14 @@ import type { Database } from '../database.types'
 type Organization = Database['public']['Tables']['organizations']['Row']
 type OrganizationUpdate = Database['public']['Tables']['organizations']['Update']
 
+// Extended organization type with optional computed/sync fields
+// These fields might not be in the generated types yet but exist in the database
+type OrganizationWithSync = Organization & {
+  ado_last_sync_at?: string | null
+  ado_last_sync_item_count?: number | null
+  ado_metadata_fields?: string[] | null
+}
+
 export interface AdoConfiguration {
   id?: string
   organization: string
@@ -46,7 +54,7 @@ export async function getOrganizationSettings(organizationId: string): Promise<O
  * Get ADO configuration for an organization
  */
 export async function getAdoConfiguration(organizationId: string): Promise<AdoConfiguration | null> {
-  const org = await getOrganizationSettings(organizationId)
+  const org = await getOrganizationSettings(organizationId) as OrganizationWithSync | null
 
   if (!org) {
     return null
@@ -63,15 +71,15 @@ export async function getAdoConfiguration(organizationId: string): Promise<AdoCo
     team: org.ado_team || '',
     patToken: org.ado_pat_token_encrypted,
     pat_token_encrypted: org.ado_pat_token_encrypted,
-    lastSync: (org as any).ado_last_sync_at || undefined,
-    itemCount: (org as any).ado_last_sync_item_count || undefined,
+    lastSync: org.ado_last_sync_at || undefined,
+    itemCount: org.ado_last_sync_item_count || undefined,
     clarity_endpoint: org.clarity_endpoint,
     clarity_deployment: org.clarity_deployment,
     clarity_api_key_encrypted: org.clarity_api_key_encrypted,
     clarity_rules: org.clarity_rules || [],
     clarity_updated_at: org.clarity_updated_at || undefined,
     clarity_vote_points: org.clarity_vote_points || 1,
-    metadata_fields: (org as any).ado_metadata_fields || [],
+    metadata_fields: org.ado_metadata_fields || [],
   }
 }
 
@@ -84,7 +92,14 @@ export async function setAdoConfiguration(
 ): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
-  const updateData: OrganizationUpdate = {}
+  // Use a more permissive type for updates that includes sync fields
+  type UpdateDataWithSync = OrganizationUpdate & {
+    ado_last_sync_at?: string
+    ado_last_sync_item_count?: number
+    ado_metadata_fields?: string[]
+  }
+
+  const updateData: UpdateDataWithSync = {}
 
   if (config.organization) updateData.ado_organization = config.organization
   if (config.project) updateData.ado_project = config.project
@@ -92,8 +107,8 @@ export async function setAdoConfiguration(
   if (config.patToken || config.pat_token_encrypted) {
     updateData.ado_pat_token_encrypted = config.patToken || config.pat_token_encrypted
   }
-  if (config.lastSync !== undefined) (updateData as any).ado_last_sync_at = config.lastSync
-  if (config.itemCount !== undefined) (updateData as any).ado_last_sync_item_count = config.itemCount
+  if (config.lastSync !== undefined) updateData.ado_last_sync_at = config.lastSync
+  if (config.itemCount !== undefined) updateData.ado_last_sync_item_count = config.itemCount
   if (config.clarity_endpoint !== undefined) updateData.clarity_endpoint = config.clarity_endpoint
   if (config.clarity_deployment !== undefined) updateData.clarity_deployment = config.clarity_deployment
   if (config.clarity_api_key_encrypted !== undefined)
@@ -101,7 +116,7 @@ export async function setAdoConfiguration(
   if (config.clarity_rules !== undefined) updateData.clarity_rules = config.clarity_rules
   if (config.clarity_updated_at !== undefined) updateData.clarity_updated_at = config.clarity_updated_at
   if (config.clarity_vote_points !== undefined) updateData.clarity_vote_points = config.clarity_vote_points
-  if (config.metadata_fields !== undefined) (updateData as any).ado_metadata_fields = config.metadata_fields
+  if (config.metadata_fields !== undefined) updateData.ado_metadata_fields = config.metadata_fields
 
   const { error } = await supabase
     .from('organizations')

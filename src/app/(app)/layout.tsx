@@ -54,15 +54,15 @@ export default async function AppLayout({
     isAdmin: OrgPermissions.isAdmin(session.organizationRole),
   })
 
-  // Redirect incomplete admins to setup wizard (setup route group)
-  // This is safe now - setup is in different route group, no infinite loops
+  // Redirect incomplete admins to onboarding wizard
+  // This is safe now - onboarding is in different route group, no infinite loops
   if (currentOrgId && OrgPermissions.isAdmin(session.organizationRole)) {
     const { isSetupComplete } = await import('@/lib/onboarding/status')
     const setupComplete = await isSetupComplete(currentOrgId)
     console.log('[AppLayout] isSetupComplete:', setupComplete)
     if (!setupComplete) {
-      console.log('[AppLayout] Setup NOT complete - redirecting to /setup')
-      redirect('/setup')
+      console.log('[AppLayout] Setup NOT complete - redirecting to /onboarding')
+      redirect('/onboarding')
     }
   }
 

@@ -58,7 +58,8 @@ async function getAuthSession(): Promise<AuthSession | null> {
     currentOrgId: organizationId,
   })
 
-  // If no organization context, try to auto-select first available org
+  // If no organization context, return session without org
+  // The caller can decide whether to auto-restore context
   if (!organizationId) {
     const orgs = await getUserOrganizations()
     console.log('[getAuthSession] No org context - fetched orgs:', {
@@ -77,10 +78,11 @@ async function getAuthSession(): Promise<AuthSession | null> {
         organizationRole: null,
       }
     }
-    // Auto-select first organization to restore context
+
+    // Found orgs but no context - use first org but don't persist yet
+    // This avoids side effects in a getter function
     organizationId = orgs[0].id
-    await setCurrentOrganizationId(organizationId!)
-    console.log('[getAuthSession] Auto-selected first org:', organizationId)
+    console.log('[getAuthSession] Using first available org (not persisted):', organizationId)
   }
 
   const organizationRole = organizationId
@@ -100,6 +102,24 @@ async function getAuthSession(): Promise<AuthSession | null> {
     userId: user.id,
     organizationId,
     organizationRole,
+  }
+}
+
+/**
+ * Ensure organization context is persisted
+ *
+ * If user has an organization in their session but it's not persisted in cookies,
+ * this will persist it. This is useful for restoring lost context.
+ */
+async function ensureOrganizationContextPersisted(session: AuthSession): Promise<void> {
+  if (!session.organizationId) return
+
+  const currentOrgId = await getCurrentOrganizationId()
+
+  // If session has org but cookie doesn't, restore it
+  if (!currentOrgId && session.organizationId) {
+    console.log('[ensureOrganizationContextPersisted] Restoring org context:', session.organizationId)
+    await setCurrentOrganizationId(session.organizationId)
   }
 }
 
@@ -128,6 +148,9 @@ export async function requireAuth(): Promise<AuthSession> {
     console.log('[requireAuth] No session - redirecting to /login')
     redirect('/login')
   }
+
+  // Persist organization context if needed (auto-restore lost context)
+  await ensureOrganizationContextPersisted(session)
 
   return session
 }
@@ -258,14 +281,14 @@ export async function getSessionWithAdminCheck(): Promise<{
  * - Admins are redirected to /onboarding
  * - Non-admins are allowed to proceed (they'll see messages on pages that need setup)
  *
- * @param options.allowBypassRoutes - Routes that should bypass this check (e.g., ['/setup', '/settings'])
+ * @param options.allowBypassRoutes - Routes that should bypass this check (e.g., ['/onboarding', '/settings'])
  * @returns AuthSession if setup is complete or user is non-admin
- * @throws Redirects admins to /setup if setup is not complete
+ * @throws Redirects admins to /onboarding if setup is not complete
  *
  * @example
  * ```typescript
  * export default async function ReviewPage() {
- *   const session = await requireSetupCompletion({ allowBypassRoutes: ['/setup'] })
+ *   const session = await requireSetupCompletion({ allowBypassRoutes: ['/onboarding'] })
  *   // ... proceed
  * }
  * ```
@@ -305,7 +328,7 @@ export async function requireSetupCompletion(options?: {
   const setupComplete = await isSetupComplete(session.organizationId)
 
   if (!setupComplete && PlatformPermissions.isAdmin(session.role)) {
-    redirect('/setup')
+    redirect('/onboarding')
   }
 
   // Non-admins are allowed to proceed - pages will show appropriate messages
