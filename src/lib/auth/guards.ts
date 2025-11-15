@@ -8,6 +8,9 @@ import {
 } from '@/lib/db/queries/organizations'
 import { OrgPermissions, PlatformPermissions } from '@/lib/permissions'
 import type { User } from '@supabase/supabase-js'
+import { createLogger, sanitizeForLog } from '@/lib/logger'
+
+const logger = createLogger({ module: 'auth-guards' })
 
 /**
  * Authentication Guards for Server Components (Supabase)
@@ -42,11 +45,11 @@ async function getAuthSession(): Promise<AuthSession | null> {
     data: { user },
   } = await supabase.auth.getUser()
 
-  console.log('[getAuthSession] User check:', {
+  logger.debug('User check', sanitizeForLog({
     hasUser: !!user,
     userId: user?.id,
     email: user?.email,
-  })
+  }))
 
   if (!user) {
     return null
@@ -54,7 +57,7 @@ async function getAuthSession(): Promise<AuthSession | null> {
 
   let organizationId = await getCurrentOrganizationId()
 
-  console.log('[getAuthSession] Organization context:', {
+  logger.debug('Organization context', {
     currentOrgId: organizationId,
   })
 
@@ -62,13 +65,13 @@ async function getAuthSession(): Promise<AuthSession | null> {
   // The caller can decide whether to auto-restore context
   if (!organizationId) {
     const orgs = await getUserOrganizations()
-    console.log('[getAuthSession] No org context - fetched orgs:', {
+    logger.debug('No org context - fetched orgs', {
       count: orgs.length,
-      orgs: orgs.map(o => ({ id: o.id, name: o.name })),
+      orgNames: orgs.map(o => o.name),
     })
 
     if (orgs.length === 0) {
-      console.log('[getAuthSession] No organizations found - session without org context')
+      logger.debug('No organizations found - session without org context')
       // Return session without organization (user needs to complete onboarding)
       return {
         user,
@@ -82,19 +85,19 @@ async function getAuthSession(): Promise<AuthSession | null> {
     // Found orgs but no context - use first org but don't persist yet
     // This avoids side effects in a getter function
     organizationId = orgs[0].id
-    console.log('[getAuthSession] Using first available org (not persisted):', organizationId)
+    logger.debug('Using first available org (not persisted)', { organizationId })
   }
 
   const organizationRole = organizationId
     ? await getUserRoleInOrganization(user.id, organizationId)
     : null
 
-  console.log('[getAuthSession] Session created:', {
+  logger.debug('Session created', sanitizeForLog({
     userId: user.id,
     organizationId,
     organizationRole,
     platformRole: getUserRole(user),
-  })
+  }))
 
   return {
     user,
@@ -118,7 +121,7 @@ async function ensureOrganizationContextPersisted(session: AuthSession): Promise
 
   // If session has org but cookie doesn't, restore it
   if (!currentOrgId && session.organizationId) {
-    console.log('[ensureOrganizationContextPersisted] Restoring org context:', session.organizationId)
+    logger.debug('Restoring org context', { organizationId: session.organizationId })
     await setCurrentOrganizationId(session.organizationId)
   }
 }
@@ -140,12 +143,12 @@ async function ensureOrganizationContextPersisted(session: AuthSession): Promise
 export async function requireAuth(): Promise<AuthSession> {
   const session = await getAuthSession()
 
-  console.log('[requireAuth] Session check:', {
+  logger.debug('Session check', {
     hasSession: !!session,
   })
 
   if (!session) {
-    console.log('[requireAuth] No session - redirecting to /login')
+    logger.debug('No session - redirecting to /login')
     redirect('/login')
   }
 
@@ -200,24 +203,24 @@ export async function requireAdmin(): Promise<AdminSession> {
 export async function requireOrgAdmin(): Promise<OrgAdminSession> {
   const session = await getAuthSession()
 
-  console.log('[requireOrgAdmin] Session check:', {
+  logger.debug('requireOrgAdmin check', {
     hasSession: !!session,
-    organizationId: session?.organizationId,
+    hasOrganization: !!session?.organizationId,
     organizationRole: session?.organizationRole,
   })
 
   if (!session) {
-    console.log('[requireOrgAdmin] No session - redirecting to /login')
+    logger.debug('No session - redirecting to /login')
     redirect('/login')
   }
 
   if (!session.organizationId) {
-    console.log('[requireOrgAdmin] No organization - redirecting to /onboarding')
+    logger.debug('No organization - redirecting to /onboarding')
     redirect('/onboarding')
   }
 
   if (!OrgPermissions.isAdmin(session.organizationRole)) {
-    console.log('[requireOrgAdmin] Not an admin - redirecting to /forbidden')
+    logger.debug('Not an admin - redirecting to /forbidden')
     redirect('/forbidden')
   }
 
@@ -299,19 +302,19 @@ export async function requireSetupCompletion(options?: {
 }): Promise<AuthSession> {
   const session = await getAuthSession()
 
-  console.log('[requireSetupCompletion] Session check:', {
+  logger.debug('requireSetupCompletion check', {
     hasSession: !!session,
-    organizationId: session?.organizationId,
+    hasOrganization: !!session?.organizationId,
   })
 
   if (!session) {
-    console.log('[requireSetupCompletion] No session - redirecting to /login')
+    logger.debug('No session - redirecting to /login')
     redirect('/login')
   }
 
   // If no organization, redirect to onboarding (user needs to complete profile/org setup)
   if (!session.organizationId) {
-    console.log('[requireSetupCompletion] No organization - redirecting to /onboarding')
+    logger.debug('No organization - redirecting to /onboarding')
     redirect('/onboarding')
   }
 

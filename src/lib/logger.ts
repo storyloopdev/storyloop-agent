@@ -106,7 +106,37 @@ export const logger = new Logger()
  * @example
  * const syncLogger = createLogger({ service: 'ado-sync' })
  * syncLogger.info('Starting sync', { workItemCount: 150 })
+ *
+ * @example
+ * const authLogger = createLogger({ module: 'auth-guards' })
+ * authLogger.debug('Session check', { hasUser: true })
  */
 export function createLogger(context: LogMetadata): Logger {
   return new Logger(context)
+}
+
+/**
+ * Helper to sanitize sensitive data before logging
+ * Truncates user IDs, emails, and other PII
+ */
+export function sanitizeForLog(data: LogMetadata): LogMetadata {
+  const sanitized: LogMetadata = {}
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value === 'string') {
+      // Truncate email addresses
+      if (key === 'email' && value.includes('@')) {
+        sanitized[key] = `${value.split('@')[0].substring(0, 3)}...@...`
+      }
+      // Truncate UUIDs and long IDs
+      else if ((key.includes('Id') || key === 'id') && value.length > 10) {
+        sanitized[key] = `${value.substring(0, 8)}...`
+      }
+      else {
+        sanitized[key] = value
+      }
+    } else {
+      sanitized[key] = value
+    }
+  }
+  return sanitized
 }

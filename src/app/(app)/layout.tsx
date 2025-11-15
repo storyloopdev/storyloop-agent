@@ -5,6 +5,9 @@ import { listMyOrganizations } from '@/app/(app)/organizations/actions'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
 import { findOrganizationById } from '@/lib/db/queries/organizations'
 import { OrgPermissions } from '@/lib/permissions'
+import { createLogger, sanitizeForLog } from '@/lib/logger'
+
+const logger = createLogger({ module: 'app-layout' })
 
 // Layout needs to be dynamic due to auth checks and org context
 // However, we can optimize by using cache() for stable data where possible
@@ -17,16 +20,16 @@ export default async function AppLayout({
 }) {
   const session = await requireAuth()
 
-  console.log('[AppLayout] Session:', {
+  logger.debug('Session loaded', sanitizeForLog({
     userId: session.user.id,
     email: session.user.email,
     organizationId: session.organizationId,
     role: session.organizationRole,
-  })
+  }))
 
   // If session has no organization, user needs to complete onboarding
   if (!session.organizationId) {
-    console.log('[AppLayout] No organization in session - redirecting to /onboarding')
+    logger.debug('No organization in session - redirecting to /onboarding')
     redirect('/onboarding')
   }
 
@@ -34,22 +37,21 @@ export default async function AppLayout({
   const organizationsResult = await listMyOrganizations()
   const organizations = organizationsResult?.data?.organizations || []
 
-  console.log('[AppLayout] Organizations:', {
+  logger.debug('Organizations loaded', {
     count: organizations.length,
-    orgs: organizations.map(o => ({ id: o.id, name: o.name, role: o.role })),
+    orgNames: organizations.map(o => o.name),
   })
 
   // Defensive check - should never happen due to session check above
   if (organizations.length === 0) {
-    console.log('[AppLayout] No organizations - redirecting to /onboarding')
+    logger.debug('No organizations - redirecting to /onboarding')
     redirect('/onboarding')
   }
 
   const currentOrgId = await getCurrentOrganizationId()
   const currentOrg = currentOrgId ? await findOrganizationById(currentOrgId) : null
 
-  console.log('[AppLayout] Current organization:', {
-    currentOrgId,
+  logger.debug('Current organization', {
     hasCurrentOrg: !!currentOrg,
     isAdmin: OrgPermissions.isAdmin(session.organizationRole),
   })
@@ -59,9 +61,9 @@ export default async function AppLayout({
   if (currentOrgId && OrgPermissions.isAdmin(session.organizationRole)) {
     const { isSetupComplete } = await import('@/lib/onboarding/status')
     const setupComplete = await isSetupComplete(currentOrgId)
-    console.log('[AppLayout] isSetupComplete:', setupComplete)
+    logger.debug('Setup completion check', { setupComplete })
     if (!setupComplete) {
-      console.log('[AppLayout] Setup NOT complete - redirecting to /onboarding')
+      logger.debug('Setup NOT complete - redirecting to /onboarding')
       redirect('/onboarding')
     }
   }
