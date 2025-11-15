@@ -1,14 +1,28 @@
-// @ts-nocheck - Database types need regeneration for invitations table
 import { createSupabaseAdminClient } from '../supabase'
-import type { Database } from '../database.types'
 import { createLogger } from '@/lib/logger'
 
 const logger = createLogger({ module: 'invitations' })
 
-type Invitation = Database['public']['Tables']['invitations']['Row']
-type InvitationInsert = Omit<Database['public']['Tables']['invitations']['Insert'], 'id' | 'created_at'>
+// Invitation expiry period in milliseconds (7 days)
+export const INVITATION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000
 
-export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED'
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED'
+
+export interface Invitation {
+  id: string
+  organization_id: string
+  email: string
+  role: 'MEMBER' | 'ADMIN' | 'OWNER'
+  token: string
+  status: InvitationStatus
+  invited_by: string
+  invited_at: string
+  expires_at: string
+  accepted_at: string | null
+  accepted_by: string | null
+  created_at: string
+  updated_at: string
+}
 
 /**
  * Create a new organization invitation
@@ -38,7 +52,7 @@ export async function createInvitation(
       invited_by: data.invitedBy,
       status: 'PENDING',
       token: generateInvitationToken(),
-      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days
+      expires_at: new Date(Date.now() + INVITATION_EXPIRY_MS).toISOString(),
     })
     .select()
     .single()
@@ -235,6 +249,7 @@ export async function markExpiredInvitations(): Promise<number> {
  * Generate a secure invitation token
  */
 function generateInvitationToken(): string {
+  // Use Node.js crypto module
   const crypto = require('crypto')
   return crypto.randomBytes(32).toString('hex')
 }

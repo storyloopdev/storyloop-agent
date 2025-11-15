@@ -11,10 +11,6 @@ export default async function InvitationsPage() {
   const invitationsResult = await listInvitations({ status: 'PENDING' })
   const invitations = invitationsResult?.data?.invitations || []
 
-  return (
-    <div className="w-full">
-      <InvitationsClient initialInvitations={invitations} />
-    </div>
-  )
+  return <InvitationsClient initialInvitations={invitations} />
 }
 

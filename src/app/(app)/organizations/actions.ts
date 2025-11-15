@@ -301,7 +301,7 @@ export const inviteUser = adminAction
     if (existingUser) {
       const existingRole = await getUserRoleInOrganization(existingUser.id, ctx.organizationId)
       if (existingRole) {
-        throw new Error('User is already a member of this organization')
+        throw new Error(`${data.email} is already a member of this organization`)
       }
     }
 
@@ -312,7 +312,9 @@ export const inviteUser = adminAction
     )
 
     if (existingInvitation) {
-      throw new Error('An invitation has already been sent to this email')
+      throw new Error(
+        `An invitation has already been sent to ${data.email}. Please wait for it to expire or revoke it first.`
+      )
     }
 
     // Create invitation
@@ -324,20 +326,43 @@ export const inviteUser = adminAction
     })
 
     // Send invitation email
+    let emailSent = false
+    let emailError: string | null = null
+
     try {
       const { emailService } = await import('@/shared/services/email.service')
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
       const inviteLink = `${appUrl}/invitations/${invitation.token}`
+
+      const { createLogger } = await import('@/lib/logger')
+      const logger = createLogger({ module: 'invitations' })
+
+      logger.debug('Sending invitation email', {
+        to: invitation.email,
+        inviteLink: inviteLink.substring(0, 50) + '...',
+        appUrl,
+      })
 
       await emailService.sendInvitationEmail({
         to: invitation.email,
         name: invitation.email.split('@')[0], // Fallback to email prefix
         inviteLink,
       })
-    } catch (emailError) {
+
+      emailSent = true
+      logger.debug('Invitation email sent successfully', { to: invitation.email })
+    } catch (error) {
       // Log error but don't fail the invitation creation
-      console.error('Failed to send invitation email:', emailError)
-      // Still return success - admin can manually share link
+      const { createLogger } = await import('@/lib/logger')
+      const logger = createLogger({ module: 'invitations' })
+
+      emailError = error instanceof Error ? error.message : 'Unknown email error'
+      logger.error('Failed to send invitation email', {
+        error: emailError,
+        to: invitation.email
+      })
+
+      // Still continue - admin can manually share link
     }
 
     return {
@@ -346,9 +371,14 @@ export const inviteUser = adminAction
         id: invitation.id,
         email: invitation.email,
         role: invitation.role,
+        status: invitation.status,
         token: invitation.token,
+        createdAt: invitation.created_at,
         expiresAt: invitation.expires_at,
+        invitedAt: invitation.invited_at,
       },
+      emailSent,
+      emailError,
     }
   })
 
