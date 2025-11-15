@@ -29,6 +29,12 @@ export interface SetupStep {
   skippable?: boolean
   /** Layout variant for this step (defaults to 'wide') */
   layout?: StepLayout
+  /**
+   * Whether this step should be included in setup completion validation
+   * Set to false for UI-only steps (e.g., completion/success pages) that don't represent actual configuration
+   * Defaults to true
+   */
+  includeInSetupValidation?: boolean
 }
 
 /**
@@ -38,7 +44,7 @@ export interface SetupStepProps {
   /** Current organization ID */
   organizationId: string
   /** Initial configuration data (fetched on server) */
-  initialConfig?: any | null
+  initialConfig?: unknown
   /** Callback when step is completed */
   onComplete: () => void
   /** Callback when step is skipped (only for optional steps) */

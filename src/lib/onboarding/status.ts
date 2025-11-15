@@ -1,6 +1,9 @@
 import { setupStepRegistry } from './registry'
 import { registerDefaultSteps } from './steps'
 import type { SetupStatus } from './types'
+import { createLogger } from '@/lib/logger'
+
+const logger = createLogger({ module: 'setup-status' })
 
 // Register server-side steps at module initialization
 // This ensures the registry is populated before any validation functions run
@@ -48,22 +51,29 @@ export async function getSetupStatus(organizationId: string): Promise<SetupStatu
  * Uses the step registry to validate all required steps.
  * This ensures we follow the DRY principle and respect step dependencies.
  *
- * Note: Excludes the 'completion' step since it's a UI-only step, not a configuration requirement.
+ * Only validates steps where includeInSetupValidation !== false.
+ * This excludes UI-only steps (e.g., completion page) that don't represent actual configuration.
  */
 export async function isSetupComplete(organizationId: string): Promise<boolean> {
   const requiredSteps = setupStepRegistry.getRequiredSteps()
-    .filter(step => step.id !== 'completion') // Exclude UI-only completion step
+    .filter(step => step.includeInSetupValidation !== false)
 
-  // Validate all required steps (except completion)
+  logger.debug('Checking setup completion', {
+    organizationId: organizationId.substring(0, 8) + '...',
+    totalRequired: requiredSteps.length,
+    stepIds: requiredSteps.map(s => s.id)
+  })
+
+  // Validate all required steps that need validation
   for (const step of requiredSteps) {
     const isValid = await step.validate(organizationId)
     if (!isValid) {
-      console.log('[isSetupComplete] Required step not complete:', step.id)
+      logger.debug('Required step not complete', { stepId: step.id })
       return false
     }
   }
 
-  console.log('[isSetupComplete] All required steps complete')
+  logger.debug('All required steps complete')
   return true
 }
 

@@ -1,6 +1,6 @@
 /**
  * Step definitions and registration
- * 
+ *
  * This file registers all setup steps with the registry.
  * New steps can be added here or registered dynamically elsewhere.
  */
@@ -18,6 +18,9 @@ import { CompletionStep } from '@/components/onboarding/steps/completion-step'
 import { setupService } from '@shared/services/setup.service'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { findOrganizationById } from '@/lib/db/queries/organizations'
+import { createLogger } from '@/lib/logger'
+
+const logger = createLogger({ module: 'setup-steps' })
 
 /**
  * Validate profile completion (username and name in user_metadata)
@@ -31,7 +34,7 @@ async function validateProfile(_organizationId: string): Promise<boolean> {
   const metadata = user.user_metadata
   const hasProfile = Boolean(metadata?.username && metadata?.name)
 
-  console.log('[validateProfile]', { hasProfile, username: metadata?.username, name: metadata?.name })
+  logger.debug('Validating profile', { hasProfile, username: metadata?.username, name: metadata?.name })
   return hasProfile
 }
 
@@ -40,7 +43,7 @@ async function validateProfile(_organizationId: string): Promise<boolean> {
  */
 async function validateOrganization(organizationId: string): Promise<boolean> {
   const org = await findOrganizationById(organizationId)
-  console.log('[validateOrganization]', { hasOrg: !!org, organizationId })
+  logger.debug('Validating organization', { hasOrg: !!org, organizationId: organizationId.substring(0, 8) + '...' })
   return Boolean(org)
 }
 
@@ -79,7 +82,7 @@ async function validateCompletion(_organizationId: string): Promise<boolean> {
  * This function should be called during app initialization
  */
 export function registerDefaultSteps(): void {
-  console.log('[Setup] Registering default steps...')
+  logger.debug('Registering default setup steps')
 
   // Step 1: Complete Profile (required)
   registerStep({
@@ -147,8 +150,12 @@ export function registerDefaultSteps(): void {
     component: CompletionStep,
     validate: validateCompletion, // Always returns false so it's never "pre-completed"
     dependencies: ['profile', 'organization', 'ado-connection'], // Only required steps as dependencies
+    includeInSetupValidation: false, // UI-only step - not a configuration requirement
   })
 
-  console.log('[Setup] Registered 6 steps: profile, organization, ado-connection, metadata, clarity, completion')
+  logger.debug('Setup steps registered', {
+    stepCount: 6,
+    steps: ['profile', 'organization', 'ado-connection', 'metadata', 'clarity', 'completion']
+  })
 }
 
