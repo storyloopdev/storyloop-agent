@@ -7,6 +7,8 @@ import { Button } from '@/components/button'
 import { Alert, AlertDescription } from '@/components/alert'
 import { Loader2, AlertCircle, CheckCircle, Building2, Mail, Shield } from 'lucide-react'
 import { getInvitation, acceptInvitation } from '@/app/(app)/organizations/actions'
+import { SuccessAnimation } from '@/components/invitation/success-animation'
+import { createBrowserClient } from '@supabase/ssr'
 
 interface InvitationAcceptanceClientProps {
   token: string
@@ -85,24 +87,12 @@ export function InvitationAcceptanceClient({ token, userEmail }: InvitationAccep
     )
   }
 
-  if (success) {
+  if (success && invitation) {
     return (
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <CheckCircle className="h-6 w-6 text-green-600" />
-            <CardTitle>Invitation accepted!</CardTitle>
-          </div>
-          <CardDescription>
-            You have successfully joined {invitation?.organization.name}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Redirecting you to the application...
-          </p>
-        </CardContent>
-      </Card>
+      <SuccessAnimation
+        organizationName={invitation.organization.name}
+        role={invitation.role}
+      />
     )
   }
 
@@ -170,9 +160,39 @@ export function InvitationAcceptanceClient({ token, userEmail }: InvitationAccep
         {emailMismatch && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              This invitation was sent to {invitation.email}, but you are signed in as {userEmail}.
-              Please sign in with the invited email address to accept this invitation.
+            <AlertDescription className="space-y-3">
+              <div>
+                <p className="font-medium mb-2">Email address mismatch</p>
+                <p className="text-sm">
+                  This invitation was sent to{' '}
+                  <code className="font-mono bg-red-100 px-1 rounded">{invitation.email}</code>, but
+                  you're signed in as{' '}
+                  <code className="font-mono bg-red-100 px-1 rounded">{userEmail}</code>.
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-2">To accept this invitation:</p>
+                <ol className="text-sm list-decimal list-inside space-y-1 ml-2">
+                  <li>Sign out of your current account</li>
+                  <li>Sign in with {invitation.email}</li>
+                  <li>Return to this invitation link</li>
+                </ol>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const supabase = createBrowserClient(
+                    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+                  )
+                  await supabase.auth.signOut()
+                  router.push('/login')
+                }}
+                className="mt-2"
+              >
+                Sign Out & Try Again
+              </Button>
             </AlertDescription>
           </Alert>
         )}

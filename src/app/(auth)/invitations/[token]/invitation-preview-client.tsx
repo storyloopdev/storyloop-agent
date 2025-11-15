@@ -3,6 +3,11 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/button'
 import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import { OAuthButtons } from '@/app/(auth)/login/oauth-buttons'
+import { SecurityShield, TrustBadge, SecureFooter } from '@/components/invitation/trust-indicators'
+import { formatRelativeTime, getExpiryMessage } from '@/lib/utils/date-formatting'
+import { Mail, Clock } from 'lucide-react'
 
 interface InvitationPreviewClientProps {
   invitation: {
@@ -17,19 +22,9 @@ interface InvitationPreviewClientProps {
   token: string
 }
 
-export function InvitationPreviewClient({ invitation, organization, token }: InvitationPreviewClientProps) {
+export function InvitationPreviewClient({ invitation, organization }: InvitationPreviewClientProps) {
   const router = useRouter()
-
-  const formatExpiryDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
+  const expiryInfo = getExpiryMessage(invitation.expiresAt)
 
   const getRoleBadgeVariant = (role: string) => {
     switch (role) {
@@ -43,74 +38,77 @@ export function InvitationPreviewClient({ invitation, organization, token }: Inv
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="text-center space-y-2">
+    <div className="max-w-md mx-auto space-y-6">
+      {/* Header with trust signals */}
+      <div className="text-center space-y-3">
+        <SecurityShield />
         <h1 className="text-3xl font-bold">You've been invited!</h1>
-        <p className="text-zinc-600">
-          You've been invited to join <span className="font-semibold">{organization.name}</span>
+        <p className="text-zinc-600 text-lg">
+          Join <span className="font-semibold text-zinc-900">{organization.name}</span> as{' '}
+          <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
+            {invitation.role}
+          </Badge>
         </p>
       </div>
 
-      {/* Invitation Details Card */}
-      <div className="rounded-lg border bg-card p-6 space-y-4">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-600">Organization</span>
-            <span className="font-semibold">{organization.name}</span>
-          </div>
+      {/* Trust Badge */}
+      <div className="flex justify-center">
+        <TrustBadge />
+      </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-600">Email</span>
-            <span className="font-mono text-sm">{invitation.email}</span>
+      {/* Invitation Details - More compact */}
+      <Card>
+        <CardContent className="pt-6 space-y-3">
+          <div className="flex items-center gap-3">
+            <Mail className="h-4 w-4 text-zinc-500" />
+            <span className="font-mono text-sm bg-zinc-100 px-2 py-1 rounded">
+              {invitation.email}
+            </span>
           </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-600">Role</span>
-            <Badge variant={getRoleBadgeVariant(invitation.role)}>
-              {invitation.role}
-            </Badge>
+          <div className="flex items-center gap-3">
+            <Clock className="h-4 w-4 text-zinc-500" />
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-zinc-600">
+                Expires {formatRelativeTime(invitation.expiresAt)}
+              </span>
+              <Badge variant={expiryInfo.variant} className="text-xs">
+                {expiryInfo.text}
+              </Badge>
+            </div>
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-600">Expires</span>
-            <span className="text-sm">{formatExpiryDate(invitation.expiresAt)}</span>
+      {/* OAuth Buttons - PRIMARY ACTION */}
+      <div className="space-y-3">
+        <OAuthButtons variant="invitation" />
+
+        {/* Divider */}
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-background px-2 text-zinc-500">Or</span>
           </div>
         </div>
-      </div>
 
-      {/* Important Notice */}
-      <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
-        <p className="text-sm text-blue-900">
-          <strong>Note:</strong> You'll need to sign in with <span className="font-mono">{invitation.email}</span> to accept this invitation.
-        </p>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="space-y-3">
         <Button
+          variant="outline"
           onClick={() => router.push('/login')}
           className="w-full"
-          size="lg"
         >
-          Sign In to Accept
+          Continue with Email
         </Button>
-
-        <p className="text-center text-sm text-zinc-600">
-          Don't have an account?{' '}
-          <button
-            onClick={() => router.push('/login')}
-            className="font-medium text-blue-600 hover:text-blue-700 underline"
-          >
-            Create one now
-          </button>
-        </p>
       </div>
+
+      {/* Trust Signals Footer */}
+      <SecureFooter />
 
       {/* Help Text */}
       <div className="text-center text-sm text-zinc-500 space-y-1">
         <p>After signing in, you'll be automatically added to the organization.</p>
-        <p>This invitation link will be saved until you complete the process.</p>
+        <p className="text-xs">This invitation is valid only for {invitation.email}</p>
       </div>
     </div>
   )
