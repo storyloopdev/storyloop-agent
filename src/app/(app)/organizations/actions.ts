@@ -330,7 +330,7 @@ export const inviteUser = adminAction
     let emailError: string | null = null
 
     try {
-      const { emailService } = await import('@/shared/services/email.service')
+      const { emailService } = await import('@/shared/services/email')
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
       const inviteLink = `${appUrl}/invitations/${invitation.token}`
 

@@ -1,12 +1,17 @@
 import { z } from 'zod'
 
 const nodeEnvEnum = z.enum(['development', 'test', 'production'])
+const emailProviderEnum = z.enum(['resend', 'sendgrid', 'postmark', 'console'])
 
 const baseSchema = z.object({
   DATABASE_URL: z.string().url('DATABASE_URL must be a valid database connection string'),
   ENCRYPTION_KEY: z.string().min(1, 'ENCRYPTION_KEY must be provided'),
   NODE_ENV: nodeEnvEnum.default('development'),
   AZURE_OPENAI_API_VERSION: z.string().optional(),
+  // Email configuration
+  EMAIL_PROVIDER: emailProviderEnum.default('console'),
+  RESEND_API_KEY: z.string().optional(),
+  FROM_EMAIL: z.string().email().optional(),
 })
 
 const webSchema = z.object({
@@ -31,6 +36,10 @@ export const sharedEnv = {
   encryptionKey: parsedBase.ENCRYPTION_KEY,
   nodeEnv: parsedBase.NODE_ENV,
   azureOpenAiApiVersion: parsedBase.AZURE_OPENAI_API_VERSION ?? '2024-02-15-preview',
+  // Email configuration
+  emailProvider: parsedBase.EMAIL_PROVIDER,
+  resendApiKey: parsedBase.RESEND_API_KEY,
+  fromEmail: parsedBase.FROM_EMAIL ?? 'noreply@example.com',
 }
 
 export const workerEnv = workerSchema.parse(process.env)
