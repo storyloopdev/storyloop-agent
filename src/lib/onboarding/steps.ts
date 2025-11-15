@@ -8,22 +8,40 @@
 import { registerStep } from './registry'
 import type { SetupStep } from './types'
 
-// Import step components (will be created)
-import { WelcomeStep } from '@/components/onboarding/steps/welcome-step'
+// Import step components
 import { ADOConnectionStep } from '@/components/onboarding/steps/ado-connection-step'
 import { MetadataStep } from '@/components/onboarding/steps/metadata-step'
 import { ClarityStep } from '@/components/onboarding/steps/clarity-step'
-import { CompleteStep } from '@/components/onboarding/steps/complete-step'
+import { CompletionStep } from '@/components/onboarding/steps/completion-step'
 
 // Import validation functions
 import { setupService } from '@shared/services/setup.service'
-import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { findOrganizationById } from '@/lib/db/queries/organizations'
 
 /**
- * Validate organization step
+ * Validate profile completion (username and name in user_metadata)
+ */
+async function validateProfile(_organizationId: string): Promise<boolean> {
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) return false
+
+  const metadata = user.user_metadata
+  const hasProfile = Boolean(metadata?.username && metadata?.name)
+
+  console.log('[validateProfile]', { hasProfile, username: metadata?.username, name: metadata?.name })
+  return hasProfile
+}
+
+/**
+ * Validate organization exists
  */
 async function validateOrganization(organizationId: string): Promise<boolean> {
-  return !!organizationId
+  const org = await findOrganizationById(organizationId)
+  console.log('[validateOrganization]', { hasOrg: !!org, organizationId })
+  return Boolean(org)
 }
 
 /**
@@ -49,31 +67,39 @@ async function validateClarity(organizationId: string): Promise<boolean> {
 }
 
 /**
+ * Validate completion step (always returns false - never "pre-completed")
+ * This ensures the completion step always shows when dependencies are met
+ */
+async function validateCompletion(_organizationId: string): Promise<boolean> {
+  return false
+}
+
+/**
  * Register all default steps
  * This function should be called during app initialization
  */
 export function registerDefaultSteps(): void {
-  // Step 1: Welcome (informational, not required)
+  console.log('[Setup] Registering default steps...')
+
+  // Step 1: Complete Profile (required)
   registerStep({
-    id: 'welcome',
-    title: 'Welcome',
-    description: 'Get started with adno',
-    required: false,
-    component: WelcomeStep,
-    validate: async () => true, // Always considered complete
-    skippable: true,
+    id: 'profile',
+    title: 'Complete Profile',
+    description: 'Set up your account information',
+    required: true,
+    component: ADOConnectionStep, // Placeholder - not used on server
+    validate: validateProfile,
   })
 
-  // Step 2: Organization (required, but usually auto-created)
-  // Note: Organization step is handled by the organization onboarding gate
-  // This step is mainly for validation purposes
+  // Step 2: Create Organization (required)
   registerStep({
     id: 'organization',
     title: 'Organization',
-    description: 'Set up your organization',
+    description: 'Create your team workspace',
     required: true,
-    component: WelcomeStep, // Organization is handled separately, use welcome as placeholder
+    component: ADOConnectionStep, // Placeholder - not used on server
     validate: validateOrganization,
+    dependencies: ['profile'],
   })
 
   // Step 3: Azure DevOps Connection (required)
@@ -87,7 +113,8 @@ export function registerDefaultSteps(): void {
     dependencies: ['organization'],
   })
 
-  // Step 4: Metadata Fields (optional)
+  // Step 4: Metadata Fields (optional but not skippable)
+  // Users always make a choice here (either accept defaults or customize)
   registerStep({
     id: 'metadata',
     title: 'Configure Metadata',
@@ -96,7 +123,7 @@ export function registerDefaultSteps(): void {
     component: MetadataStep,
     validate: validateMetadata,
     dependencies: ['ado-connection'],
-    skippable: true,
+    skippable: false, // Not skippable - user always makes a choice (defaults or custom)
   })
 
   // Step 5: Clarity Configuration (optional)
@@ -111,15 +138,17 @@ export function registerDefaultSteps(): void {
     skippable: true,
   })
 
-  // Step 6: Complete (informational)
+  // Step 6: Completion (required for wizard flow, but excluded from isSetupComplete check)
   registerStep({
-    id: 'complete',
+    id: 'completion',
     title: 'Complete',
     description: 'Setup complete',
-    required: false,
-    component: CompleteStep,
-    validate: async () => true,
-    dependencies: ['ado-connection'], // Only show after ADO is configured
+    required: true, // Required in wizard flow to always show this step
+    component: CompletionStep,
+    validate: validateCompletion, // Always returns false so it's never "pre-completed"
+    dependencies: ['profile', 'organization', 'ado-connection'], // Only required steps as dependencies
   })
+
+  console.log('[Setup] Registered 6 steps: profile, organization, ado-connection, metadata, clarity, completion')
 }
 

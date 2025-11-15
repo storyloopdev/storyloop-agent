@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react'
 
 /**
+ * Layout variant for step presentation
+ * - narrow: Centered card with max-w-lg (profile, organization setup)
+ * - wide: Full-width card with max-w-4xl (ADO config, complex forms)
+ */
+export type StepLayout = 'narrow' | 'wide'
+
+/**
  * Step definition for the setup wizard
  */
 export interface SetupStep {
@@ -20,6 +27,8 @@ export interface SetupStep {
   dependencies?: string[]
   /** Whether step can be skipped (only applies to optional steps) */
   skippable?: boolean
+  /** Layout variant for this step (defaults to 'wide') */
+  layout?: StepLayout
 }
 
 /**

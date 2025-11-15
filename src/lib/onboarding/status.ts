@@ -1,6 +1,12 @@
 import { setupStepRegistry } from './registry'
-import { setupService } from '@shared/services/setup.service'
+import { registerDefaultSteps } from './steps'
 import type { SetupStatus } from './types'
+
+// Register server-side steps at module initialization
+// This ensures the registry is populated before any validation functions run
+if (setupStepRegistry.getAll().length === 0) {
+  registerDefaultSteps()
+}
 
 /**
  * Get the setup status for an organization
@@ -38,9 +44,26 @@ export async function getSetupStatus(organizationId: string): Promise<SetupStatu
 
 /**
  * Check if setup is complete (all required steps done)
+ *
+ * Uses the step registry to validate all required steps.
+ * This ensures we follow the DRY principle and respect step dependencies.
+ *
+ * Note: Excludes the 'completion' step since it's a UI-only step, not a configuration requirement.
  */
 export async function isSetupComplete(organizationId: string): Promise<boolean> {
-  const status = await getSetupStatus(organizationId)
-  return status.isComplete
+  const requiredSteps = setupStepRegistry.getRequiredSteps()
+    .filter(step => step.id !== 'completion') // Exclude UI-only completion step
+
+  // Validate all required steps (except completion)
+  for (const step of requiredSteps) {
+    const isValid = await step.validate(organizationId)
+    if (!isValid) {
+      console.log('[isSetupComplete] Required step not complete:', step.id)
+      return false
+    }
+  }
+
+  console.log('[isSetupComplete] All required steps complete')
+  return true
 }
 
