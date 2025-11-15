@@ -199,10 +199,18 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {new Date(invitation.createdAt).toLocaleDateString()}
+                      {new Date(invitation.createdAt).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
                     </TableCell>
                     <TableCell>
-                      {new Date(invitation.expiresAt).toLocaleDateString()}
+                      {new Date(invitation.expiresAt).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
                     </TableCell>
                     <TableCell>
                       <Button

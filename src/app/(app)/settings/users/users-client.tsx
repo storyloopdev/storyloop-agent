@@ -171,7 +171,11 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
                     })()}
                   </TableCell>
                   <TableCell>
-                    {new Date(member.joinedAt).toLocaleDateString()}
+                    {new Date(member.joinedAt).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
                   </TableCell>
                   <TableCell>
                     {(() => {
