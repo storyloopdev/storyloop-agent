@@ -1,9 +1,12 @@
-// @ts-nocheck - Database types need regeneration for organization_invitations table
+// @ts-nocheck - Database types need regeneration for invitations table
 import { createSupabaseAdminClient } from '../supabase'
 import type { Database } from '../database.types'
+import { createLogger } from '@/lib/logger'
 
-type Invitation = Database['public']['Tables']['organization_invitations']['Row']
-type InvitationInsert = Omit<Database['public']['Tables']['organization_invitations']['Insert'], 'id' | 'created_at'>
+const logger = createLogger({ module: 'invitations' })
+
+type Invitation = Database['public']['Tables']['invitations']['Row']
+type InvitationInsert = Omit<Database['public']['Tables']['invitations']['Insert'], 'id' | 'created_at'>
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED'
 
@@ -20,8 +23,14 @@ export async function createInvitation(
 ): Promise<Invitation> {
   const supabase = createSupabaseAdminClient()
 
+  logger.debug('Creating invitation', {
+    organizationId: data.organizationId,
+    email: data.email,
+    role: data.role
+  })
+
   const { data: invitation, error } = await supabase
-    .from('organization_invitations')
+    .from('invitations')
     .insert({
       organization_id: data.organizationId,
       email: data.email,
@@ -47,17 +56,24 @@ export async function createInvitation(
 export async function findInvitationByToken(token: string): Promise<Invitation | null> {
   const supabase = createSupabaseAdminClient()
 
+  logger.debug('Finding invitation by token', { token: token.substring(0, 8) + '...' })
+
   const { data, error } = await supabase
-    .from('organization_invitations')
+    .from('invitations')
     .select('*')
     .eq('token', token)
     .single()
 
   if (error) {
-    if (error.code === 'PGRST116') return null // Not found
+    if (error.code === 'PGRST116') {
+      logger.debug('Invitation not found', { token: token.substring(0, 8) + '...' })
+      return null
+    }
+    logger.error('Failed to find invitation', { error: error.message })
     throw new Error(`Failed to find invitation: ${error.message}`)
   }
 
+  logger.debug('Invitation found', { invitationId: data.id, status: data.status })
   return data
 }
 
@@ -67,8 +83,10 @@ export async function findInvitationByToken(token: string): Promise<Invitation |
 export async function findPendingInvitationsByEmail(email: string): Promise<Invitation[]> {
   const supabase = createSupabaseAdminClient()
 
+  logger.debug('Finding pending invitations by email', { email })
+
   const { data, error } = await supabase
-    .from('organization_invitations')
+    .from('invitations')
     .select('*')
     .eq('email', email.toLowerCase())
     .eq('status', 'PENDING')
@@ -76,9 +94,11 @@ export async function findPendingInvitationsByEmail(email: string): Promise<Invi
     .order('created_at', { ascending: false })
 
   if (error) {
+    logger.error('Failed to find pending invitations', { error: error.message })
     throw new Error(`Failed to find invitations: ${error.message}`)
   }
 
+  logger.debug('Found pending invitations', { count: data.length })
   return data
 }
 
@@ -95,7 +115,7 @@ export async function listInvitationsByOrganization(
   const supabase = createSupabaseAdminClient()
 
   let query = supabase
-    .from('organization_invitations')
+    .from('invitations')
     .select('*')
     .eq('organization_id', organizationId)
     .order('created_at', { ascending: false })
@@ -123,8 +143,10 @@ export async function listInvitationsByOrganization(
 export async function acceptInvitation(token: string, userId: string): Promise<Invitation> {
   const supabase = createSupabaseAdminClient()
 
+  logger.debug('Accepting invitation', { token: token.substring(0, 8) + '...', userId: userId.substring(0, 8) + '...' })
+
   const { data: invitation, error } = await supabase
-    .from('organization_invitations')
+    .from('invitations')
     .update({
       status: 'ACCEPTED',
       accepted_at: new Date().toISOString(),
@@ -136,9 +158,11 @@ export async function acceptInvitation(token: string, userId: string): Promise<I
     .single()
 
   if (error) {
+    logger.error('Failed to accept invitation', { error: error.message })
     throw new Error(`Failed to accept invitation: ${error.message}`)
   }
 
+  logger.info('Invitation accepted successfully', { invitationId: invitation.id })
   return invitation
 }
 
@@ -148,15 +172,20 @@ export async function acceptInvitation(token: string, userId: string): Promise<I
 export async function revokeInvitation(invitationId: string, organizationId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
+  logger.debug('Revoking invitation', { invitationId, organizationId })
+
   const { error } = await supabase
-    .from('organization_invitations')
+    .from('invitations')
     .delete()
     .eq('id', invitationId)
     .eq('organization_id', organizationId)
 
   if (error) {
+    logger.error('Failed to revoke invitation', { error: error.message })
     throw new Error(`Failed to revoke invitation: ${error.message}`)
   }
+
+  logger.info('Invitation revoked successfully', { invitationId })
 }
 
 /**
@@ -186,8 +215,10 @@ export async function isInvitationValid(token: string): Promise<boolean> {
 export async function markExpiredInvitations(): Promise<number> {
   const supabase = createSupabaseAdminClient()
 
+  logger.debug('Marking expired invitations')
+
   const { data, error } = await supabase
-    .from('organization_invitations')
+    .from('invitations')
     .update({ status: 'EXPIRED' })
     .eq('status', 'PENDING')
     .lt('expires_at', new Date().toISOString())

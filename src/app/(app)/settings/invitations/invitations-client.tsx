@@ -56,16 +56,49 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
     setError(null)
     setSuccess(null)
 
+    // Client-side validation
+    if (!inviteEmail.trim()) {
+      setError('Email is required')
+      return
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)) {
+      setError('Please enter a valid email address')
+      return
+    }
+
     startTransition(async () => {
-      try {
-        const result = await inviteUser({ email: inviteEmail, role: inviteRole })
-        if (result?.data) {
-          setSuccess(`Invitation sent to ${inviteEmail}`)
-          setInviteEmail('')
-          router.refresh()
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to send invitation')
+      const result = await inviteUser({ email: inviteEmail, role: inviteRole })
+
+      // Check for server errors (from safe action)
+      if (result?.serverError) {
+        setError(result.serverError)
+        return
+      }
+
+      // Check for validation errors (from Zod)
+      if (result?.validationErrors) {
+        const errors = Object.values(result.validationErrors).flat()
+        setError(errors.join(', '))
+        return
+      }
+
+      // Check for success
+      if (result?.data) {
+        const inviteLink = result.data.invitation?.token
+          ? `${window.location.origin}/invitations/${result.data.invitation.token}`
+          : null
+
+        setSuccess(
+          inviteLink
+            ? `Invitation sent to ${inviteEmail}. Link: ${inviteLink}`
+            : `Invitation sent to ${inviteEmail}`
+        )
+        setInviteEmail('')
+        router.refresh()
+      } else {
+        // Unexpected failure (no error but no data either)
+        setError('Failed to send invitation. Please try again.')
       }
     })
   }
@@ -75,12 +108,27 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
     setSuccess(null)
 
     startTransition(async () => {
-      try {
-        await revokeInvitationAction({ invitationId })
+      const result = await revokeInvitationAction({ invitationId })
+
+      // Check for server errors
+      if (result?.serverError) {
+        setError(result.serverError)
+        return
+      }
+
+      // Check for validation errors
+      if (result?.validationErrors) {
+        const errors = Object.values(result.validationErrors).flat()
+        setError(errors.join(', '))
+        return
+      }
+
+      // Success
+      if (result?.data) {
         setSuccess('Invitation revoked')
         router.refresh()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to revoke invitation')
+      } else {
+        setError('Failed to revoke invitation. Please try again.')
       }
     })
   }

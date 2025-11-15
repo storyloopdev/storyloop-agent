@@ -323,8 +323,22 @@ export const inviteUser = adminAction
       invitedBy: ctx.userId,
     })
 
-    // TODO: Send invitation email
-    // await sendInvitationEmail(invitation)
+    // Send invitation email
+    try {
+      const { emailService } = await import('@/shared/services/email.service')
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+      const inviteLink = `${appUrl}/invitations/${invitation.token}`
+
+      await emailService.sendInvitationEmail({
+        to: invitation.email,
+        name: invitation.email.split('@')[0], // Fallback to email prefix
+        inviteLink,
+      })
+    } catch (emailError) {
+      // Log error but don't fail the invitation creation
+      console.error('Failed to send invitation email:', emailError)
+      // Still return success - admin can manually share link
+    }
 
     return {
       success: true,
@@ -332,6 +346,7 @@ export const inviteUser = adminAction
         id: invitation.id,
         email: invitation.email,
         role: invitation.role,
+        token: invitation.token,
         expiresAt: invitation.expires_at,
       },
     }
