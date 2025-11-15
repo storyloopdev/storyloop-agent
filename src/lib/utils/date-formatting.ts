@@ -18,7 +18,7 @@ export function formatRelativeTime(dateString: string): string {
  */
 export function getExpiryMessage(expiresAt: string): {
   text: string
-  variant: 'default' | 'secondary' | 'destructive' | 'outline'
+  variant: 'solid' | 'soft' | 'outline' | 'default' | 'secondary'
   urgency: 'high' | 'medium' | 'low'
 } {
   const date = new Date(expiresAt)
@@ -27,10 +27,10 @@ export function getExpiryMessage(expiresAt: string): {
   const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
 
   if (days < 0) {
-    return { text: 'Expired', variant: 'destructive', urgency: 'high' }
+    return { text: 'Expired', variant: 'solid', urgency: 'high' }
   }
   if (days === 0) {
-    return { text: 'Expires today', variant: 'destructive', urgency: 'high' }
+    return { text: 'Expires today', variant: 'solid', urgency: 'high' }
   }
   if (days === 1) {
     return { text: 'Expires tomorrow', variant: 'outline', urgency: 'medium' }

@@ -130,7 +130,9 @@ export class SyncService {
         await markSetupComplete(organizationId)
       }
 
-      await completeSyncRun(runId, workItems.length)
+      if (runId) {
+        await completeSyncRun(runId, workItems.length)
+      }
 
       return {
         success: true,
@@ -139,7 +141,7 @@ export class SyncService {
         skipped,
         fetched: workItems.length,
         scope: SYNC_SCOPE_DESCRIPTION,
-        runId,
+        runId: runId || undefined,
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sync failed unexpectedly'

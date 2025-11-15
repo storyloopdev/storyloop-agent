@@ -151,9 +151,10 @@ export async function processSuggestionJob(
     .single()
 
   if (duplicate) {
+    const duplicateData = duplicate as unknown as { id: string }
     log(logger, 'info', `Suggestion already exists for candidate ${candidate.id}`, {
       workerId,
-      suggestionId: duplicate.id,
+      suggestionId: duplicateData.id,
     })
     return { status: 'skipped', reason: 'Suggestion already exists' }
   }
@@ -232,7 +233,7 @@ async function generateClarityReport(
   await updateCandidate(candidate.id, {
     clarity_score: evaluation.report.clarityScore,
     clarity_hash: evaluation.hash,
-    clarity_report: evaluation.report as Json,
+    clarity_report: evaluation.report as unknown as Json,
     clarity_updated_at: evaluation.completedAt.toISOString(),
   }, organizationId)
 
@@ -255,10 +256,11 @@ async function exceedsMaxDepth(candidate: Candidate): Promise<boolean> {
       .eq('id', currentId)
       .single()
 
-    if (!parent || !parent.source_candidate_id) {
+    const parentData = parent as unknown as { source_candidate_id?: string } | null
+    if (!parentData || !parentData.source_candidate_id) {
       break
     }
-    currentId = parent.source_candidate_id
+    currentId = parentData.source_candidate_id
     depth += 1
   }
 

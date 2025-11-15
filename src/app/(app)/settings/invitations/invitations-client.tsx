@@ -21,8 +21,15 @@ import {
   SelectValue,
 } from '@/components/select'
 import { Badge } from '@/components/badge'
-import { Loader2, Mail, X, Copy, Clock } from 'lucide-react'
-import { toast } from 'sonner'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/dropdown-menu'
+import { Loader2, Mail, X, Copy, Clock, MoreVertical } from 'lucide-react'
+import { Notification, notify } from '@/components/shared/notification'
 import {
   inviteUser,
   revokeInvitationAction
@@ -96,66 +103,65 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'MEMBER' | 'ADMIN'>('MEMBER')
   const [isPending, startTransition] = useTransition()
+  const [formError, setFormError] = useState<string | null>(null)
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError(null)
 
     // Client-side validation
     const trimmedEmail = inviteEmail.trim()
     if (!trimmedEmail) {
-      toast.error('Email is required')
+      setFormError('Email is required')
       return
     }
 
     if (!EMAIL_REGEX.test(trimmedEmail)) {
-      toast.error('Please enter a valid email address')
+      setFormError('Please enter a valid email address')
       return
     }
 
     startTransition(async () => {
       const result = await inviteUser({ email: trimmedEmail, role: inviteRole })
 
-      if (!result) {
-        toast.error('Failed to send invitation. Please try again.')
+      if (result?.serverError) {
+        setFormError(result.serverError)
+        notify.error('Failed to send invitation. Please try again.', 'toast')
         return
       }
 
-      if (result.serverError) {
-        toast.error(result.serverError)
+      if (result?.validationErrors) {
+        const errorMessages = Object.values(result.validationErrors).flat().join(', ')
+        setFormError(errorMessages)
         return
       }
 
-      if (result.validationErrors) {
-        const errors = Object.values(result.validationErrors).flat()
-        toast.error(errors.join(', ') || 'Invalid input. Please check your email address.')
-        return
-      }
+      if (result?.data) {
+        if (result.data.invitation) {
+          const newInvitation: Invitation = {
+            id: result.data.invitation.id,
+            email: result.data.invitation.email,
+            role: result.data.invitation.role,
+            status: result.data.invitation.status || 'PENDING',
+            createdAt: result.data.invitation.createdAt || new Date().toISOString(),
+            expiresAt: result.data.invitation.expiresAt,
+            token: result.data.invitation.token,
+          }
 
-      if (result.data?.invitation) {
-        const newInvitation: Invitation = {
-          id: result.data.invitation.id,
-          email: result.data.invitation.email,
-          role: result.data.invitation.role,
-          status: result.data.invitation.status || 'PENDING',
-          createdAt: result.data.invitation.createdAt || new Date().toISOString(),
-          expiresAt: result.data.invitation.expiresAt,
-          token: result.data.invitation.token,
+          // Add to beginning of list (most recent first)
+          setInvitations(prev => [newInvitation, ...prev])
+          setInviteEmail('')
+          setFormError(null)
+
+          // Show appropriate success message based on email status
+          if (result.data.emailSent) {
+            notify.success(`Invitation email sent to ${trimmedEmail}`, 'toast')
+          } else if (result.data.emailError) {
+            notify.warning(`Invitation created but email failed to send: ${result.data.emailError}. Copy the link below to share manually.`, 'toast')
+          } else {
+            notify.success(`Invitation created for ${trimmedEmail}. Copy the link below to share.`, 'toast')
+          }
         }
-
-        // Add to beginning of list (most recent first)
-        setInvitations(prev => [newInvitation, ...prev])
-        setInviteEmail('')
-
-        // Show appropriate success message based on email status
-        if (result.data.emailSent) {
-          toast.success(`Invitation email sent to ${trimmedEmail}`)
-        } else if (result.data.emailError) {
-          toast.warning(`Invitation created but email failed to send: ${result.data.emailError}. Copy the link below to share manually.`)
-        } else {
-          toast.success(`Invitation created for ${trimmedEmail}. Copy the link below to share.`)
-        }
-      } else {
-        toast.error('Failed to send invitation. Please try again.')
       }
     })
   }
@@ -164,27 +170,14 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
     startTransition(async () => {
       const result = await revokeInvitationAction({ invitationId })
 
-      if (!result) {
-        toast.error('Failed to revoke invitation. Please try again.')
+      if (result?.serverError) {
+        notify.error('Failed to revoke invitation. Please try again.', 'toast')
         return
       }
 
-      if (result.serverError) {
-        toast.error(result.serverError)
-        return
-      }
-
-      if (result.validationErrors) {
-        const errors = Object.values(result.validationErrors).flat()
-        toast.error(errors.join(', ') || 'Failed to revoke invitation. Please try again.')
-        return
-      }
-
-      if (result.data) {
+      if (result?.data) {
         setInvitations(prev => prev.filter(inv => inv.id !== invitationId))
-        toast.success(`Invitation for ${email} revoked`)
-      } else {
-        toast.error('Failed to revoke invitation. Please try again.')
+        notify.success(`Invitation for ${email} revoked`, 'toast')
       }
     })
   }
@@ -192,76 +185,92 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
   const handleCopyLink = async (token: string, email: string) => {
     const success = await copyInvitationLink(token)
     if (success) {
-      toast.success('Invitation link copied to clipboard')
+      notify.success('Invitation link copied to clipboard', 'toast')
     } else {
-      toast.error('Failed to copy link. Please try again.')
+      notify.error('Failed to copy link. Please try again.', 'toast')
     }
   }
 
   return (
     <section>
-      <div className="w-full space-y-8">
+      <div className="w-full space-y-6">
         {/* Header */}
-        <header className="space-y-1">
+        <header className="space-y-1.5">
           <h1 className="text-xl font-semibold text-neutral-900">Invitations</h1>
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-neutral-600">
             Invite team members to join this organization
           </p>
         </header>
 
-        {/* Invitation Form - Inline Design */}
+        {/* Invitation Form */}
         <Card>
-          <CardHeader>
-            <CardTitle>Send invitation</CardTitle>
-            <CardDescription>
+          <CardHeader className="pb-4">
+            <CardTitle className="text-base font-semibold">Send invitation</CardTitle>
+            <CardDescription className="text-sm text-neutral-600">
               Enter an email address and select a role to send an invitation
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleInvite} className="space-y-4" noValidate>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="email" className="sr-only">
-                    Email address
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="colleague@example.com"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    disabled={isPending}
-                    autoComplete="email"
-                    required
-                    aria-required="true"
-                    className="w-full"
-                  />
-                </div>
-                <div className="w-full sm:w-[180px] space-y-2">
-                  <Label htmlFor="role" className="sr-only">
-                    Role
-                  </Label>
-                  <Select
-                    value={inviteRole}
-                    onValueChange={(value) => setInviteRole(value as 'MEMBER' | 'ADMIN')}
-                    disabled={isPending}
-                  >
-                    <SelectTrigger id="role" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MEMBER">Member</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex items-end">
-                  <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
-                    {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    <Mail className="mr-2 h-4 w-4" />
-                    Send invitation
-                  </Button>
-                </div>
+            <form onSubmit={handleInvite} className="space-y-5" noValidate>
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-sm font-medium text-neutral-900">
+                  Email address <span className="text-red-500" aria-label="required">*</span>
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="colleague@example.com"
+                  value={inviteEmail}
+                  onChange={(e) => {
+                    setInviteEmail(e.target.value)
+                    setFormError(null)
+                  }}
+                  disabled={isPending}
+                  autoComplete="email"
+                  required
+                  aria-required="true"
+                  aria-invalid={!!formError}
+                  className="h-9"
+                />
+                <p className="text-xs text-neutral-500">
+                  User will receive an invitation at this email address
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="role" className="text-sm font-medium text-neutral-900">
+                  Role <span className="text-red-500" aria-label="required">*</span>
+                </Label>
+                <Select
+                  value={inviteRole}
+                  onValueChange={(value) => setInviteRole(value as 'MEMBER' | 'ADMIN')}
+                  disabled={isPending}
+                >
+                  <SelectTrigger id="role" className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MEMBER">Member</SelectItem>
+                    <SelectItem value="ADMIN">Admin</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-neutral-500">
+                  Select the role for this team member
+                </p>
+              </div>
+              {formError && (
+                <Notification
+                  type="error"
+                  message={formError}
+                  mode="inline"
+                  id="form-error"
+                />
+              )}
+              <div className="pt-2">
+                <Button type="submit" disabled={isPending} className="w-full h-9">
+                  {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <Mail className="mr-2 h-4 w-4" />
+                  Send invitation
+                </Button>
               </div>
             </form>
           </CardContent>
@@ -269,17 +278,17 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
 
         {/* Pending Invitations Table */}
         <Card>
-          <CardHeader>
-            <CardTitle>Pending invitations</CardTitle>
-            <CardDescription>
+          <CardHeader className="pb-4">
+            <CardTitle className="text-base font-semibold">Pending invitations</CardTitle>
+            <CardDescription className="text-sm text-neutral-600">
               {invitations.length === 0
                 ? 'No pending invitations'
                 : `${invitations.length} pending invitation${invitations.length === 1 ? '' : 's'}`}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-0">
             {invitations.length === 0 ? (
-              <div className="text-center py-12">
+              <div className="text-center py-12 px-4">
                 <Mail className="mx-auto h-12 w-12 text-neutral-400 mb-4" />
                 <p className="text-sm font-medium text-neutral-900 mb-1">No pending invitations</p>
                 <p className="text-sm text-neutral-500">
@@ -290,12 +299,12 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Expires</TableHead>
-                      <TableHead className="w-[120px]">Actions</TableHead>
+                    <TableRow className="border-b border-neutral-200">
+                      <TableHead className="h-11 font-semibold text-neutral-700">Email</TableHead>
+                      <TableHead className="h-11 font-semibold text-neutral-700">Role</TableHead>
+                      <TableHead className="h-11 font-semibold text-neutral-700">Status</TableHead>
+                      <TableHead className="h-11 font-semibold text-neutral-700">Expires</TableHead>
+                      <TableHead className="h-11 font-semibold text-neutral-700 w-[100px] text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -304,25 +313,25 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
                       const isExpired = new Date(invitation.expiresAt) < new Date()
                       
                       return (
-                        <TableRow key={invitation.id}>
-                          <TableCell className="font-medium">{invitation.email}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="capitalize">
+                        <TableRow key={invitation.id} className="border-b border-neutral-100 hover:bg-neutral-50/50 transition-colors">
+                          <TableCell className="py-3 font-medium text-neutral-900">{invitation.email}</TableCell>
+                          <TableCell className="py-3">
+                            <Badge variant="outline" className="capitalize font-normal">
                               {invitation.role.toLowerCase()}
                             </Badge>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="py-3">
                             <Badge 
-                              variant={isExpired ? 'destructive' : 'default'}
-                              className="capitalize"
+                              variant={isExpired ? 'solid' : 'default'}
+                              className="capitalize font-normal"
                             >
                               {isExpired ? 'Expired' : invitation.status.toLowerCase()}
                             </Badge>
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Clock className="h-3 w-3 text-neutral-400" />
-                              <span className={`text-sm ${
+                          <TableCell className="py-3">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5 text-neutral-400" />
+                              <span className={`text-sm font-medium ${
                                 expiryInfo.variant === 'destructive' 
                                   ? 'text-red-600' 
                                   : expiryInfo.variant === 'secondary'
@@ -333,31 +342,48 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              {invitation.token && (
+                          <TableCell className="py-3 text-right">
+                            <DropdownMenu modal={false}>
+                              <DropdownMenuTrigger asChild>
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  onClick={() => handleCopyLink(invitation.token!, invitation.email)}
                                   disabled={isPending}
-                                  aria-label={`Copy invitation link for ${invitation.email}`}
-                                  className="h-8 w-8 p-0"
+                                  className="h-8 w-8 p-0 hover:bg-neutral-100"
+                                  aria-label={`Actions for ${invitation.email}`}
                                 >
-                                  <Copy className="h-4 w-4" />
+                                  <MoreVertical className="h-4 w-4 text-neutral-600" />
                                 </Button>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRevokeInvitation(invitation.id, invitation.email)}
-                                disabled={isPending}
-                                aria-label={`Revoke invitation for ${invitation.email}`}
-                                className="h-8 w-8 p-0"
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent 
+                                align="end" 
+                                className="min-w-[180px]"
+                                sideOffset={4}
                               >
-                                <X className="h-4 w-4" />
-                              </Button>
-                            </div>
+                                {invitation.token && (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() => handleCopyLink(invitation.token!, invitation.email)}
+                                      disabled={isPending}
+                                      className="cursor-pointer"
+                                    >
+                                      <Copy className="h-4 w-4 mr-2" />
+                                      Copy invitation link
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                  </>
+                                )}
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onClick={() => handleRevokeInvitation(invitation.id, invitation.email)}
+                                  disabled={isPending}
+                                  className="cursor-pointer"
+                                >
+                                  <X className="h-4 w-4 mr-2" />
+                                  Revoke invitation
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </TableCell>
                         </TableRow>
                       )

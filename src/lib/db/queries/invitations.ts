@@ -54,14 +54,14 @@ export async function createInvitation(
       token: generateInvitationToken(),
       expires_at: new Date(Date.now() + INVITATION_EXPIRY_MS).toISOString(),
     })
-    .select()
+    .select('*')
     .single()
 
-  if (error) {
-    throw new Error(`Failed to create invitation: ${error.message}`)
+  if (error || !invitation) {
+    throw new Error(`Failed to create invitation: ${error?.message || 'No data returned'}`)
   }
 
-  return invitation
+  return invitation as unknown as Invitation
 }
 
 /**
@@ -87,8 +87,13 @@ export async function findInvitationByToken(token: string): Promise<Invitation |
     throw new Error(`Failed to find invitation: ${error.message}`)
   }
 
-  logger.debug('Invitation found', { invitationId: data.id, status: data.status })
-  return data
+  if (!data) {
+    return null
+  }
+
+  const invitation = data as unknown as Invitation
+  logger.debug('Invitation found', { invitationId: invitation.id, status: invitation.status })
+  return invitation
 }
 
 /**
@@ -112,8 +117,9 @@ export async function findPendingInvitationsByEmail(email: string): Promise<Invi
     throw new Error(`Failed to find invitations: ${error.message}`)
   }
 
-  logger.debug('Found pending invitations', { count: data.length })
-  return data
+  const invitations = (data || []) as unknown as Invitation[]
+  logger.debug('Found pending invitations', { count: invitations.length })
+  return invitations
 }
 
 /**
@@ -148,7 +154,7 @@ export async function listInvitationsByOrganization(
     throw new Error(`Failed to list invitations: ${error.message}`)
   }
 
-  return data
+  return (data || []) as unknown as Invitation[]
 }
 
 /**
@@ -171,13 +177,14 @@ export async function acceptInvitation(token: string, userId: string): Promise<I
     .select()
     .single()
 
-  if (error) {
-    logger.error('Failed to accept invitation', { error: error.message })
-    throw new Error(`Failed to accept invitation: ${error.message}`)
+  if (error || !invitation) {
+    logger.error('Failed to accept invitation', { error: error?.message })
+    throw new Error(`Failed to accept invitation: ${error?.message || 'No data returned'}`)
   }
 
-  logger.info('Invitation accepted successfully', { invitationId: invitation.id })
-  return invitation
+  const acceptedInvitation = invitation as unknown as Invitation
+  logger.info('Invitation accepted successfully', { invitationId: acceptedInvitation.id })
+  return acceptedInvitation
 }
 
 /**

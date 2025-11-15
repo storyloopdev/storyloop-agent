@@ -22,9 +22,6 @@ export const emailService = new EmailService(provider)
 
 // Re-export types for consumers
 export type {
-  SendVerificationEmailParams,
-  SendPasswordResetParams,
-  SendWelcomeEmailParams,
   SendInvitationEmailParams,
   EmailProvider,
   EmailParams,

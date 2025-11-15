@@ -10,7 +10,7 @@ import { getInvitation, acceptInvitation } from '@/app/(app)/organizations/actio
 import { SuccessAnimation } from '@/components/invitation/success-animation'
 import { SecurityShield, TrustBadge, SecureFooter } from '@/components/invitation/trust-indicators'
 import { OAuthButtons } from '@/app/(auth)/login/oauth-buttons'
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@/components/badge'
 import { formatRelativeTime, getExpiryMessage } from '@/lib/utils/date-formatting'
 import { createBrowserClient } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
@@ -189,24 +189,6 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
         {/* OAuth Buttons - PRIMARY ACTION */}
         <div className="space-y-3">
           <OAuthButtons variant="invitation" />
-
-          {/* Divider */}
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-zinc-500">Or</span>
-            </div>
-          </div>
-
-          <Button
-            variant="outline"
-            onClick={() => router.push('/login')}
-            className="w-full"
-          >
-            Continue with Email
-          </Button>
         </div>
 
         {/* Trust Signals Footer */}

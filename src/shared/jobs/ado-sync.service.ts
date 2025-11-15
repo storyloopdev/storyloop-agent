@@ -2,6 +2,10 @@ import { syncService } from '../services/sync.service'
 
 export interface AdoSyncJobPayload {
   /**
+   * Organization ID to sync
+   */
+  organizationId: string
+  /**
    * Optional configuration ID to sync. If not provided, uses default config.
    */
   configurationId?: string
@@ -35,16 +39,22 @@ export async function processAdoSyncJob(
   context: AdoSyncJobContext,
 ): Promise<AdoSyncJobResult> {
   const { logger, workerId } = context
-  const triggeredBy = payload?.triggeredBy ?? 'scheduled'
+
+  if (!payload || !payload.organizationId) {
+    throw new Error('Organization ID is required for ADO sync job')
+  }
+
+  const triggeredBy = payload.triggeredBy ?? 'scheduled'
 
   logger('info', 'Starting ADO sync job', {
+    organizationId: payload.organizationId,
     triggeredBy,
-    configurationId: payload?.configurationId,
+    configurationId: payload.configurationId,
   })
 
   try {
     // Call the existing sync service
-    const result = await syncService.syncFromADO()
+    const result = await syncService.syncFromADO(payload.organizationId)
 
     if (!result.success) {
       throw new Error(result.error || 'Sync failed without error message')

@@ -47,7 +47,7 @@ export class WorkerConfig {
   /** OpenAI rate limit configuration */
   readonly rateLimitConfig: RateLimitConfig
 
-  constructor(env: typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string } = process.env as typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string }) {
+  constructor(env: typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string } = process.env as unknown as typeof workerEnv & { WORKER_TYPES?: string; MAX_CONCURRENT_JOBS?: string; HEALTH_PORT?: string }) {
     // Worker identity
     this.workerId = env.WORKER_ID || `worker-${randomUUID().slice(0, 8)}`
 

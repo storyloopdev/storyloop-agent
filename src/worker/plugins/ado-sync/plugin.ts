@@ -108,6 +108,8 @@ export class AdoSyncPlugin implements JobPlugin<AdoSyncJobPayload, AdoSyncJobRes
     const obj = payload as Record<string, unknown>
 
     return {
+      organizationId:
+        typeof obj.organizationId === 'string' ? obj.organizationId : '',
       configurationId:
         typeof obj.configurationId === 'string' ? obj.configurationId : undefined,
       triggeredBy:

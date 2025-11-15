@@ -262,9 +262,16 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
     .eq('organization_id', organizationId)
     .order('created_at', { ascending: false })
 
-  if (error) {
-    throw new Error(`Failed to list organization members: ${error.message}`)
+  if (error || !data) {
+    throw new Error(`Failed to list organization members: ${error?.message || 'No data returned'}`)
   }
+
+  // Cast the data to the expected type
+  const members = data as unknown as Array<{
+    user_id: string
+    role: string
+    created_at: string
+  }>
 
   // Batch fetch all users in a single query to avoid N+1 queries
   // Supabase doesn't support getUsersByIds, so we fetch all users and filter in memory
@@ -282,7 +289,7 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
   )
 
   // Map members with user details using the lookup map
-  const membersWithDetails = data.map((member) => {
+  const membersWithDetails = members.map((member) => {
     const user = usersById.get(member.user_id)
     const metadata = user?.user_metadata as { name?: string; username?: string } | undefined
 
@@ -320,7 +327,10 @@ export async function getUserRoleInOrganization(
     throw new Error(`Failed to get user role: ${error.message}`)
   }
 
-  return data.role as OrganizationRole
+  if (!data) return null
+
+  const member = data as unknown as { role: string }
+  return member.role as OrganizationRole
 }
 
 /**
@@ -405,7 +415,10 @@ export async function getCurrentOnboardingStep(organizationId: string): Promise<
     throw new Error(`Failed to get current onboarding step: ${error.message}`)
   }
 
-  return data.current_onboarding_step
+  if (!data) return null
+
+  const org = data as unknown as { current_onboarding_step: string | null }
+  return org.current_onboarding_step
 }
 
 /**

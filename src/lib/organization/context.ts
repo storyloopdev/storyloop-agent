@@ -70,14 +70,18 @@ export async function getUserOrganizations() {
     .select('organization_id, role, organizations(*)')
     .eq('user_id', user.id)
 
-  return (
-    data?.map((member) => ({
-      id: member.organization_id,
-      role: member.role,
-      name: (member.organizations as any)?.name || '',
-      slug: (member.organizations as any)?.slug || '',
-    })) || []
-  )
+  const members = (data || []) as unknown as Array<{
+    organization_id: string
+    role: string
+    organizations: { name: string; slug: string } | null
+  }>
+
+  return members.map((member) => ({
+    id: member.organization_id,
+    role: member.role,
+    name: member.organizations?.name || '',
+    slug: member.organizations?.slug || '',
+  }))
 }
 
 /**
@@ -125,5 +129,8 @@ export async function getUserRoleInOrganization(
     .eq('user_id', user.id)
     .single()
 
-  return (data?.role as 'OWNER' | 'ADMIN' | 'MEMBER') || null
+  if (!data) return null
+
+  const member = data as unknown as { role: string }
+  return member.role as 'OWNER' | 'ADMIN' | 'MEMBER'
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { CheckCircle, Loader2 } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/card'
 
 interface SuccessAnimationProps {
   organizationName: string

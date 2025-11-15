@@ -41,8 +41,8 @@ export class AgentManagementService {
     >()
 
     agentStats.forEach((agentStat) => {
-      const jobType = agentStat.type as unknown as BackgroundJobType
-      const queueMetric = queueMetrics[jobType] ?? { ...defaultQueue }
+      const jobType = agentStat.type
+      const queueMetric = (queueMetrics as any)[jobType] ?? { ...defaultQueue }
 
       statsByType.set(agentStat.type, {
         ...agentStat,
@@ -75,7 +75,7 @@ export class AgentManagementService {
         totalJobsFailed: 0,
         avgProcessingMs: null,
         lastHeartbeatAt: null,
-        queue: queueMetrics[type as unknown as BackgroundJobType] ?? { ...defaultQueue },
+        queue: (queueMetrics as any)[type] ?? { ...defaultQueue },
       }
     })
   }
@@ -92,7 +92,7 @@ export class AgentManagementService {
     ])
 
     const jobType = type as unknown as BackgroundJobType
-    const queue = queueMetrics[jobType] ?? {
+    const queue = (queueMetrics as any)[jobType] ?? {
       PENDING: 0,
       RUNNING: 0,
       COMPLETED: 0,

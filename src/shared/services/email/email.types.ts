@@ -19,25 +19,6 @@ export interface EmailResult {
   provider: EmailProvider
 }
 
-export interface SendVerificationEmailParams {
-  to: string
-  name: string
-  verificationUrl: string
-}
-
-export interface SendPasswordResetParams {
-  to: string
-  name: string
-  resetUrl: string
-}
-
-export interface SendWelcomeEmailParams {
-  to: string
-  name: string
-  username: string
-  temporaryPassword: string
-}
-
 export interface SendInvitationEmailParams {
   to: string
   name: string
