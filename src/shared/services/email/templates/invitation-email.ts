@@ -16,21 +16,21 @@ export function getInvitationEmailHtml(name: string, inviteLink: string): string
         <div class="container">
           <h1>You're invited to join adno!</h1>
           <p>Hi ${name},</p>
-          <p>An administrator has created an account for you in the adno workspace. Click the button below to set your password and activate your account:</p>
-          <a href="${inviteLink}" class="button">Set Password & Activate Account</a>
+          <p>An administrator has invited you to join their adno organization. Click the button below to view your invitation and create your account:</p>
+          <a href="${inviteLink}" class="button">View Invitation & Join</a>
           <div class="info-box">
             <strong>What happens next?</strong>
             <ul style="margin: 10px 0 0 0; padding-left: 20px;">
-              <li>Click the link above to set your password</li>
-              <li>Choose a secure password (minimum 8 characters)</li>
-              <li>Your account will be activated immediately</li>
-              <li>You can then log in and start using adno</li>
+              <li>Click the link above to view your invitation details</li>
+              <li>Sign in with GitHub or Microsoft (or create an account)</li>
+              <li>Complete your profile setup</li>
+              <li>You'll be automatically added to the organization</li>
             </ul>
           </div>
           <p>Or copy and paste this link into your browser:</p>
           <p style="word-break: break-all; color: #737373; font-size: 14px;">${inviteLink}</p>
           <div class="footer">
-            <p><strong>Note:</strong> This invitation link will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.</p>
+            <p><strong>Note:</strong> This invitation link will expire in 7 days and can only be used with this email address. If you didn't expect this invitation, you can safely ignore this email.</p>
             <p>If you have any questions, please contact your administrator.</p>
           </div>
         </div>

@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import { listUserOrganizations } from '@/lib/db/queries/organizations'
+import { listUserOrganizations, addOrganizationMember } from '@/lib/db/queries/organizations'
+import { getPendingInvitation, clearPendingInvitation } from '@/lib/invitation/context'
+import {
+  findInvitationByToken,
+  isInvitationValid,
+  acceptInvitation as acceptInvitationQuery,
+} from '@/lib/db/queries/invitations'
+import { setCurrentOrganizationId } from '@/lib/organization/context'
 
 /**
  * Auth callback handler for Supabase OAuth
@@ -79,7 +86,71 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
     }
 
-    // Check if profile is complete (has username and name)
+    // Check for pending invitation
+    const pendingInvitationToken = await getPendingInvitation()
+
+    if (pendingInvitationToken) {
+      console.log('[AuthCallback] Found pending invitation, attempting to auto-accept')
+
+      // Validate invitation
+      const isValid = await isInvitationValid(pendingInvitationToken)
+
+      if (isValid) {
+        const invitation = await findInvitationByToken(pendingInvitationToken)
+
+        if (invitation && user.email?.toLowerCase() === invitation.email.toLowerCase()) {
+          try {
+            // Accept invitation and add user to organization
+            await acceptInvitationQuery(pendingInvitationToken, user.id)
+            await addOrganizationMember({
+              organizationId: invitation.organization_id,
+              userId: user.id,
+              role: invitation.role as 'MEMBER' | 'ADMIN' | 'OWNER',
+            })
+
+            // Set organization context
+            await setCurrentOrganizationId(invitation.organization_id)
+
+            // Clear pending invitation cookie
+            await clearPendingInvitation()
+
+            console.log('[AuthCallback] Successfully accepted invitation and joined organization', {
+              organizationId: invitation.organization_id,
+              role: invitation.role,
+            })
+
+            // If profile incomplete, go to profile completion
+            // Otherwise, redirect to onboarding for setup
+            const metadata = user.user_metadata
+            const hasProfile = metadata?.username && metadata?.name
+
+            if (!hasProfile) {
+              console.log('[AuthCallback] Profile incomplete, redirecting to complete-profile')
+              return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
+            }
+
+            // Profile complete, redirect to onboarding for org setup
+            console.log('[AuthCallback] Redirecting to /onboarding for setup')
+            return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
+          } catch (error) {
+            console.error('[AuthCallback] Failed to accept invitation:', error)
+            // Continue with normal flow if invitation acceptance fails
+            await clearPendingInvitation()
+          }
+        } else {
+          console.warn('[AuthCallback] Invitation email mismatch or invitation not found', {
+            invitationEmail: invitation?.email,
+            userEmail: user.email,
+          })
+          await clearPendingInvitation()
+        }
+      } else {
+        console.warn('[AuthCallback] Pending invitation is invalid or expired')
+        await clearPendingInvitation()
+      }
+    }
+
+    // Normal flow: Check if profile is complete (has username and name)
     const metadata = user.user_metadata
     const hasProfile = metadata?.username && metadata?.name
     const userOrgs = await listUserOrganizations(user.id)

@@ -332,7 +332,7 @@ export const inviteUser = adminAction
     try {
       const { emailService } = await import('@/shared/services/email')
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-      const inviteLink = `${appUrl}/invitations/${invitation.token}`
+      const inviteLink = `${appUrl}/auth/invitations/${invitation.token}`
 
       const { createLogger } = await import('@/lib/logger')
       const logger = createLogger({ module: 'invitations' })
@@ -511,6 +511,13 @@ export const acceptInvitation = authAction
       userId: ctx.userId,
       role: invitation.role as 'MEMBER' | 'ADMIN' | 'OWNER',
     })
+
+    // Set organization as current context
+    await setCurrentOrganizationId(invitation.organization_id)
+
+    // Clear pending invitation cookie
+    const { clearPendingInvitation } = await import('@/lib/invitation/context')
+    await clearPendingInvitation()
 
     const organization = await findOrganizationById(invitation.organization_id)
 
