@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getUserRole, type UserMetadata } from '@/lib/db/queries/users'
-import { getCurrentOrganizationId, getUserOrganizations } from '@/lib/organization/context'
+import { getCurrentOrganizationId, getUserOrganizations, setCurrentOrganizationId } from '@/lib/organization/context'
 import {
   getUserRoleInOrganization,
   type OrganizationRole,
@@ -20,12 +20,15 @@ export interface AuthSession {
   user: User
   role: 'USER' | 'ADMIN'
   userId: string
-  organizationId: string
+  organizationId: string | null  // Nullable for users without organizations (incomplete onboarding)
   organizationRole: OrganizationRole | null
 }
 
 export type AdminSession = AuthSession & { role: 'ADMIN' }
-export type OrgAdminSession = AuthSession & { organizationRole: 'ADMIN' | 'OWNER' }
+export type OrgAdminSession = AuthSession & {
+  organizationRole: 'ADMIN' | 'OWNER'
+  organizationId: string  // Non-null override
+}
 
 /**
  * Get authenticated user with role and organization from Supabase Auth
@@ -39,21 +42,57 @@ async function getAuthSession(): Promise<AuthSession | null> {
     data: { user },
   } = await supabase.auth.getUser()
 
+  console.log('[getAuthSession] User check:', {
+    hasUser: !!user,
+    userId: user?.id,
+    email: user?.email,
+  })
+
   if (!user) {
     return null
   }
 
-  const organizationId = await getCurrentOrganizationId()
+  let organizationId = await getCurrentOrganizationId()
 
+  console.log('[getAuthSession] Organization context:', {
+    currentOrgId: organizationId,
+  })
+
+  // If no organization context, try to auto-select first available org
   if (!organizationId) {
     const orgs = await getUserOrganizations()
+    console.log('[getAuthSession] No org context - fetched orgs:', {
+      count: orgs.length,
+      orgs: orgs.map(o => ({ id: o.id, name: o.name })),
+    })
+
     if (orgs.length === 0) {
-      return null
+      console.log('[getAuthSession] No organizations found - session without org context')
+      // Return session without organization (user needs to complete onboarding)
+      return {
+        user,
+        role: getUserRole(user),
+        userId: user.id,
+        organizationId: null,
+        organizationRole: null,
+      }
     }
-    return null
+    // Auto-select first organization to restore context
+    organizationId = orgs[0].id
+    await setCurrentOrganizationId(organizationId!)
+    console.log('[getAuthSession] Auto-selected first org:', organizationId)
   }
 
-  const organizationRole = await getUserRoleInOrganization(user.id, organizationId)
+  const organizationRole = organizationId
+    ? await getUserRoleInOrganization(user.id, organizationId)
+    : null
+
+  console.log('[getAuthSession] Session created:', {
+    userId: user.id,
+    organizationId,
+    organizationRole,
+    platformRole: getUserRole(user),
+  })
 
   return {
     user,
@@ -81,7 +120,12 @@ async function getAuthSession(): Promise<AuthSession | null> {
 export async function requireAuth(): Promise<AuthSession> {
   const session = await getAuthSession()
 
+  console.log('[requireAuth] Session check:', {
+    hasSession: !!session,
+  })
+
   if (!session) {
+    console.log('[requireAuth] No session - redirecting to /login')
     redirect('/login')
   }
 
@@ -133,11 +177,24 @@ export async function requireAdmin(): Promise<AdminSession> {
 export async function requireOrgAdmin(): Promise<OrgAdminSession> {
   const session = await getAuthSession()
 
+  console.log('[requireOrgAdmin] Session check:', {
+    hasSession: !!session,
+    organizationId: session?.organizationId,
+    organizationRole: session?.organizationRole,
+  })
+
   if (!session) {
+    console.log('[requireOrgAdmin] No session - redirecting to /login')
     redirect('/login')
   }
 
+  if (!session.organizationId) {
+    console.log('[requireOrgAdmin] No organization - redirecting to /onboarding')
+    redirect('/onboarding')
+  }
+
   if (!OrgPermissions.isAdmin(session.organizationRole)) {
+    console.log('[requireOrgAdmin] Not an admin - redirecting to /forbidden')
     redirect('/forbidden')
   }
 
@@ -201,14 +258,14 @@ export async function getSessionWithAdminCheck(): Promise<{
  * - Admins are redirected to /onboarding
  * - Non-admins are allowed to proceed (they'll see messages on pages that need setup)
  *
- * @param options.allowBypassRoutes - Routes that should bypass this check (e.g., ['/onboarding', '/settings'])
+ * @param options.allowBypassRoutes - Routes that should bypass this check (e.g., ['/setup', '/settings'])
  * @returns AuthSession if setup is complete or user is non-admin
- * @throws Redirects admins to /onboarding if setup is not complete
+ * @throws Redirects admins to /setup if setup is not complete
  *
  * @example
  * ```typescript
  * export default async function ReviewPage() {
- *   const session = await requireSetupCompletion({ allowBypassRoutes: ['/onboarding'] })
+ *   const session = await requireSetupCompletion({ allowBypassRoutes: ['/setup'] })
  *   // ... proceed
  * }
  * ```
@@ -219,8 +276,20 @@ export async function requireSetupCompletion(options?: {
 }): Promise<AuthSession> {
   const session = await getAuthSession()
 
+  console.log('[requireSetupCompletion] Session check:', {
+    hasSession: !!session,
+    organizationId: session?.organizationId,
+  })
+
   if (!session) {
+    console.log('[requireSetupCompletion] No session - redirecting to /login')
     redirect('/login')
+  }
+
+  // If no organization, redirect to onboarding (user needs to complete profile/org setup)
+  if (!session.organizationId) {
+    console.log('[requireSetupCompletion] No organization - redirecting to /onboarding')
+    redirect('/onboarding')
   }
 
   // Allow bypass routes (like /onboarding, /settings) to proceed without setup check
@@ -236,7 +305,7 @@ export async function requireSetupCompletion(options?: {
   const setupComplete = await isSetupComplete(session.organizationId)
 
   if (!setupComplete && PlatformPermissions.isAdmin(session.role)) {
-    redirect('/onboarding')
+    redirect('/setup')
   }
 
   // Non-admins are allowed to proceed - pages will show appropriate messages

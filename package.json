@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/dev.js",
+    "dev": "next dev",
     "build": "npm run build:web && npm run build:worker",
-    "build:web": "cross-env NEXT_DISABLE_TURBO=1 next build --webpack",
+    "build:web": "next build",
     "build:worker": "tsc -p tsconfig.worker.json && tsc-alias -p tsconfig.worker.json",
     "start": "next start",
     "start:web": "next start",

@@ -1,31 +1,31 @@
 import { requireOrgAdmin } from '@/lib/auth/guards'
 import { OrganizationSettingsClient } from './organization-settings-client'
-import { listMembers } from '@/app/(app)/organizations/actions'
-import { listInvitations } from '@/app/(app)/settings/invitations/actions'
-import type { OrganizationRole } from '@/lib/permissions'
+import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { findOrganizationById } from '@/lib/db/queries/organizations'
 
 export const dynamic = 'force-dynamic'
 
 export default async function OrganizationSettingsPage() {
   await requireOrgAdmin()
 
-  // Fetch current members and pending invitations
-  const [membersResult, invitationsResult] = await Promise.all([
-    listMembers(),
-    listInvitations({ status: 'PENDING' }),
-  ])
+  // Fetch current organization details
+  const currentOrgId = await getCurrentOrganizationId()
+  const organization = currentOrgId ? await findOrganizationById(currentOrgId) : null
 
-  const members = (membersResult?.data?.members || []).map(m => ({
-    ...m,
-    role: m.role as OrganizationRole,
-  }))
-  const invitations = invitationsResult?.data?.invitations || []
+  if (!organization) {
+    return (
+      <div className="w-full">
+        <div className="text-center py-8">
+          <p className="text-muted-foreground">Organization not found</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="w-full">
       <OrganizationSettingsClient
-        initialMembers={members}
-        initialInvitations={invitations}
+        initialName={organization.name}
       />
     </div>
   )

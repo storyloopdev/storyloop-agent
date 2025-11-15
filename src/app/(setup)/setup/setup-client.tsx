@@ -4,12 +4,12 @@ import { Wizard } from '@/components/onboarding/wizard'
 import { useRouter } from 'next/navigation'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-interface OnboardingClientProps {
+interface SetupClientProps {
   organizationId: string
   initialConfig: AdoConfiguration | null
 }
 
-export function OnboardingClient({ organizationId, initialConfig }: OnboardingClientProps) {
+export function SetupClient({ organizationId, initialConfig }: SetupClientProps) {
   const router = useRouter()
 
   const handleComplete = () => {

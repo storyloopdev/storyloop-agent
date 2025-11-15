@@ -3,13 +3,7 @@
 import { z } from 'zod'
 import { authAction } from '@/lib/actions'
 import { createSupabaseAdminClient } from '@/lib/supabase/server'
-import {
-  listUserOrganizations,
-  addOrganizationMember,
-  createOrganization,
-  generateUniqueSlug,
-} from '@/lib/db/queries/organizations'
-import { setCurrentOrganizationId } from '@/lib/organization/context'
+import { findUserByUsername } from '@/lib/db/queries/users'
 
 const CompleteProfileSchema = z.object({
   name: z
@@ -29,13 +23,10 @@ export const completeProfile = authAction
   .action(async ({ parsedInput: data, ctx }) => {
     const supabase = createSupabaseAdminClient()
 
-    // Check if username is taken
-    const { data: users } = await supabase.auth.admin.listUsers()
-    const existing = users.users.find(
-      (u) => u.user_metadata?.username === data.username && u.id !== ctx.userId
-    )
+    // Check if username is taken (uses paginated lookup)
+    const existing = await findUserByUsername(data.username)
 
-    if (existing) {
+    if (existing && existing.id !== ctx.userId) {
       throw new Error('Username already taken')
     }
 
@@ -52,27 +43,6 @@ export const completeProfile = authAction
       throw new Error(`Failed to update profile: ${error.message}`)
     }
 
-    // Ensure user has an organization
-    const userOrgs = await listUserOrganizations(ctx.userId)
-
-    if (userOrgs.length === 0) {
-      const orgName = `${data.name}'s Workspace`
-      const slug = await generateUniqueSlug(orgName)
-
-      const organization = await createOrganization({
-        name: orgName,
-        slug,
-        ownerId: ctx.userId,
-      })
-
-      await addOrganizationMember({
-        organizationId: organization.id,
-        userId: ctx.userId,
-        role: 'OWNER',
-      })
-
-      await setCurrentOrganizationId(organization.id)
-    }
-
     return { success: true }
   })
+

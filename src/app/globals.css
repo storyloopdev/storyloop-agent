@@ -122,4 +122,12 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* Ensure all links and buttons show pointer cursor */
+  a, button {
+    @apply cursor-pointer;
+  }
+  /* Disabled buttons should show not-allowed */
+  button:disabled {
+    @apply cursor-not-allowed;
+  }
 }

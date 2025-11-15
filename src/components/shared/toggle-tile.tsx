@@ -12,8 +12,10 @@ export function ToggleTile({ checked, title, description, className, ...props }:
   return (
     <button
       type="button"
+      role="switch"
       data-state={checked ? 'on' : 'off'}
-      aria-pressed={checked}
+      aria-checked={checked}
+      aria-label={title}
       className={cn(
         'w-full rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400',
         checked

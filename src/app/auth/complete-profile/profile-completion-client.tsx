@@ -71,9 +71,8 @@ export function ProfileCompletionClient({ user }: Props) {
           return
         }
 
-        // Success - redirect to review
-        router.push('/review')
-        router.refresh()
+        // Success - redirect to organization setup
+        router.push('/setup/organization')
       } catch (err) {
         const errorMessage = err instanceof Error
           ? err.message
@@ -88,13 +87,17 @@ export function ProfileCompletionClient({ user }: Props) {
   return (
     <div className="w-full max-w-lg">
       {/* Progress indicator */}
-      <div className="mb-8 flex items-center justify-center gap-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-sm font-medium text-white">
+      <div className="mb-8 flex items-center justify-center gap-2" role="group" aria-label="Setup progress: Step 1 of 3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-sm font-medium text-white" aria-current="step" aria-label="Step 1: Complete profile (current)">
           1
         </div>
-        <div className="h-px w-12 bg-neutral-200" />
-        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400">
+        <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
+        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 2: Organization">
           2
+        </div>
+        <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
+        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 3: Setup">
+          3
         </div>
       </div>
 
@@ -118,10 +121,10 @@ export function ProfileCompletionClient({ user }: Props) {
             {/* Full Name field */}
             <div className="space-y-2">
               <Label htmlFor="name" className="text-sm font-medium text-neutral-900">
-                Full Name
+                Full Name <span className="text-red-500" aria-label="required">*</span>
               </Label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3" aria-hidden="true">
                   <User className="h-4 w-4 text-neutral-400" />
                 </div>
                 <Input
@@ -137,9 +140,12 @@ export function ProfileCompletionClient({ user }: Props) {
                     error && 'border-red-300 focus-visible:outline-red-400'
                   )}
                   required
+                  aria-required="true"
+                  aria-invalid={!!error}
+                  aria-describedby="name-help"
                 />
               </div>
-              <p className="text-xs text-neutral-500">
+              <p id="name-help" className="text-xs text-neutral-500">
                 This is how your name will appear to others in the platform.
               </p>
             </div>
@@ -147,10 +153,10 @@ export function ProfileCompletionClient({ user }: Props) {
             {/* Username field */}
             <div className="space-y-2">
               <Label htmlFor="username" className="text-sm font-medium text-neutral-900">
-                Username
+                Username <span className="text-red-500" aria-label="required">*</span>
               </Label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3" aria-hidden="true">
                   <AtSign className="h-4 w-4 text-neutral-400" />
                 </div>
                 <Input
@@ -166,18 +172,21 @@ export function ProfileCompletionClient({ user }: Props) {
                     error && 'border-red-300 focus-visible:outline-red-400'
                   )}
                   required
+                  aria-required="true"
+                  aria-invalid={!!error}
+                  aria-describedby="username-help"
                 />
               </div>
-              <p className="text-xs text-neutral-500">
+              <p id="username-help" className="text-xs text-neutral-500">
                 Choose a unique username. Letters, numbers, underscores, and hyphens only.
               </p>
             </div>
 
             {/* Error message */}
             {error && (
-              <div className="border border-red-200 bg-red-50/50 px-4 py-3">
+              <div role="alert" aria-live="polite" className="border border-red-200 bg-red-50/50 px-4 py-3">
                 <div className="flex items-start gap-3">
-                  <div className="shrink-0 mt-0.5 text-red-700">
+                  <div className="shrink-0 mt-0.5 text-red-700" aria-hidden="true">
                     <AlertTriangle className="h-4 w-4" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -194,9 +203,9 @@ export function ProfileCompletionClient({ user }: Props) {
 
             {/* Submit button */}
             <div className="pt-2">
-              <Button 
-                type="submit" 
-                className="w-full" 
+              <Button
+                type="submit"
+                className="w-full"
                 disabled={isPending || !name.trim() || !username.trim()}
                 size="lg"
               >
@@ -206,13 +215,13 @@ export function ProfileCompletionClient({ user }: Props) {
                   </>
                 ) : (
                   <>
-                    Continue to adno
+                    Continue
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
               </Button>
               <p className="mt-3 text-center text-xs text-neutral-500">
-                You&apos;ll be able to join organizations and start reviewing work items.
+                Next: Set up your organization
               </p>
             </div>
           </div>
@@ -226,3 +235,4 @@ export function ProfileCompletionClient({ user }: Props) {
     </div>
   )
 }
+

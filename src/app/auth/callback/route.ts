@@ -68,26 +68,41 @@ export async function GET(request: Request) {
     // Get user to check if profile is complete
     const { data: { user } } = await supabase.auth.getUser()
 
+    console.log('[AuthCallback] User after code exchange:', {
+      userId: user?.id,
+      email: user?.email,
+      hasMetadata: !!user?.user_metadata,
+    })
+
     if (!user) {
-      console.error('OAuth: No user found after code exchange')
+      console.error('[AuthCallback] No user found after code exchange')
       return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
     }
 
     // Check if profile is complete (has username and name)
     const metadata = user.user_metadata
-    if (!metadata?.username || !metadata?.name) {
-      // Redirect to profile completion
-      return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
-    }
-
-    // Check if user has an organization
+    const hasProfile = metadata?.username && metadata?.name
     const userOrgs = await listUserOrganizations(user.id)
-    if (userOrgs.length === 0) {
-      // No organization - redirect to profile completion to auto-assign
-      return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
+    const hasOrganization = userOrgs.length > 0
+
+    console.log('[AuthCallback] Profile check:', {
+      hasProfile,
+      hasOrganization,
+      username: metadata?.username,
+      name: metadata?.name,
+      orgCount: userOrgs.length,
+    })
+
+    // Redirect to unified onboarding wizard
+    // The wizard will determine which step to start from based on state
+    if (!hasProfile || !hasOrganization) {
+      console.log('[AuthCallback] Redirecting to /onboarding (incomplete profile or no org)')
+      return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
     }
   }
 
-  // Profile is complete or no code, redirect to app
+  // Profile and organization complete, redirect to app
+  // Layout will handle further redirects (e.g., setup wizard for admins)
+  console.log('[AuthCallback] Redirecting to /review (profile complete)')
   return NextResponse.redirect(new URL('/review', request.url))
 }

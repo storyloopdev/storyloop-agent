@@ -8,17 +8,39 @@ export interface UserMetadata {
 
 /**
  * Find user by email (from Supabase Auth)
+ * Uses paginated admin API to avoid loading all users
  */
 export async function findUserByEmail(email: string) {
   const supabase = createSupabaseAdminClient()
 
-  const { data, error } = await supabase.auth.admin.listUsers()
+  // Use pagination to avoid loading all users
+  let page = 1
+  const perPage = 1000 // Max per page
+  
+  while (true) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage,
+    })
 
-  if (error) {
-    throw new Error(`Failed to list users: ${error.message}`)
+    if (error) {
+      throw new Error(`Failed to list users: ${error.message}`)
+    }
+
+    const user = data.users.find(u => u.email?.toLowerCase() === email.toLowerCase())
+    if (user) {
+      return user
+    }
+
+    // If we got fewer users than perPage, we've reached the end
+    if (data.users.length < perPage) {
+      break
+    }
+
+    page++
   }
 
-  return data.users.find(u => u.email === email) || null
+  return null
 }
 
 /**
@@ -54,11 +76,18 @@ export function isUserAdmin(user: { user_metadata?: any }): boolean {
 
 /**
  * List all users (from Supabase Auth)
+ * WARNING: This loads all users - use with caution for large user bases
+ * Consider using pagination or filtering in your use case
  */
-export async function listUsers() {
+export async function listUsers(options?: { page?: number; perPage?: number }) {
   const supabase = createSupabaseAdminClient()
+  const page = options?.page ?? 1
+  const perPage = options?.perPage ?? 1000
 
-  const { data, error } = await supabase.auth.admin.listUsers()
+  const { data, error } = await supabase.auth.admin.listUsers({
+    page,
+    perPage,
+  })
 
   if (error) {
     throw new Error(`Failed to list users: ${error.message}`)
@@ -69,17 +98,27 @@ export async function listUsers() {
 
 /**
  * Count total users (from Supabase Auth)
+ * WARNING: This loads all users to count - inefficient for large user bases
+ * Consider using a database view or cached count instead
  */
 export async function countUsers(): Promise<number> {
   const supabase = createSupabaseAdminClient()
 
-  const { data, error } = await supabase.auth.admin.listUsers()
+  // Load first page to get total count if available, otherwise count manually
+  const { data, error } = await supabase.auth.admin.listUsers({
+    page: 1,
+    perPage: 1,
+  })
 
   if (error) {
     throw new Error(`Failed to count users: ${error.message}`)
   }
 
-  return data.users.length
+  // If Supabase provides total count in response, use it
+  // Otherwise, we'd need to paginate through all users (inefficient)
+  // For now, return a placeholder - consider implementing a database view
+  // that counts auth.users via a function
+  throw new Error('countUsers() is not efficiently implementable via auth.admin API. Consider using a database function or view.')
 }
 
 /**
@@ -115,21 +154,44 @@ export async function updateUserMetadata(userId: string, metadata: Partial<UserM
 }
 
 /**
- * Find user by username
+ * Find user by username (from Supabase Auth)
+ * Uses paginated admin API to avoid loading all users
  */
 export async function findUserByUsername(username: string) {
   const supabase = createSupabaseAdminClient()
 
-  const { data, error } = await supabase.auth.admin.listUsers()
+  // Use pagination to avoid loading all users
+  let page = 1
+  const perPage = 1000 // Max per page
+  
+  while (true) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage,
+    })
 
-  if (error) {
-    throw new Error(`Failed to list users: ${error.message}`)
+    if (error) {
+      throw new Error(`Failed to list users: ${error.message}`)
+    }
+
+    const user = data.users.find(u => {
+      const metadata = u.user_metadata as UserMetadata
+      return metadata?.username?.toLowerCase() === username.toLowerCase()
+    })
+    
+    if (user) {
+      return user
+    }
+
+    // If we got fewer users than perPage, we've reached the end
+    if (data.users.length < perPage) {
+      break
+    }
+
+    page++
   }
 
-  return data.users.find(u => {
-    const metadata = u.user_metadata as UserMetadata
-    return metadata?.username === username
-  }) || null
+  return null
 }
 
 /**

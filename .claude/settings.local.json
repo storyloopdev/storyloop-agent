@@ -40,7 +40,11 @@
       "Bash(del \"scripts\\run-migration.ts\" \"scripts\\run-migrations.mjs\" \"run-migrations.ps1\")",
       "Bash(NUL)",
       "Bash(robocopy:*)",
-      "Bash(npx next --version)"
+      "Bash(npx next --version)",
+      "Bash(del /Q \"c:\\Users\\ryanw\\source\\repos\\adno\\src\\app\\(app)\\settings\\invitations\\actions.ts\" 2)",
+      "Bash(node -e:*)",
+      "Bash(curl -I \"https://dev.azure.com/\")",
+      "Bash(src/lib/db/database.types.ts)"
     ],
     "deny": [],
     "ask": []

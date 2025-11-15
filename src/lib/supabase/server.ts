@@ -1,14 +1,18 @@
+import 'server-only'
+
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { Database } from '@/lib/db/database.types'
 
 /**
  * Creates a Supabase client for server-side operations
  * Handles cookie management for authentication
+ * Uses anon key with RLS - respects Row Level Security policies
  */
 export async function createServerSupabaseClient() {
   const cookieStore = await cookies()
 
-  return createServerClient(
+  return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -42,9 +46,10 @@ export async function createServerSupabaseClient() {
 /**
  * Creates a Supabase admin client for privileged operations
  * Use with caution - only for server-side admin tasks
+ * Bypasses RLS - use only when necessary (writes, admin operations)
  */
 export function createAdminClient() {
-  return createServerClient(
+  return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
@@ -64,3 +69,9 @@ export function createAdminClient() {
 }
 
 export const createSupabaseAdminClient = createAdminClient
+
+/**
+ * Legacy export for backward compatibility
+ * @deprecated Use createServerSupabaseClient instead
+ */
+export const createSupabaseServerClient = createServerSupabaseClient

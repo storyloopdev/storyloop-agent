@@ -15,6 +15,18 @@ export function LoginClient() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setError(null)
+
+    // Client-side validation
+    if (!email || !email.includes('@')) {
+      setError('Please enter a valid email address')
+      return
+    }
+
+    if (!password || password.length < 6) {
+      setError('Password must be at least 6 characters')
+      return
+    }
+
     setIsLoading(true)
 
     try {
@@ -63,7 +75,7 @@ export function LoginClient() {
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
-            Email
+            Email <span className="text-red-500" aria-label="required">*</span>
           </label>
           <input
             id="email"
@@ -74,12 +86,16 @@ export function LoginClient() {
             placeholder="you@example.com"
             autoComplete="email"
             disabled={isLoading}
+            required
+            aria-required="true"
+            aria-invalid={!!error}
+            aria-describedby={error ? 'login-error' : undefined}
           />
         </div>
 
         <div>
           <label htmlFor="password" className="mb-1 block text-sm font-medium text-zinc-700">
-            Password
+            Password <span className="text-red-500" aria-label="required">*</span>
           </label>
           <input
             id="password"
@@ -90,11 +106,15 @@ export function LoginClient() {
             placeholder="••••••••"
             autoComplete="current-password"
             disabled={isLoading}
+            required
+            aria-required="true"
+            aria-invalid={!!error}
+            aria-describedby={error ? 'login-error' : undefined}
           />
         </div>
 
         {error && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <div id="login-error" role="alert" aria-live="polite" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {error}
           </div>
         )}

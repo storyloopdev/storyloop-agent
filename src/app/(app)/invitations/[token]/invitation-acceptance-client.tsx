@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/button'
 import { Alert, AlertDescription } from '@/components/alert'
 import { Loader2, AlertCircle, CheckCircle, Building2, Mail, Shield } from 'lucide-react'
-import { getInvitation, acceptInvitation } from '@/app/(app)/settings/invitations/actions'
+import { getInvitation, acceptInvitation } from '@/app/(app)/organizations/actions'
 
 interface InvitationAcceptanceClientProps {
   token: string

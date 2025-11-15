@@ -10,9 +10,18 @@ export default async function LoginPage() {
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
 
+  console.log('[LoginPage] User check:', {
+    hasUser: !!user,
+    userId: user?.id,
+    email: user?.email,
+  })
+
   if (user) {
+    console.log('[LoginPage] User authenticated - redirecting to /review')
     redirect('/review')
   }
+
+  console.log('[LoginPage] No user - showing login form')
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">

@@ -19,7 +19,6 @@ export interface AdoConfiguration {
   clarity_updated_at?: string | null
   clarity_vote_points?: number
   metadata_fields?: string[]
-  setup_complete?: boolean
   pat_token_encrypted?: string
 }
 
@@ -64,16 +63,15 @@ export async function getAdoConfiguration(organizationId: string): Promise<AdoCo
     team: org.ado_team || '',
     patToken: org.ado_pat_token_encrypted,
     pat_token_encrypted: org.ado_pat_token_encrypted,
-    lastSync: org.last_sync_at || undefined,
-    itemCount: org.last_sync_item_count || undefined,
+    lastSync: (org as any).ado_last_sync_at || undefined,
+    itemCount: (org as any).ado_last_sync_item_count || undefined,
     clarity_endpoint: org.clarity_endpoint,
     clarity_deployment: org.clarity_deployment,
     clarity_api_key_encrypted: org.clarity_api_key_encrypted,
     clarity_rules: org.clarity_rules || [],
     clarity_updated_at: org.clarity_updated_at || undefined,
     clarity_vote_points: org.clarity_vote_points || 1,
-    metadata_fields: org.metadata_fields || [],
-    setup_complete: org.setup_complete || false,
+    metadata_fields: (org as any).ado_metadata_fields || [],
   }
 }
 
@@ -94,8 +92,8 @@ export async function setAdoConfiguration(
   if (config.patToken || config.pat_token_encrypted) {
     updateData.ado_pat_token_encrypted = config.patToken || config.pat_token_encrypted
   }
-  if (config.lastSync !== undefined) updateData.last_sync_at = config.lastSync
-  if (config.itemCount !== undefined) updateData.last_sync_item_count = config.itemCount
+  if (config.lastSync !== undefined) (updateData as any).ado_last_sync_at = config.lastSync
+  if (config.itemCount !== undefined) (updateData as any).ado_last_sync_item_count = config.itemCount
   if (config.clarity_endpoint !== undefined) updateData.clarity_endpoint = config.clarity_endpoint
   if (config.clarity_deployment !== undefined) updateData.clarity_deployment = config.clarity_deployment
   if (config.clarity_api_key_encrypted !== undefined)
@@ -103,8 +101,7 @@ export async function setAdoConfiguration(
   if (config.clarity_rules !== undefined) updateData.clarity_rules = config.clarity_rules
   if (config.clarity_updated_at !== undefined) updateData.clarity_updated_at = config.clarity_updated_at
   if (config.clarity_vote_points !== undefined) updateData.clarity_vote_points = config.clarity_vote_points
-  if (config.metadata_fields !== undefined) updateData.metadata_fields = config.metadata_fields
-  if (config.setup_complete !== undefined) updateData.setup_complete = config.setup_complete
+  if (config.metadata_fields !== undefined) (updateData as any).ado_metadata_fields = config.metadata_fields
 
   const { error } = await supabase
     .from('organizations')
@@ -125,9 +122,9 @@ export async function updateLastSync(organizationId: string, itemCount: number):
   const { error } = await supabase
     .from('organizations')
     .update({
-      last_sync_at: new Date().toISOString(),
-      last_sync_item_count: itemCount,
-    })
+      ado_last_sync_at: new Date().toISOString(),
+      ado_last_sync_item_count: itemCount,
+    } as any)
     .eq('id', organizationId)
 
   if (error) {
@@ -136,27 +133,19 @@ export async function updateLastSync(organizationId: string, itemCount: number):
 }
 
 /**
- * Check if setup is complete for an organization
+ * Check if ADO is configured for an organization
  */
 export async function isSetupComplete(organizationId: string): Promise<boolean> {
-  const org = await getOrganizationSettings(organizationId)
-  return org?.setup_complete === true
+  const config = await getAdoConfiguration(organizationId)
+  return config !== null
 }
 
 /**
- * Mark setup as complete for an organization
+ * Mark setup as complete (no-op, ADO config existence indicates completion)
  */
 export async function markSetupComplete(organizationId: string): Promise<void> {
-  const supabase = createSupabaseAdminClient()
-
-  const { error } = await supabase
-    .from('organizations')
-    .update({ setup_complete: true })
-    .eq('id', organizationId)
-
-  if (error) {
-    throw new Error(`Failed to mark setup complete: ${error.message}`)
-  }
+  // No-op: Setup completion is determined by ADO configuration existence
+  // This function is kept for backward compatibility
 }
 
 /**
@@ -190,17 +179,9 @@ export async function updateSyncInfo(
 }
 
 /**
- * Clear setup completion (used by setup.service.ts)
+ * Clear setup completion (no-op, kept for backward compatibility)
  */
 export async function clearSetupComplete(configId: string): Promise<void> {
-  const supabase = createSupabaseAdminClient()
-
-  const { error } = await supabase
-    .from('organizations')
-    .update({ setup_complete: false })
-    .eq('id', configId)
-
-  if (error) {
-    throw new Error(`Failed to clear setup complete: ${error.message}`)
-  }
+  // No-op: Setup completion is determined by ADO configuration existence
+  // This function is kept for backward compatibility
 }

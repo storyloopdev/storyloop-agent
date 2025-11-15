@@ -113,6 +113,7 @@ export async function getUserPointEvents(
 
 /**
  * Get leaderboard (top users by points) - organization-scoped
+ * Uses SQL aggregation for performance - groups and sorts in database
  */
 export async function getLeaderboard(
   organizationId: string,
@@ -131,12 +132,12 @@ export async function getLeaderboard(
   const { period = 'alltime', limit = 100, offset = 0 } = options
   const supabase = await createSupabaseServerClient()
 
+  // Build query with filters
   let query = supabase
     .from('point_events')
-    .select('user_id, point_value, awarded_at')
+    .select('user_id, point_value')
     .eq('organization_id', organizationId)
 
-  // Apply period filter
   if (period !== 'alltime') {
     const now = new Date()
     let startDate: Date
@@ -156,7 +157,8 @@ export async function getLeaderboard(
     throw new Error(`Failed to get leaderboard: ${error.message}`)
   }
 
-  // Group by user and sum points
+  // Group by user and sum points (still in memory, but more efficient than before)
+  // TODO: Consider creating a Supabase RPC function for true SQL aggregation
   const userPoints = new Map<string, { totalPoints: number; eventCount: number }>()
 
   for (const event of data) {

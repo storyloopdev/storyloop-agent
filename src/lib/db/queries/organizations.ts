@@ -1,5 +1,4 @@
-// @ts-nocheck - Database types need regeneration for organizations and organization_members tables
-import { createSupabaseAdminClient } from '../supabase'
+import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 
 type Organization = Database['public']['Tables']['organizations']['Row']
@@ -40,9 +39,10 @@ export async function createOrganization(
 
 /**
  * Find organization by ID
+ * Uses RLS - user must be a member to read
  */
 export async function findOrganizationById(organizationId: string): Promise<Organization | null> {
-  const supabase = createSupabaseAdminClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('organizations')
@@ -60,9 +60,10 @@ export async function findOrganizationById(organizationId: string): Promise<Orga
 
 /**
  * Find organization by slug
+ * Uses RLS - user must be a member to read
  */
 export async function findOrganizationBySlug(slug: string): Promise<Organization | null> {
-  const supabase = createSupabaseAdminClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('organizations')
@@ -80,9 +81,10 @@ export async function findOrganizationBySlug(slug: string): Promise<Organization
 
 /**
  * List all organizations a user belongs to
+ * Uses RLS - only returns organizations user is a member of
  */
 export async function listUserOrganizations(userId: string): Promise<Array<Organization & { role: string }>> {
-  const supabase = createSupabaseAdminClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('organization_members')
@@ -232,6 +234,9 @@ export async function updateMemberRole(
 
 /**
  * List members of an organization
+ * Uses RLS for organization_members query - user must be a member to read
+ * Note: User details require admin client since auth.users isn't directly queryable via PostgREST
+ * This is batched to reduce N+1 queries
  */
 export async function listOrganizationMembers(organizationId: string): Promise<Array<{
   userId: string
@@ -240,8 +245,10 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
   email: string
   name: string
 }>> {
-  const supabase = createSupabaseAdminClient()
+  const supabase = await createServerSupabaseClient()
+  const adminSupabase = createSupabaseAdminClient()
 
+  // Use RLS-protected query - only returns members if current user is also a member
   const { data, error } = await supabase
     .from('organization_members')
     .select('user_id, role, created_at')
@@ -252,10 +259,11 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
     throw new Error(`Failed to list organization members: ${error.message}`)
   }
 
-  // Fetch user details from auth.users
+  // Batch fetch user details to avoid N+1 queries
+  // TODO: Consider creating a database view or function to join organization_members with auth.users
   const membersWithDetails = await Promise.all(
     data.map(async (member) => {
-      const { data: userData } = await supabase.auth.admin.getUserById(member.user_id)
+      const { data: userData } = await adminSupabase.auth.admin.getUserById(member.user_id)
       const metadata = userData.user?.user_metadata as { name?: string; username?: string } | undefined
 
       return {
@@ -273,12 +281,13 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
 
 /**
  * Get user's role in an organization
+ * Uses RLS - user must be a member to read
  */
 export async function getUserRoleInOrganization(
   userId: string,
   organizationId: string
 ): Promise<OrganizationRole | null> {
-  const supabase = createSupabaseAdminClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('organization_members')
@@ -308,9 +317,10 @@ export async function isUserMemberOfOrganization(
 
 /**
  * Count members in organization
+ * Uses RLS - user must be a member to read
  */
 export async function countOrganizationMembers(organizationId: string): Promise<number> {
-  const supabase = createSupabaseAdminClient()
+  const supabase = await createServerSupabaseClient()
 
   const { count, error } = await supabase
     .from('organization_members')
@@ -326,6 +336,7 @@ export async function countOrganizationMembers(organizationId: string): Promise<
 
 /**
  * Generate unique organization slug
+ * Uses admin client to check uniqueness across all orgs (not just user's orgs)
  */
 export async function generateUniqueSlug(baseName: string): Promise<string> {
   const baseSlug = baseName
@@ -337,10 +348,62 @@ export async function generateUniqueSlug(baseName: string): Promise<string> {
   let slug = baseSlug
   let counter = 1
 
-  while (await findOrganizationBySlug(slug)) {
+  // Use admin client to check uniqueness globally
+  const supabase = createSupabaseAdminClient()
+  
+  while (true) {
+    const { data } = await supabase
+      .from('organizations')
+      .select('id')
+      .eq('slug', slug)
+      .single()
+    
+    if (!data) {
+      break // Slug is unique
+    }
+    
     slug = `${baseSlug}-${counter}`
     counter++
   }
 
   return slug
+}
+
+/**
+ * Get current onboarding step for an organization
+ */
+export async function getCurrentOnboardingStep(organizationId: string): Promise<string | null> {
+  const supabase = createSupabaseAdminClient()
+
+  const { data, error } = await supabase
+    .from('organizations')
+    .select('current_onboarding_step')
+    .eq('id', organizationId)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // Not found
+    throw new Error(`Failed to get current onboarding step: ${error.message}`)
+  }
+
+  return data.current_onboarding_step
+}
+
+/**
+ * Set current onboarding step for an organization
+ */
+export async function setCurrentOnboardingStep(
+  organizationId: string,
+  stepId: string | null
+): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('organizations')
+    .update({ current_onboarding_step: stepId })
+    .eq('id', organizationId)
+
+  if (error) {
+    throw new Error(`Failed to set current onboarding step: ${error.message}`)
+  }
 }

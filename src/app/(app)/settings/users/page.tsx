@@ -1,26 +1,28 @@
 import { requireOrgAdmin } from '@/lib/auth/guards'
-import UsersTab from '../tabs/users-tab'
-import { listUsers } from '../actions'
+import { UsersClient } from './users-client'
+import { listMembers } from '@/app/(app)/organizations/actions'
+import type { OrganizationRole } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function UsersPage() {
-  await requireOrgAdmin()
+  const session = await requireOrgAdmin()
 
-  const result = await listUsers()
+  // Fetch current members
+  const membersResult = await listMembers()
+  const members = (membersResult?.data?.members || []).map(m => ({
+    ...m,
+    role: m.role as OrganizationRole,
+  }))
 
   return (
-    <section>
-      <div className="w-full space-y-8">
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-neutral-900">User Management</h1>
-          <p className="text-sm text-neutral-500">
-            Create and manage users who can access the workspace.
-          </p>
-        </header>
-
-        <UsersTab users={result.data?.users ?? []} />
-      </div>
-    </section>
+    <div className="w-full">
+      <UsersClient 
+        initialMembers={members}
+        currentUserId={session.userId}
+        currentUserRole={session.organizationRole!}
+      />
+    </div>
   )
 }
+

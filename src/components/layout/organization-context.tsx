@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAction } from 'next-safe-action/hooks'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,33 +40,35 @@ export function OrganizationContext({
 }: OrganizationContextProps) {
   const [open, setOpen] = useState(false)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  const [isPending, startTransition] = useTransition()
   const router = useRouter()
 
-  const handleSwitch = async (organizationId: string) => {
+  const { execute: executeSwitchOrg, status: switchStatus } = useAction(switchOrganization, {
+    onSuccess: () => {
+      setOpen(false)
+      router.refresh()
+    },
+  })
+
+  const { execute: executeCreateOrg, status: createStatus } = useAction(createOrganizationAction, {
+    onSuccess: () => {
+      setCreateDialogOpen(false)
+      router.refresh()
+    },
+  })
+
+  const handleSwitch = (organizationId: string) => {
     if (organizationId === currentOrganizationId) {
       setOpen(false)
       return
     }
-
-    startTransition(async () => {
-      try {
-        await switchOrganization({ organizationId })
-        setOpen(false)
-        router.refresh()
-      } catch (error) {
-        console.error('Failed to switch organization:', error)
-      }
-    })
+    executeSwitchOrg({ organizationId })
   }
 
-  const handleCreateOrganization = async (name: string) => {
-    const result = await createOrganizationAction({ name })
-    if (result?.data) {
-      setCreateDialogOpen(false)
-      router.refresh()
-    }
+  const handleCreateOrganization = (name: string) => {
+    executeCreateOrg({ name })
   }
+  
+  const isPending = switchStatus === 'executing' || createStatus === 'executing'
 
   return (
     <>

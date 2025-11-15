@@ -73,9 +73,10 @@ export async function proxy(request: NextRequest) {
   const isPublicRoute = publicRoutes.some(route => path.startsWith(route))
 
   if (isPublicRoute) {
-    // If logged in and trying to access login, redirect to review
+    // If logged in and trying to access login, redirect to onboarding or review
     if (user && path.startsWith('/login')) {
-      return NextResponse.redirect(new URL('/review', request.url))
+      // Check if user needs onboarding (will be handled by onboarding page)
+      return NextResponse.redirect(new URL('/onboarding', request.url))
     }
     return response
   }

@@ -56,6 +56,8 @@ export async function fetchWorkItemsFromADO(config: ADOConfig): Promise<ADOWorkI
         headers: {
           Authorization: `Basic ${auth}`,
           'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-TFS-FedAuthRedirect': 'Suppress',
         },
         body: JSON.stringify({
           query: `
@@ -100,6 +102,8 @@ export async function fetchWorkItemsFromADO(config: ADOConfig): Promise<ADOWorkI
           headers: {
             Authorization: `Basic ${auth}`,
             'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-TFS-FedAuthRedirect': 'Suppress',
           },
           body: JSON.stringify({
             ids: batchIds,

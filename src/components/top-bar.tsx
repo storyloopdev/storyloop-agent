@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { TrophyIcon, LogOutIcon } from 'lucide-react'
+import { useAction } from 'next-safe-action/hooks'
 import { cn } from '@shared/utils'
-import { Button } from '@/components/button'
 import { getUserPoints } from '@/app/(app)/actions'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 import { OrgPermissions, type OrganizationRole } from '@/lib/permissions'
@@ -22,45 +22,68 @@ interface TopBarProps {
     name: string
     slug: string
   }
-  userOrganizationRole: OrganizationRole | null
+  userOrganizationRole?: OrganizationRole | null
 }
 
-export function TopBar({ organizations = [], currentOrganization, userOrganizationRole }: TopBarProps) {
+export function TopBar({
+  organizations = [],
+  currentOrganization,
+  userOrganizationRole = null
+}: TopBarProps) {
   const canViewSettings = OrgPermissions.canViewSettings(userOrganizationRole)
   const pathname = usePathname()
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
-  const [totalPoints, setTotalPoints] = useState<number | null>(null)
   const supabase = createBrowserSupabaseClient()
+  
+  const { execute: executeGetPoints, result: pointsResult } = useAction(getUserPoints)
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    const getUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
       setUser(user)
       if (user) {
-        getUserPoints().then((response) => {
-          if (response?.data) {
-            setTotalPoints(response.data.totalPoints)
-          }
-        })
+        executeGetPoints()
+      }
+    }
+    
+    getUser()
+    
+    // Listen for auth state changes to refresh user
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+      if (session?.user) {
+        executeGetPoints()
       }
     })
-  }, [])
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [supabase.auth, executeGetPoints])
+  
+  const totalPoints = pointsResult?.data?.totalPoints ?? null
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-6">
-          <Link href="/review" className="text-xl font-bold text-zinc-900 hover:text-zinc-700">
-            adno
+    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="mx-auto flex h-14 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
+        <div className="mr-4 flex items-center gap-6">
+          <Link 
+            href="/review" 
+            className="flex items-center gap-2 font-semibold text-foreground hover:opacity-80 transition-opacity"
+          >
+            <span className="text-lg">adno</span>
           </Link>
-          <nav className="hidden sm:flex items-center gap-4">
+          <nav className="hidden items-center gap-1 sm:flex">
             <Link
               href="/review"
               className={cn(
-                'text-sm font-medium transition-colors hover:text-zinc-900',
+                'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
                 pathname.startsWith('/review')
-                  ? 'text-zinc-900'
-                  : 'text-zinc-600'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
               )}
             >
               Review
@@ -68,10 +91,10 @@ export function TopBar({ organizations = [], currentOrganization, userOrganizati
             <Link
               href="/leaderboard"
               className={cn(
-                'text-sm font-medium transition-colors hover:text-zinc-900',
+                'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
                 pathname.startsWith('/leaderboard')
-                  ? 'text-zinc-900'
-                  : 'text-zinc-600'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
               )}
             >
               Leaderboard
@@ -80,10 +103,10 @@ export function TopBar({ organizations = [], currentOrganization, userOrganizati
               <Link
                 href="/settings"
                 className={cn(
-                  'text-sm font-medium transition-colors hover:text-zinc-900',
+                  'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
                   pathname.startsWith('/settings')
-                    ? 'text-zinc-900'
-                    : 'text-zinc-600'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                 )}
               >
                 Settings
@@ -91,31 +114,40 @@ export function TopBar({ organizations = [], currentOrganization, userOrganizati
             )}
           </nav>
         </div>
-        {user && (
-          <div className="flex items-center gap-3">
-            {totalPoints !== null && (
-              <div className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900">
-                <TrophyIcon className="h-4 w-4" />
-                <span>{totalPoints.toLocaleString()}</span>
-              </div>
-            )}
-            <span className="hidden text-sm text-zinc-600 sm:block">
-              {user.user_metadata?.name || user.email}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={async () => {
-                await supabase.auth.signOut()
-                router.push('/login')
-              }}
-              className="gap-2"
-            >
-              <LogOutIcon className="h-4 w-4" />
-              <span className="hidden sm:inline">Sign out</span>
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-1 items-center justify-end gap-3">
+          {user && (
+            <>
+              {totalPoints !== null && (
+                <div className="hidden items-center gap-1.5 text-sm text-muted-foreground sm:flex">
+                  <TrophyIcon className="h-4 w-4 text-amber-600" />
+                  <span className="font-medium tabular-nums text-foreground">{totalPoints.toLocaleString()}</span>
+                </div>
+              )}
+              {(user.user_metadata?.username || user.user_metadata?.name) && (
+                <div className="hidden items-center gap-1 text-sm text-muted-foreground sm:flex">
+                  {user.user_metadata?.username ? (
+                    <>
+                      <span>@</span>
+                      <span className="font-medium text-foreground">{user.user_metadata.username}</span>
+                    </>
+                  ) : (
+                    <span className="font-medium text-foreground">{user.user_metadata?.name}</span>
+                  )}
+                </div>
+              )}
+              <button
+                onClick={async () => {
+                  await supabase.auth.signOut()
+                  router.push('/login')
+                }}
+                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-9 w-9"
+                title="Sign out"
+              >
+                <LogOutIcon className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </header>
   )

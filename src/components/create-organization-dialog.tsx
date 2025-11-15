@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAction } from 'next-safe-action/hooks'
 import {
   Dialog,
   DialogContent,
@@ -15,11 +16,12 @@ import { Input } from '@/components/input'
 import { Label } from '@/components/label'
 import { Alert, AlertDescription } from '@/components/alert'
 import { AlertCircle } from 'lucide-react'
+import { createOrganizationAction } from '@/app/(app)/organizations/actions'
 
 interface CreateOrganizationDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreateOrganization: (name: string) => Promise<void>
+  onCreateOrganization: (name: string) => void
 }
 
 export function CreateOrganizationDialog({
@@ -28,39 +30,36 @@ export function CreateOrganizationDialog({
   onCreateOrganization,
 }: CreateOrganizationDialogProps) {
   const [name, setName] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
   const router = useRouter()
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const { execute, status, result } = useAction(createOrganizationAction, {
+    onSuccess: () => {
+      setName('')
+      onOpenChange(false)
+      onCreateOrganization(name.trim())
+      router.refresh()
+    },
+  })
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setError(null)
 
     if (!name.trim()) {
-      setError('Organization name is required')
       return
     }
 
     if (name.length < 2) {
-      setError('Organization name must be at least 2 characters')
       return
     }
 
-    startTransition(async () => {
-      try {
-        await onCreateOrganization(name.trim())
-        setName('')
-        onOpenChange(false)
-        router.refresh()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to create organization')
-      }
-    })
+    execute({ name: name.trim() })
   }
+  
+  const isPending = status === 'executing'
+  const error = result?.serverError || (result?.validationErrors?.name as string[] | undefined)?.[0]
 
   const handleCancel = () => {
     setName('')
-    setError(null)
     onOpenChange(false)
   }
 
@@ -73,10 +72,12 @@ export function CreateOrganizationDialog({
             Create a new organization to collaborate with your team.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="name">Organization name</Label>
+              <Label htmlFor="name">
+                Organization name <span className="text-red-500" aria-label="required">*</span>
+              </Label>
               <Input
                 id="name"
                 placeholder="Acme Inc."
@@ -84,14 +85,18 @@ export function CreateOrganizationDialog({
                 onChange={(e) => setName(e.target.value)}
                 disabled={isPending}
                 autoFocus
+                required
+                aria-required="true"
+                aria-invalid={!!error}
+                aria-describedby={error ? 'org-error' : 'org-help'}
               />
-              <p className="text-sm text-muted-foreground">
+              <p id="org-help" className="text-sm text-muted-foreground">
                 A unique URL will be generated from this name.
               </p>
             </div>
             {error && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
+              <Alert id="org-error" variant="destructive" role="alert" aria-live="polite">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}

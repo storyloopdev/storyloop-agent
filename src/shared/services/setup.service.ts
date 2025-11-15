@@ -28,29 +28,91 @@ export class SetupService {
   }): Promise<{ success: boolean; error?: string }> {
     try {
       const auth = Buffer.from(`:${config.patToken}`).toString('base64')
-      const response = await fetch(
-        `https://dev.azure.com/${config.organization}/_apis/projects/${config.project}?api-version=7.1`,
-        {
-          headers: {
-            Authorization: `Basic ${auth}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          return { success: false, error: 'Invalid PAT token or insufficient permissions' }
+      // First, validate the PAT token using the connectionData endpoint
+      // This endpoint returns proper JSON errors instead of HTML redirects
+      const connectionUrl = `https://dev.azure.com/${config.organization}/_apis/connectionData`
+
+      const connectionResponse = await fetch(connectionUrl, {
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-TFS-FedAuthRedirect': 'Suppress',
+        },
+      })
+
+      // Check for authentication failures
+      if (connectionResponse.status === 401 || connectionResponse.status === 403) {
+        return { success: false, error: 'Invalid PAT token or insufficient permissions' }
+      }
+
+      if (connectionResponse.status !== 200) {
+        // Try to parse JSON error response
+        let errorMessage = 'Authentication failed'
+        try {
+          const errorJson = await connectionResponse.json()
+
+          // Azure DevOps returns errors in this format:
+          // { "$id": "1", "message": "TF400813: ...", ... }
+          if (errorJson.message) {
+            errorMessage = errorJson.message
+          } else if (errorJson.error?.message) {
+            errorMessage = errorJson.error.message
+          } else if (typeof errorJson === 'string') {
+            errorMessage = errorJson
+          } else {
+            errorMessage = `Authentication failed (${connectionResponse.status})`
+          }
+        } catch (e) {
+          errorMessage = `Authentication failed (${connectionResponse.status}: ${connectionResponse.statusText})`
         }
-        if (response.status === 404) {
-          return { success: false, error: 'Project not found. Check organization and project names.' }
+
+        return { success: false, error: errorMessage }
+      }
+
+      // PAT is valid, now verify the project exists
+      const projectUrl = `https://dev.azure.com/${config.organization}/_apis/projects/${config.project}`
+
+      const projectResponse = await fetch(projectUrl, {
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-TFS-FedAuthRedirect': 'Suppress',
+        },
+      })
+
+      if (projectResponse.status === 404) {
+        return { success: false, error: 'Project not found. Check organization and project names.' }
+      }
+
+      if (projectResponse.status !== 200) {
+        // Try to parse JSON error response
+        let errorMessage = 'Failed to access project'
+        try {
+          const errorJson = await projectResponse.json()
+
+          // Azure DevOps returns errors in this format:
+          // { "$id": "1", "message": "TF400813: ...", ... }
+          if (errorJson.message) {
+            errorMessage = errorJson.message
+          } else if (errorJson.error?.message) {
+            errorMessage = errorJson.error.message
+          } else if (typeof errorJson === 'string') {
+            errorMessage = errorJson
+          } else {
+            errorMessage = `Failed to access project (${projectResponse.status})`
+          }
+        } catch (e) {
+          errorMessage = `Failed to access project (${projectResponse.status}: ${projectResponse.statusText})`
         }
-        return { success: false, error: `Connection failed: ${response.statusText}` }
+
+        return { success: false, error: errorMessage }
       }
 
       return { success: true }
     } catch (error) {
-      console.error('Connection test error:', error)
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Network error',
@@ -60,10 +122,28 @@ export class SetupService {
 
   /**
    * Checks if Azure DevOps is configured for an organization
+   *
+   * ADO is considered configured if:
+   * - Organization name exists
+   * - Project name exists
+   * - PAT token is encrypted and stored
    */
   async isADOConfigured(organizationId: string): Promise<boolean> {
     const config = await getAdoConfiguration(organizationId)
-    return Boolean(config?.setup_complete)
+    const isConfigured = Boolean(
+      config?.organization &&
+      config?.project &&
+      config?.pat_token_encrypted
+    )
+    console.log('[SetupService] isADOConfigured check:', {
+      organizationId,
+      hasConfig: !!config,
+      organization: config?.organization,
+      project: config?.project,
+      hasPAT: !!config?.pat_token_encrypted,
+      result: isConfigured,
+    })
+    return isConfigured
   }
 
   /**
