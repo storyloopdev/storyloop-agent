@@ -6,14 +6,15 @@ import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 interface OnboardingClientProps {
   initialStepId?: string
-  organizationId: string
+  workspaceId: string
   initialConfig?: AdoConfiguration | null
 }
 
-export function OnboardingClient({ initialStepId, organizationId, initialConfig }: OnboardingClientProps) {
+export function OnboardingClient({ initialStepId, workspaceId, initialConfig }: OnboardingClientProps) {
+  const actualWorkspaceId = workspaceId
   console.log('[OnboardingClient] ===== RENDER =====', {
     initialStepId,
-    organizationId,
+    workspaceId,
     hasConfig: !!initialConfig,
     timestamp: new Date().toISOString(),
   })
@@ -29,7 +30,7 @@ export function OnboardingClient({ initialStepId, organizationId, initialConfig 
 
   return (
     <Wizard
-      organizationId={organizationId}
+      workspaceId={actualWorkspaceId}
       initialStepId={initialStepId}
       initialConfig={initialConfig}
       onComplete={handleComplete}

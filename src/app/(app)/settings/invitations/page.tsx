@@ -1,11 +1,11 @@
-import { requireOrgAdmin } from '@/lib/auth/guards'
+import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { InvitationsClient } from './invitations-client'
-import { listInvitations } from '@/app/(app)/organizations/actions'
+import { listInvitations } from '@/app/(app)/workspaces/actions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function InvitationsPage() {
-  await requireOrgAdmin()
+  await requireWorkspaceAdmin()
 
   // Fetch pending invitations
   const invitationsResult = await listInvitations({ status: 'PENDING' })

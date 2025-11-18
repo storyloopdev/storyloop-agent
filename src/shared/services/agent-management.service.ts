@@ -140,19 +140,19 @@ export class AgentManagementService {
 
 
   /**
-   * Trigger a manual job run for an agent type (organization-scoped)
+   * Trigger a manual job run for an agent type (workspace-scoped)
    */
   async triggerAgentRun(
     type: AgentType,
-    organizationId: string,
+    workspaceId: string,
     payload?: Record<string, unknown>,
   ) {
     const jobType = type as unknown as BackgroundJobType
 
     const job = await enqueueJob({
-      jobType,
-      payload: payload ?? undefined,
-      organizationId,
+      jobType: jobType as any, // Type assertion for dynamic agent triggering
+      payload: payload as any,
+      workspaceId,
     })
 
     if (!job) {

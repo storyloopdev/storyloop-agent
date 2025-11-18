@@ -16,7 +16,7 @@ export function getInvitationEmailHtml(name: string, inviteLink: string): string
         <div class="container">
           <h1>You're invited to join adno!</h1>
           <p>Hi ${name},</p>
-          <p>An administrator has invited you to join their adno organization. Click the button below to view your invitation and create your account:</p>
+          <p>An administrator has invited you to join their adno workspace. Click the button below to view your invitation and create your account:</p>
           <a href="${inviteLink}" class="button">View Invitation & Join</a>
           <div class="info-box">
             <strong>What happens next?</strong>
@@ -24,7 +24,7 @@ export function getInvitationEmailHtml(name: string, inviteLink: string): string
               <li>Click the link above to view your invitation details</li>
               <li>Sign in with GitHub or Microsoft (or create an account)</li>
               <li>Complete your profile setup</li>
-              <li>You'll be automatically added to the organization</li>
+              <li>You'll be automatically added to the workspace</li>
             </ul>
           </div>
           <p>Or copy and paste this link into your browser:</p>

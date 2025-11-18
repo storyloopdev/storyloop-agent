@@ -1,25 +1,25 @@
 'use server'
 
 import { z } from 'zod'
-import { publicAction, authAction, authActionWithOrg, adminAction } from '@/lib/actions'
+import { publicAction, authAction, authActionWithWorkspace, adminAction } from '@/lib/actions'
 import {
-  createOrganization,
-  listUserOrganizations,
-  updateOrganization,
-  addOrganizationMember,
-  removeOrganizationMember,
+  createWorkspace,
+  listUserWorkspaces,
+  updateWorkspace,
+  addWorkspaceMember,
+  removeWorkspaceMember,
   updateMemberRole,
-  listOrganizationMembers,
-  getUserRoleInOrganization,
-  countOrganizationMembers,
+  listWorkspaceMembers,
+  getUserRoleInWorkspace,
+  countWorkspaceMembers,
   generateUniqueSlug,
-  findOrganizationById,
-  setCurrentOnboardingStep,
-} from '@/lib/db/queries/organizations'
+  findWorkspaceById,
+} from '@/lib/db/queries/workspaces'
+import { setCurrentOnboardingStep } from '@/lib/db/queries/onboarding'
 import {
   createInvitation,
   findInvitationByToken,
-  listInvitationsByOrganization,
+  listInvitationsByWorkspace,
   revokeInvitation,
   acceptInvitation as acceptInvitationQuery,
   isInvitationValid,
@@ -27,114 +27,114 @@ import {
 } from '@/lib/db/queries/invitations'
 import { InvitationStatus } from '@/lib/types/invitation'
 import { findUserByEmail } from '@/lib/db/queries/users'
-import { setCurrentOrganizationId } from '@/lib/organization/context'
+import { setCurrentWorkspaceId } from '@/lib/workspace/context'
 
 /**
- * Create a new organization
- * Authenticated action - any user can create an organization
+ * Create a new workspace
+ * Authenticated action - any user can create an workspace
  */
-const CreateOrganizationSchema = z.object({
-  name: z.string().min(2, 'Organization name must be at least 2 characters').max(100),
+const CreateWorkspaceSchema = z.object({
+  name: z.string().min(2, 'workspace name must be at least 2 characters').max(100),
 })
 
-export const createOrganizationAction = authAction
-  .schema(CreateOrganizationSchema)
+export const createWorkspaceAction = authAction
+  .schema(CreateWorkspaceSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Generate unique slug from name
     const slug = await generateUniqueSlug(data.name)
 
-    // Create organization
-    const organization = await createOrganization({
+    // Create workspace
+    const workspace = await createWorkspace({
       name: data.name,
       slug,
       ownerId: ctx.userId,
     })
 
     // Add creator as OWNER
-    await addOrganizationMember({
-      organizationId: organization.id,
+    await addWorkspaceMember({
+      workspaceId: workspace.id,
       userId: ctx.userId,
       role: 'OWNER',
     })
 
-    // Set as current organization
-    await setCurrentOrganizationId(organization.id)
+    // Set as current workspace
+    await setCurrentWorkspaceId(workspace.id)
 
     return {
       success: true,
-      organization: {
-        id: organization.id,
-        name: organization.name,
-        slug: organization.slug,
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
       },
     }
   })
 
 /**
- * List all organizations for current user
- * Authenticated action (no org context required - used in layout)
+ * List all workspaces for current user
+ * Authenticated action (no workspace context required - used in layout)
  */
-export const listMyOrganizations = authAction.action(async ({ ctx }) => {
-  const organizations = await listUserOrganizations(ctx.userId)
+export const listMyWorkspaces = authAction.action(async ({ ctx }) => {
+  const workspaces = await listUserWorkspaces(ctx.userId)
 
   return {
-    organizations: organizations.map((org) => ({
-      id: org.id,
-      name: org.name,
-      slug: org.slug,
-      role: org.role,
-      createdAt: org.created_at,
+    workspaces: workspaces.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      role: workspace.role,
+      createdAt: workspace.created_at,
     })),
   }
 })
 
 /**
- * Switch to a different organization
- * Authenticated action (does NOT require existing org context - allows recovery)
+ * Switch to a different workspace
+ * Authenticated action (does NOT require existing workspace context - allows recovery)
  */
-const SwitchOrganizationSchema = z.object({
-  organizationId: z.string(),
+const SwitchWorkspaceSchema = z.object({
+  workspaceId: z.string(),
 })
 
-export const switchOrganization = authAction
-  .schema(SwitchOrganizationSchema)
+export const switchWorkspace = authAction
+  .schema(SwitchWorkspaceSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    // Verify user is a member of this organization
-    const role = await getUserRoleInOrganization(ctx.userId, data.organizationId)
+    // Verify user is a member of this workspace
+    const role = await getUserRoleInWorkspace(ctx.userId, data.workspaceId)
     if (!role) {
-      throw new Error('You are not a member of this organization')
+      throw new Error('You are not a member of this workspace')
     }
 
-    // Set as current organization
-    await setCurrentOrganizationId(data.organizationId)
+    // Set as current workspace
+    await setCurrentWorkspaceId(data.workspaceId)
 
-    const organization = await findOrganizationById(data.organizationId)
+    const workspace = await findWorkspaceById(data.workspaceId)
 
     return {
       success: true,
-      organization: {
-        id: organization!.id,
-        name: organization!.name,
-        slug: organization!.slug,
+      workspace: {
+        id: workspace!.id,
+        name: workspace!.name,
+        slug: workspace!.slug,
       },
     }
   })
 
 /**
- * Update organization details
+ * Update workspace details
  * Requires ADMIN or OWNER role
  */
-const UpdateOrganizationSchema = z.object({
+const updateWorkspaceSchema = z.object({
   name: z.string().min(2).max(100).optional(),
 })
 
-export const updateOrganizationAction = authActionWithOrg
-  .schema(UpdateOrganizationSchema)
+export const updateWorkspaceAction = authActionWithWorkspace
+  .schema(updateWorkspaceSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if user is admin or owner
-    const role = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
+    const role = await getUserRoleInWorkspace(ctx.userId, ctx.workspaceId)
     if (role !== 'ADMIN' && role !== 'OWNER') {
-      throw new Error('Only admins and owners can update organization details')
+      throw new Error('Only admins and owners can update workspace details')
     }
 
     // Generate new slug if name is changing
@@ -143,27 +143,27 @@ export const updateOrganizationAction = authActionWithOrg
       slug = await generateUniqueSlug(data.name)
     }
 
-    const organization = await updateOrganization(ctx.organizationId, {
+    const workspace = await updateWorkspace(ctx.workspaceId, {
       name: data.name,
       slug,
     })
 
     return {
       success: true,
-      organization: {
-        id: organization.id,
-        name: organization.name,
-        slug: organization.slug,
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
       },
     }
   })
 
 /**
- * List members of current organization
+ * List members of current workspace
  * Authenticated action (all members can see member list)
  */
-export const listMembers = authActionWithOrg.action(async ({ ctx }) => {
-  const members = await listOrganizationMembers(ctx.organizationId)
+export const listMembers = authActionWithWorkspace.action(async ({ ctx }) => {
+  const members = await listWorkspaceMembers(ctx.workspaceId)
 
   return {
     members: members.map((member) => ({
@@ -185,11 +185,11 @@ const UpdateMemberRoleSchema = z.object({
   role: z.enum(['MEMBER', 'ADMIN']),
 })
 
-export const updateMemberRoleAction = authActionWithOrg
+export const updateMemberRoleAction = authActionWithWorkspace
   .schema(UpdateMemberRoleSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if current user is admin or owner
-    const currentUserRole = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
+    const currentUserRole = await getUserRoleInWorkspace(ctx.userId, ctx.workspaceId)
     if (currentUserRole !== 'ADMIN' && currentUserRole !== 'OWNER') {
       throw new Error('Only admins and owners can update member roles')
     }
@@ -200,12 +200,12 @@ export const updateMemberRoleAction = authActionWithOrg
     }
 
     // Prevent changing owner role
-    const targetUserRole = await getUserRoleInOrganization(data.userId, ctx.organizationId)
+    const targetUserRole = await getUserRoleInWorkspace(data.userId, ctx.workspaceId)
     if (targetUserRole === 'OWNER') {
       throw new Error('Cannot change the role of an owner')
     }
 
-    await updateMemberRole(ctx.organizationId, data.userId, data.role)
+    await updateMemberRole(ctx.workspaceId, data.userId, data.role)
 
     return {
       success: true,
@@ -214,34 +214,34 @@ export const updateMemberRoleAction = authActionWithOrg
   })
 
 /**
- * Remove member from organization
+ * Remove member from workspace
  * Requires ADMIN or OWNER role
  */
 const RemoveMemberSchema = z.object({
   userId: z.string(),
 })
 
-export const removeMemberAction = authActionWithOrg
+export const removeMemberAction = authActionWithWorkspace
   .schema(RemoveMemberSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if current user is admin or owner
-    const currentUserRole = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
+    const currentUserRole = await getUserRoleInWorkspace(ctx.userId, ctx.workspaceId)
     if (currentUserRole !== 'ADMIN' && currentUserRole !== 'OWNER') {
       throw new Error('Only admins and owners can remove members')
     }
 
     // Prevent removing yourself
     if (data.userId === ctx.userId) {
-      throw new Error('You cannot remove yourself from the organization')
+      throw new Error('You cannot remove yourself from the workspace')
     }
 
     // Prevent removing owner
-    const targetUserRole = await getUserRoleInOrganization(data.userId, ctx.organizationId)
+    const targetUserRole = await getUserRoleInWorkspace(data.userId, ctx.workspaceId)
     if (targetUserRole === 'OWNER') {
-      throw new Error('Cannot remove an owner from the organization')
+      throw new Error('Cannot remove an owner from the workspace')
     }
 
-    await removeOrganizationMember(ctx.organizationId, data.userId)
+    await removeWorkspaceMember(ctx.workspaceId, data.userId)
 
     return {
       success: true,
@@ -250,34 +250,34 @@ export const removeMemberAction = authActionWithOrg
   })
 
 /**
- * Leave organization
+ * Leave workspace
  * Authenticated action
  */
-export const leaveOrganization = authActionWithOrg.action(async ({ ctx }) => {
-  const { OrgPermissions } = await import('@/lib/permissions')
+export const leaveWorkspace = authActionWithWorkspace.action(async ({ ctx }) => {
+  const { WorkspacePermissions } = await import('@/lib/permissions')
 
   // Check user's role
-  const role = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
-  if (OrgPermissions.isOwner(role)) {
+  const role = await getUserRoleInWorkspace(ctx.userId, ctx.workspaceId)
+  if (WorkspacePermissions.isOwner(role)) {
     // Check if there are other members
-    const memberCount = await countOrganizationMembers(ctx.organizationId)
+    const memberCount = await countWorkspaceMembers(ctx.workspaceId)
     if (memberCount > 1) {
-      throw new Error('You must transfer ownership before leaving the organization')
+      throw new Error('You must transfer ownership before leaving the workspace')
     }
-    // If owner is the only member, they can leave (organization will be deleted by cascade)
+    // If owner is the only member, they can leave (workspace will be deleted by cascade)
   }
 
-  await removeOrganizationMember(ctx.organizationId, ctx.userId)
+  await removeWorkspaceMember(ctx.workspaceId, ctx.userId)
 
-  // Get user's other organizations to switch to
-  const organizations = await listUserOrganizations(ctx.userId)
-  if (organizations.length > 0) {
-    await setCurrentOrganizationId(organizations[0].id)
+  // Get user's other workspaces to switch to
+  const workspaces = await listUserWorkspaces(ctx.userId)
+  if (workspaces.length > 0) {
+    await setCurrentWorkspaceId(workspaces[0].id)
   }
 
   return {
     success: true,
-    message: 'You have left the organization',
+    message: 'You have left the workspace',
   }
 })
 
@@ -286,7 +286,7 @@ export const leaveOrganization = authActionWithOrg.action(async ({ ctx }) => {
 // ============================================================================
 
 /**
- * Invite a user to an organization
+ * Invite a user to an workspace
  * Admin-only action
  */
 const InviteUserSchema = z.object({
@@ -300,16 +300,16 @@ export const inviteUser = adminAction
     // Check if user is already a member
     const existingUser = await findUserByEmail(data.email)
     if (existingUser) {
-      const existingRole = await getUserRoleInOrganization(existingUser.id, ctx.organizationId)
+      const existingRole = await getUserRoleInWorkspace(existingUser.id, ctx.workspaceId)
       if (existingRole) {
-        throw new Error(`${data.email} is already a member of this organization`)
+        throw new Error(`${data.email} is already a member of this workspace`)
       }
     }
 
     // Check for existing pending invitation
     const pendingInvitations = await findPendingInvitationsByEmail(data.email)
     const existingInvitation = pendingInvitations.find(
-      (inv) => inv.organization_id === ctx.organizationId
+      (inv) => inv.workspace_id === ctx.workspaceId
     )
 
     if (existingInvitation) {
@@ -320,7 +320,7 @@ export const inviteUser = adminAction
 
     // Create invitation
     const invitation = await createInvitation({
-      organizationId: ctx.organizationId,
+      workspaceId: ctx.workspaceId,
       email: data.email,
       role: data.role,
       invitedBy: ctx.userId,
@@ -384,7 +384,7 @@ export const inviteUser = adminAction
   })
 
 /**
- * List invitations for current organization
+ * List invitations for current workspace
  * Admin-only action
  */
 const ListInvitationsSchema = z.object({
@@ -398,7 +398,7 @@ export const listInvitations = adminAction
       ? { limit: 1000 }
       : { status: data.status as any, limit: 100 }
 
-    const invitations = await listInvitationsByOrganization(ctx.organizationId, options)
+    const invitations = await listInvitationsByWorkspace(ctx.workspaceId, options)
 
     // Mark expired invitations for better UI display
     const now = new Date()
@@ -433,7 +433,7 @@ const RevokeInvitationSchema = z.object({
 export const revokeInvitationAction = adminAction
   .schema(RevokeInvitationSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    await revokeInvitation(data.invitationId, ctx.organizationId)
+    await revokeInvitation(data.invitationId, ctx.workspaceId)
 
     return {
       success: true,
@@ -465,14 +465,14 @@ export const getInvitation = publicAction
     const { createSupabaseAdminClient } = await import('@/lib/supabase/server')
     const adminSupabase = createSupabaseAdminClient()
 
-    const { data: organization, error } = await adminSupabase
-      .from('organizations')
+    const { data: workspace, error } = await adminSupabase
+      .from('workspaces')
       .select('id, name, slug')
-      .eq('id', invitation.organization_id)
+      .eq('id', invitation.workspace_id)
       .single()
 
-    if (error || !organization) {
-      throw new Error('Organization not found')
+    if (error || !workspace) {
+      throw new Error('workspace not found')
     }
 
     // Optionally check if current user is authenticated and already a member
@@ -482,7 +482,7 @@ export const getInvitation = publicAction
 
     let existingRole = null
     if (user) {
-      existingRole = await getUserRoleInOrganization(user.id, invitation.organization_id)
+      existingRole = await getUserRoleInWorkspace(user.id, invitation.workspace_id)
     }
 
     return {
@@ -492,10 +492,10 @@ export const getInvitation = publicAction
         expiresAt: invitation.expires_at,
         status: invitation.status,
       },
-      organization: {
-        id: organization.id,
-        name: organization.name,
-        slug: organization.slug,
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
       },
       currentUser: {
         isAlreadyMember: !!existingRole,
@@ -516,7 +516,7 @@ export const resendInvitation = adminAction
   .schema(ResendInvitationSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Find the invitation
-    const invitation = await listInvitationsByOrganization(ctx.organizationId, { limit: 1000 })
+    const invitation = await listInvitationsByWorkspace(ctx.workspaceId, { limit: 1000 })
     const invitationToResend = invitation.find(inv => inv.id === data.invitationId)
 
     if (!invitationToResend) {
@@ -532,9 +532,9 @@ export const resendInvitation = adminAction
       throw new Error('Cannot resend expired invitation. Please revoke and create a new one.')
     }
 
-    const organization = await findOrganizationById(ctx.organizationId)
-    if (!organization) {
-      throw new Error('Organization not found')
+    const workspace = await findWorkspaceById(ctx.workspaceId)
+    if (!workspace) {
+      throw new Error('workspace not found')
     }
 
     // Try to send email
@@ -593,36 +593,36 @@ export const acceptInvitation = authAction
     }
 
     // Check if user is already a member
-    const existingRole = await getUserRoleInOrganization(ctx.userId, invitation.organization_id)
+    const existingRole = await getUserRoleInWorkspace(ctx.userId, invitation.workspace_id)
     if (existingRole) {
-      throw new Error('You are already a member of this organization')
+      throw new Error('You are already a member of this workspace')
     }
 
     // Accept invitation
     await acceptInvitationQuery(data.token, ctx.userId)
 
-    // Add user to organization
-    await addOrganizationMember({
-      organizationId: invitation.organization_id,
+    // Add user to workspace
+    await addWorkspaceMember({
+      workspaceId: invitation.workspace_id,
       userId: ctx.userId,
       role: invitation.role as 'MEMBER' | 'ADMIN' | 'OWNER',
     })
 
-    // Set organization as current context
-    await setCurrentOrganizationId(invitation.organization_id)
+    // Set workspace as current context
+    await setCurrentWorkspaceId(invitation.workspace_id)
 
     // Clear pending invitation cookie
     const { clearPendingInvitation } = await import('@/lib/invitation/context')
     await clearPendingInvitation()
 
-    const organization = await findOrganizationById(invitation.organization_id)
+    const workspace = await findWorkspaceById(invitation.workspace_id)
 
     return {
       success: true,
-      organization: {
-        id: organization!.id,
-        name: organization!.name,
-        slug: organization!.slug,
+      workspace: {
+        id: workspace!.id,
+        name: workspace!.name,
+        slug: workspace!.slug,
       },
     }
   })
@@ -632,25 +632,25 @@ export const acceptInvitation = authAction
 // ============================================================================
 
 /**
- * Update current onboarding step for organization
+ * Update current onboarding step for workspace
  * Authenticated action - persists wizard progress across refreshes
  */
 const UpdateOnboardingStepSchema = z.object({
-  organizationId: z.string(),
+  workspaceId: z.string(),
   stepId: z.string().nullable(),
 })
 
 export const updateOnboardingStep = authAction
   .schema(UpdateOnboardingStepSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    // Verify user is a member of this organization
-    const role = await getUserRoleInOrganization(ctx.userId, data.organizationId)
+    // Verify user is a member of this workspace
+    const role = await getUserRoleInWorkspace(ctx.userId, data.workspaceId)
     if (!role) {
-      throw new Error('You are not a member of this organization')
+      throw new Error('You are not a member of this workspace')
     }
 
     // Update current onboarding step
-    await setCurrentOnboardingStep(data.organizationId, data.stepId)
+    await setCurrentOnboardingStep(data.workspaceId, data.stepId)
 
     return {
       success: true,

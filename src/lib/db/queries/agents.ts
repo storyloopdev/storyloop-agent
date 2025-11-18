@@ -16,7 +16,7 @@ export type AgentStatus = 'IDLE' | 'PROCESSING' | 'OFFLINE'
 export async function registerAgent(data: {
   workerId: string
   agentType: AgentType
-  organizationId: string
+  workspaceId: string
   metadata?: Json
 }): Promise<Agent> {
   const supabase = createSupabaseAdminClient()
@@ -55,7 +55,7 @@ export async function registerAgent(data: {
       .insert({
         worker_id: data.workerId,
         type: data.agentType,
-        organization_id: data.organizationId,
+        workspace_id: data.workspaceId,
         status: 'IDLE' as const,
         metadata: data.metadata,
         last_heartbeat_at: new Date().toISOString(),

@@ -8,7 +8,7 @@ type Json = Database['public']['Tables']['point_events']['Row']['metadata']
 export type PointEventType = 'CLARITY_VOTE' | 'SUGGESTION_APPROVED' | 'FIRST_APPROVAL'
 
 /**
- * Award points to a user (organization-scoped)
+ * Award points to a user (workspace-scoped)
  */
 export async function awardPoints(
   data: {
@@ -18,7 +18,7 @@ export async function awardPoints(
     sourceCandidateId?: string
     metadata?: Json
   },
-  organizationId: string
+  workspaceId: string
 ): Promise<PointEvent> {
   const supabase = createSupabaseAdminClient()
 
@@ -30,7 +30,7 @@ export async function awardPoints(
       event_type: data.eventType,
       source_candidate_id: data.sourceCandidateId,
       metadata: data.metadata,
-      organization_id: organizationId,
+      workspace_id: workspaceId,
     })
     .select()
     .single()
@@ -43,16 +43,16 @@ export async function awardPoints(
 }
 
 /**
- * Get user's total points (organization-scoped)
+ * Get user's total points (workspace-scoped)
  */
-export async function getUserTotalPoints(userId: string, organizationId: string): Promise<number> {
+export async function getUserTotalPoints(userId: string, workspaceId: string): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
     .from('point_events')
     .select('point_value')
     .eq('user_id', userId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to get user total points: ${error.message}`)
@@ -62,23 +62,23 @@ export async function getUserTotalPoints(userId: string, organizationId: string)
 }
 
 /**
- * Get user's point summary with recent events (organization-scoped)
+ * Get user's point summary with recent events (workspace-scoped)
  */
 export async function getUserPointSummary(
   userId: string,
-  organizationId: string,
+  workspaceId: string,
   options: { includeRecentEvents?: boolean } = {}
 ): Promise<{
   totalPoints: number
   recentEvents?: PointEvent[]
 }> {
-  const totalPoints = await getUserTotalPoints(userId, organizationId)
+  const totalPoints = await getUserTotalPoints(userId, workspaceId)
 
   if (!options.includeRecentEvents) {
     return { totalPoints }
   }
 
-  const recentEvents = await getUserPointEvents(userId, organizationId, 10)
+  const recentEvents = await getUserPointEvents(userId, workspaceId, 10)
 
   return {
     totalPoints,
@@ -87,11 +87,11 @@ export async function getUserPointSummary(
 }
 
 /**
- * Get user's point events (organization-scoped)
+ * Get user's point events (workspace-scoped)
  */
 export async function getUserPointEvents(
   userId: string,
-  organizationId: string,
+  workspaceId: string,
   limit = 50
 ): Promise<PointEvent[]> {
   const supabase = await createSupabaseServerClient()
@@ -100,7 +100,7 @@ export async function getUserPointEvents(
     .from('point_events')
     .select('*')
     .eq('user_id', userId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('awarded_at', { ascending: false })
     .limit(limit)
 
@@ -112,11 +112,11 @@ export async function getUserPointEvents(
 }
 
 /**
- * Get leaderboard (top users by points) - organization-scoped
+ * Get leaderboard (top users by points) - workspace-scoped
  * Uses SQL aggregation for performance - groups and sorts in database
  */
 export async function getLeaderboard(
-  organizationId: string,
+  workspaceId: string,
   options: {
     period?: 'week' | 'month' | 'alltime'
     limit?: number
@@ -136,7 +136,7 @@ export async function getLeaderboard(
   let query = supabase
     .from('point_events')
     .select('user_id, point_value')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (period !== 'alltime') {
     const now = new Date()
@@ -180,16 +180,16 @@ export async function getLeaderboard(
 }
 
 /**
- * Get points awarded for a specific candidate (organization-scoped)
+ * Get points awarded for a specific candidate (workspace-scoped)
  */
-export async function getCandidatePointEvents(candidateId: string, organizationId: string): Promise<PointEvent[]> {
+export async function getCandidatePointEvents(candidateId: string, workspaceId: string): Promise<PointEvent[]> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
     .from('point_events')
     .select('*')
     .eq('source_candidate_id', candidateId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('awarded_at', { ascending: false })
 
   if (error) {
@@ -200,13 +200,13 @@ export async function getCandidatePointEvents(candidateId: string, organizationI
 }
 
 /**
- * Check if points already awarded (idempotency check) - organization-scoped
+ * Check if points already awarded (idempotency check) - workspace-scoped
  */
 export async function hasPointsAwarded(
   userId: string,
   candidateId: string,
   eventType: PointEventType,
-  organizationId: string
+  workspaceId: string
 ): Promise<boolean> {
   const supabase = createSupabaseAdminClient()
 
@@ -216,7 +216,7 @@ export async function hasPointsAwarded(
     .eq('user_id', userId)
     .eq('source_candidate_id', candidateId)
     .eq('event_type', eventType)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to check points awarded: ${error.message}`)
@@ -226,9 +226,9 @@ export async function hasPointsAwarded(
 }
 
 /**
- * Get point statistics by event type (organization-scoped)
+ * Get point statistics by event type (workspace-scoped)
  */
-export async function getPointStatsByType(organizationId: string): Promise<
+export async function getPointStatsByType(workspaceId: string): Promise<
   Array<{
     eventType: PointEventType
     totalPoints: number
@@ -240,7 +240,7 @@ export async function getPointStatsByType(organizationId: string): Promise<
   const { data, error } = await supabase
     .from('point_events')
     .select('event_type, point_value')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to get point stats: ${error.message}`)

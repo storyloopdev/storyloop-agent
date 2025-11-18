@@ -45,7 +45,7 @@ async function checkDatabase(): Promise<{
     const supabase = createSupabaseAdminClient()
 
     // Simple query to check connectivity
-    const { error } = await supabase.from('organizations').select('id').limit(1)
+    const { error } = await supabase.from('workspaces').select('id').limit(1)
 
     const latency = Date.now() - start
 

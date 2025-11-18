@@ -8,10 +8,10 @@ type SyncRunUpdate = Database['public']['Tables']['sync_runs']['Update']
 export type SyncRunStatus = 'RUNNING' | 'SUCCESS' | 'FAILED'
 
 /**
- * Create and start a new sync run (organization-scoped)
+ * Create and start a new sync run (workspace-scoped)
  */
 export async function startSyncRun(
-  organizationId: string,
+  workspaceId: string,
   configurationId: string,
   scope: string
 ): Promise<SyncRun> {
@@ -28,7 +28,7 @@ export async function startSyncRun(
       updated: 0,
       skipped: 0,
       started_at: new Date().toISOString(),
-      organization_id: organizationId,
+      workspace_id: workspaceId,
     })
     .select()
     .single()
@@ -89,15 +89,15 @@ export async function failSyncRun(id: string, errorMessage: string): Promise<voi
 }
 
 /**
- * Get latest sync run (organization-scoped)
+ * Get latest sync run (workspace-scoped)
  */
-export async function getLatestSyncRun(organizationId: string): Promise<SyncRun | null> {
+export async function getLatestSyncRun(workspaceId: string): Promise<SyncRun | null> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('sync_runs')
     .select('*')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
     .limit(1)
     .single()
@@ -111,15 +111,15 @@ export async function getLatestSyncRun(organizationId: string): Promise<SyncRun 
 }
 
 /**
- * List recent sync runs (organization-scoped)
+ * List recent sync runs (workspace-scoped)
  */
-export async function listRecentSyncRuns(organizationId: string, limit = 10): Promise<SyncRun[]> {
+export async function listRecentSyncRuns(workspaceId: string, limit = 10): Promise<SyncRun[]> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('sync_runs')
     .select('*')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -131,16 +131,16 @@ export async function listRecentSyncRuns(organizationId: string, limit = 10): Pr
 }
 
 /**
- * Get sync run by ID (organization-scoped)
+ * Get sync run by ID (workspace-scoped)
  */
-export async function getSyncRunById(id: string, organizationId: string): Promise<SyncRun | null> {
+export async function getSyncRunById(id: string, workspaceId: string): Promise<SyncRun | null> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('sync_runs')
     .select('*')
     .eq('id', id)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .single()
 
   if (error) {
@@ -152,16 +152,16 @@ export async function getSyncRunById(id: string, organizationId: string): Promis
 }
 
 /**
- * Count sync runs by status (organization-scoped)
+ * Count sync runs by status (workspace-scoped)
  */
-export async function countSyncRunsByStatus(status: SyncRunStatus, organizationId: string): Promise<number> {
+export async function countSyncRunsByStatus(status: SyncRunStatus, workspaceId: string): Promise<number> {
   const supabase = createSupabaseAdminClient()
 
   const { count, error } = await supabase
     .from('sync_runs')
     .select('*', { count: 'exact', head: true })
     .eq('status', status)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to count sync runs: ${error.message}`)
@@ -171,9 +171,9 @@ export async function countSyncRunsByStatus(status: SyncRunStatus, organizationI
 }
 
 /**
- * Delete old sync runs (organization-scoped)
+ * Delete old sync runs (workspace-scoped)
  */
-export async function deleteOldSyncRuns(organizationId: string, olderThanDays = 30): Promise<number> {
+export async function deleteOldSyncRuns(workspaceId: string, olderThanDays = 30): Promise<number> {
   const supabase = createSupabaseAdminClient()
 
   const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString()
@@ -181,7 +181,7 @@ export async function deleteOldSyncRuns(organizationId: string, olderThanDays = 
   const { data, error } = await supabase
     .from('sync_runs')
     .delete()
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .lt('created_at', cutoff)
     .select()
 

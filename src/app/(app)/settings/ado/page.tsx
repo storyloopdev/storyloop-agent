@@ -1,4 +1,4 @@
-﻿import { requireOrgAdmin } from '@/lib/auth/guards'
+import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
 import ADOConfigTab from '../tabs/ado-config-tab'
 import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
@@ -6,10 +6,10 @@ import { DEFAULT_CLARITY_RULES } from '@shared/clarity/rules'
 export const dynamic = 'force-dynamic'
 
 export default async function ADOSettingsPage() {
-  const session = await requireOrgAdmin()
+  const session = await requireWorkspaceAdmin()
 
-  const config = await setupService.getConfiguration(session.organizationId)
-  const isConfigured = await setupService.isADOConfigured(session.organizationId)
+  const config = await setupService.getConfiguration(session.workspaceId)
+  const isConfigured = await setupService.isADOConfigured(session.workspaceId)
 
   return (
     <section>
@@ -17,13 +17,13 @@ export default async function ADOSettingsPage() {
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-neutral-900">Azure DevOps</h1>
           <p className="text-sm text-neutral-500">
-            Connect your Azure DevOps workspace and choose the metadata reviewers see during clarity checks.
+            Connect your Azure DevOps project and choose the metadata reviewers see during clarity checks.
           </p>
         </header>
 
         {!isConfigured && (
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-            Enter your organization, project, and personal access token to start syncing work items.
+            Enter your Azure DevOps organization, project, and personal access token to start syncing work items.
           </div>
         )}
 

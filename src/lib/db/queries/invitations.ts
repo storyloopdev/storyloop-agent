@@ -15,7 +15,7 @@ export type { InvitationStatusType }
 
 export interface Invitation {
   id: string
-  organization_id: string
+  workspace_id: string
   email: string
   role: 'MEMBER' | 'ADMIN' | 'OWNER'
   token: string
@@ -30,11 +30,11 @@ export interface Invitation {
 }
 
 /**
- * Create a new organization invitation
+ * Create a new workspace invitation
  */
 export async function createInvitation(
   data: {
-    organizationId: string
+    workspaceId: string
     email: string
     role: 'MEMBER' | 'ADMIN' | 'OWNER'
     invitedBy: string
@@ -46,7 +46,7 @@ export async function createInvitation(
   const normalizedEmail = data.email.toLowerCase().trim()
 
   logger.debug('Creating invitation', {
-    organizationId: data.organizationId,
+    workspaceId: data.workspaceId,
     email: normalizedEmail,
     role: data.role
   })
@@ -54,7 +54,7 @@ export async function createInvitation(
   const { data: invitation, error } = await supabase
     .from('invitations')
     .insert({
-      organization_id: data.organizationId,
+      workspace_id: data.workspaceId,
       email: normalizedEmail,
       role: data.role,
       invited_by: data.invitedBy,
@@ -131,10 +131,10 @@ export async function findPendingInvitationsByEmail(email: string): Promise<Invi
 }
 
 /**
- * List invitations for an organization
+ * List invitations for a workspace
  */
-export async function listInvitationsByOrganization(
-  organizationId: string,
+export async function listInvitationsByWorkspace(
+  workspaceId: string,
   options: {
     status?: InvitationStatus
     limit?: number
@@ -145,7 +145,7 @@ export async function listInvitationsByOrganization(
   let query = supabase
     .from('invitations')
     .select('*')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
 
   if (options.status) {
@@ -198,16 +198,16 @@ export async function acceptInvitation(token: string, userId: string): Promise<I
 /**
  * Revoke/delete an invitation
  */
-export async function revokeInvitation(invitationId: string, organizationId: string): Promise<void> {
+export async function revokeInvitation(invitationId: string, workspaceId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
-  logger.debug('Revoking invitation', { invitationId, organizationId })
+  logger.debug('Revoking invitation', { invitationId, workspaceId })
 
   const { error } = await supabase
     .from('invitations')
     .delete()
     .eq('id', invitationId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     logger.error('Failed to revoke invitation', { error: error.message })

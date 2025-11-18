@@ -48,21 +48,21 @@ import { notify } from '@/components/shared/notification'
 import {
   updateMemberRoleAction,
   removeMemberAction,
-} from '@/app/(app)/organizations/actions'
-import { OrgPermissions, type OrganizationRole } from '@/lib/permissions'
+} from '@/app/(app)/workspaces/actions'
+import { WorkspacePermissions, type WorkspaceRole } from '@/lib/permissions'
 
 interface Member {
   userId: string
   email: string
   name: string
-  role: OrganizationRole
+  role: WorkspaceRole
   joinedAt: string
 }
 
 interface UsersClientProps {
   initialMembers: Member[]
   currentUserId: string
-  currentUserRole: OrganizationRole
+  currentUserRole: WorkspaceRole
 }
 
 export function UsersClient({ initialMembers, currentUserId, currentUserRole }: UsersClientProps) {
@@ -132,7 +132,7 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
           return
         }
 
-        notify.success(`${memberToDelete.name} removed from organization`)
+        notify.success(`${memberToDelete.name} removed from workspace`)
         setDeleteDialogOpen(false)
         setMemberToDelete(null)
         router.refresh()
@@ -147,7 +147,7 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Users</h1>
         <p className="text-muted-foreground">
-          Manage organization members and their roles
+          Manage workspace members and their roles
         </p>
       </div>
 
@@ -155,7 +155,7 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
         <CardHeader>
           <CardTitle>Members</CardTitle>
           <CardDescription>
-            Manage organization members and their roles
+            Manage workspace members and their roles
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -174,20 +174,20 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
             <TableBody>
               {optimisticMembers.map((member) => {
                 const isCurrentUser = member.userId === currentUserId
-                const isOwner = OrgPermissions.isOwner(member.role)
+                const isOwner = WorkspacePermissions.isOwner(member.role)
                 const canChangeRole =
                   !isCurrentUser &&
                   !isOwner &&
                   (
-                    OrgPermissions.isOwner(currentUserRole) ||
-                    (OrgPermissions.isAdmin(currentUserRole) && member.role === 'MEMBER')
+                    WorkspacePermissions.isOwner(currentUserRole) ||
+                    (WorkspacePermissions.isAdmin(currentUserRole) && member.role === 'MEMBER')
                   )
                 const canRemove =
                   !isCurrentUser &&
                   !isOwner &&
                   (
-                    OrgPermissions.isOwner(currentUserRole) ||
-                    (OrgPermissions.isAdmin(currentUserRole) && member.role === 'MEMBER')
+                    WorkspacePermissions.isOwner(currentUserRole) ||
+                    (WorkspacePermissions.isAdmin(currentUserRole) && member.role === 'MEMBER')
                   )
 
                 return (
@@ -238,7 +238,7 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
                                   disabled={isPending}
                                 >
                                   <UserX className="h-4 w-4" />
-                                  Remove from organization
+                                  Remove from workspace
                                 </DropdownMenuItem>
                               </>
                             )}
@@ -287,15 +287,15 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="MEMBER">Member</SelectItem>
-                    {OrgPermissions.isOwner(currentUserRole) && (
+                    {WorkspacePermissions.isOwner(currentUserRole) && (
                       <SelectItem value="ADMIN">Admin</SelectItem>
                     )}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-neutral-500">
                   {selectedRole === 'ADMIN'
-                    ? 'Admins can manage members, invitations, and organization settings.'
-                    : 'Members have basic access to the organization.'}
+                    ? 'Admins can manage members, invitations, and workspace settings.'
+                    : 'Members have basic access to the workspace.'}
                 </p>
               </div>
             </div>
@@ -330,8 +330,8 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
               <DialogTitle>Remove member</DialogTitle>
             </div>
             <DialogDescription className="pt-3">
-              Are you sure you want to remove <strong>{memberToDelete?.name}</strong> from this organization?
-              They will lose access to all organization resources immediately.
+              Are you sure you want to remove <strong>{memberToDelete?.name}</strong> from this workspace?
+              They will lose access to all workspace resources immediately.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-4">

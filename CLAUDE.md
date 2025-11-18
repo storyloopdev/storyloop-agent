@@ -54,7 +54,7 @@ The application uses **Supabase** for PostgreSQL database and authentication:
    - `SUPABASE_SERVICE_ROLE_KEY` - Service role key (admin access)
    - `DATABASE_URL` - PostgreSQL connection string
 3. **Run migrations**: `npm run db:push` (see [MIGRATIONS.md](MIGRATIONS.md) for details)
-4. **First user setup**: Visit `http://localhost:3000/login` and sign in with OAuth (GitHub/Microsoft). The first user is automatically assigned as OWNER of a new organization
+4. **First user setup**: Visit `http://localhost:3000/login` and sign in with OAuth (GitHub/Microsoft). The first user is automatically assigned as OWNER of a new workspace
 
 The database connection is managed via `@supabase/ssr` and `@supabase/supabase-js`. All data access uses Supabase client with proper authentication and RLS policies.
 
@@ -136,8 +136,8 @@ All routes are protected by Next.js proxy middleware that enforces authenticatio
   2. Provider redirects to `/auth/callback?code=...` with auth code
   3. Callback exchanges code for session, checks metadata completeness
   4. If missing name/username → redirect to `/auth/complete-profile`
-  5. If no organization membership → auto-assign to first org or create new one as OWNER
-  6. Redirect to `/review` with full profile + organization context
+  5. If no workspace membership → auto-assign to first workspace or create new one as OWNER
+  6. Redirect to `/review` with full profile + workspace context
 - **Proxy Middleware**: `src/proxy.ts` protects routes and handles redirects:
   - Refreshes Supabase session on every request
   - Redirects to `/login` for unauthenticated users accessing `(app)` routes
@@ -149,79 +149,79 @@ All routes are protected by Next.js proxy middleware that enforces authenticatio
 
 ### Multi-Tenant Architecture
 
-**adno** is a fully multi-tenant SaaS platform following the **SonarCloud pattern** where users belong to organizations and all resources are organization-scoped.
+**adno** is a fully multi-tenant SaaS platform following the **SonarCloud pattern** where users belong to workspaces and all resources are workspace-scoped.
 
-#### Organization Model
+#### Workspace Model
 
-- **Organizations**: Top-level tenant isolation boundary
-  - Each organization has a unique `slug` (URL-friendly identifier)
-  - Resources (candidates, votes, settings, jobs) are scoped to organizations
-  - Created via organization creation dialog in the UI
+- **Workspaces**: Top-level tenant isolation boundary
+  - Each workspace has a unique `slug` (URL-friendly identifier)
+  - Resources (candidates, votes, settings, jobs) are scoped to workspaces
+  - Created via workspace creation dialog in the UI
 
-- **Organization Members**: Users can belong to multiple organizations with different roles
+- **Workspace Members**: Users can belong to multiple workspaces with different roles
   - **OWNER**: Full control, cannot be removed or have role changed
   - **ADMIN**: Can manage members, invitations, settings, and ADO configuration
   - **MEMBER**: Basic access to review interface and leaderboard
 
-- **Organization Context**: Tracked throughout the request lifecycle
-  - Stored in cookie (`current_organization_id`) via `lib/organization/context.ts`
-  - Also stored in `user_metadata.current_organization_id` for persistence across sessions
-  - Automatically injected into `authAction` and `adminAction` contexts as `ctx.organizationId`
-  - All query helpers accept `organizationId` parameter for data isolation
+- **Workspace Context**: Tracked throughout the request lifecycle
+  - Stored in cookie (`current_workspace_id`) via `lib/workspace/context.ts`
+  - Also stored in `user_metadata.current_workspace_id` for persistence across sessions
+  - Automatically injected into `authAction` and `adminAction` contexts as `ctx.workspaceId`
+  - All query helpers accept `workspaceId` parameter for data isolation
 
 #### Data Isolation
 
-All resources are isolated by organization using **Row-Level Security (RLS)** and query filtering:
+All resources are isolated by workspace using **Row-Level Security (RLS)** and query filtering:
 
 ```sql
 -- Example RLS policy pattern
-CREATE POLICY "Users can only access their organization's candidates"
+CREATE POLICY "Users can only access their workspace's candidates"
 ON candidates FOR SELECT
 USING (
-  organization_id IN (
-    SELECT organization_id FROM organization_members
+  workspace_id IN (
+    SELECT workspace_id FROM workspace_members
     WHERE user_id = auth.uid()
   )
 );
 ```
 
-**Query Helper Pattern**: All query helpers filter by `organization_id`:
+**Query Helper Pattern**: All query helpers filter by `workspace_id`:
 ```typescript
 export async function findCandidateById(
   candidateId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<Candidate | null> {
   const { data } = await supabase
     .from('candidates')
     .select('*')
     .eq('id', candidateId)
-    .eq('organization_id', organizationId)  // Organization filter
+    .eq('workspace_id', workspaceId)  // Workspace filter
     .single()
   return data
 }
 ```
 
-#### Organization Context Flow
+#### Workspace Context Flow
 
 ```
 User Login
     ↓
-Auth Middleware → Load current_organization_id from cookie
+Auth Middleware → Load current_workspace_id from cookie
     ↓
-Auth Action Context → ctx.organizationId injected
+Auth Action Context → ctx.workspaceId injected
     ↓
-Services → Accept organizationId parameter
+Services → Accept workspaceId parameter
     ↓
-Query Helpers → Filter by organization_id
+Query Helpers → Filter by workspace_id
     ↓
-Database → RLS policies enforce organization boundary
+Database → RLS policies enforce workspace boundary
 ```
 
 #### Invitation System
 
-New users join organizations via **token-based invitations**:
+New users join workspaces via **token-based invitations**:
 
-1. **Admin creates invitation**: `/settings/organization` → Invite member form
+1. **Admin creates invitation**: `/settings/workspace` → Invite member form
    - Requires ADMIN or OWNER role
    - Generates secure 32-byte random token
    - 7-day expiration window
@@ -230,7 +230,7 @@ New users join organizations via **token-based invitations**:
 2. **Invitee receives invitation link**: `/invitations/[token]`
    - Token validated (not expired, status PENDING)
    - Email must match authenticated user's email
-   - Accept button adds user to organization with specified role
+   - Accept button adds user to workspace with specified role
 
 3. **Invitation management**: Admins can revoke pending invitations
 
@@ -239,36 +239,36 @@ New users join organizations via **token-based invitations**:
 - `src/app/(app)/settings/invitations/actions.ts` - Server actions for invitation management
 - `src/app/(app)/invitations/[token]/page.tsx` - Invitation acceptance page
 
-#### Organization Management UI
+#### Workspace Management UI
 
-- **Organization Switcher**: Dropdown in top navigation bar
-  - Shows all organizations user belongs to with roles
-  - Switch between organizations (updates context cookie)
-  - Create new organization option
+- **Workspace Switcher**: Dropdown in top navigation bar
+  - Shows all workspaces user belongs to with roles
+  - Switch between workspaces (updates context cookie)
+  - Create new workspace option
 
-- **Organization Settings**: `/settings/organization` (ADMIN/OWNER only)
+- **Workspace Settings**: `/settings/workspace` (ADMIN/OWNER only)
   - Member management table with inline role editing
   - Invite new members form (email + role)
   - Remove members (with safety checks)
   - Pending invitations table with revoke option
 
 **Key Files**:
-- `src/components/OrganizationSwitcher.tsx` - Organization dropdown component
-- `src/components/CreateOrganizationDialog.tsx` - Create org modal
-- `src/app/(app)/settings/organization/OrganizationSettingsClient.tsx` - Member management UI
+- `src/components/WorkspaceSwitcher.tsx` - Workspace dropdown component
+- `src/components/CreateWorkspaceDialog.tsx` - Create workspace modal
+- `src/app/(app)/settings/workspace/WorkspaceSettingsClient.tsx` - Member management UI
 
-#### Organization-Scoped Resources
+#### Workspace-Scoped Resources
 
-All major resources are organization-scoped:
+All major resources are workspace-scoped:
 
-- **Candidates**: Work items synced from Azure DevOps belong to organization
-- **Votes**: Clarity votes are scoped to organization's candidates
-- **Settings**: ADO configuration is per-organization (`organizations` table)
-- **Background Jobs**: Jobs are org-specific (e.g., ADO sync for org X)
-- **Sync Runs**: Sync history tracked per organization
-- **Point Events**: Gamification points are per user per organization
+- **Candidates**: Work items synced from Azure DevOps belong to workspace
+- **Votes**: Clarity votes are scoped to workspace's candidates
+- **Settings**: ADO configuration is per-workspace (`workspaces` table)
+- **Background Jobs**: Jobs are workspace-specific (e.g., ADO sync for workspace X)
+- **Sync Runs**: Sync history tracked per workspace
+- **Point Events**: Gamification points are per user per workspace
 
-**Background Jobs**: Workers are global but jobs are organization-specific. Job payload includes `organizationId` and workers fetch org context from related records (e.g., candidate's `organization_id`).
+**Background Jobs**: Workers are global but jobs are workspace-specific. Job payload includes `workspaceId` and workers fetch workspace context from related records (e.g., candidate's `workspace_id`).
 
 #### Permission Checks
 
@@ -276,7 +276,7 @@ Permission checks happen at multiple layers:
 
 1. **Middleware Layer**: `src/proxy.ts` enforces route-level authentication
 2. **Action Layer**: `adminAction` client validates ADMIN/OWNER role
-3. **Business Logic**: Services and actions enforce organization-specific rules:
+3. **Business Logic**: Services and actions enforce workspace-specific rules:
    - Cannot change your own role
    - Cannot remove yourself
    - Cannot modify/remove OWNER role
@@ -288,7 +288,7 @@ export const updateMemberRoleAction = authAction
   .schema(UpdateMemberRoleSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check permissions
-    const currentUserRole = await getUserRoleInOrganization(ctx.userId, ctx.organizationId)
+    const currentUserRole = await getUserRoleInWorkspace(ctx.userId, ctx.workspaceId)
     if (currentUserRole !== 'ADMIN' && currentUserRole !== 'OWNER') {
       throw new Error('Only admins and owners can update member roles')
     }
@@ -298,28 +298,28 @@ export const updateMemberRoleAction = authAction
       throw new Error('You cannot change your own role')
     }
 
-    const targetUserRole = await getUserRoleInOrganization(data.userId, ctx.organizationId)
+    const targetUserRole = await getUserRoleInWorkspace(data.userId, ctx.workspaceId)
     if (targetUserRole === 'OWNER') {
       throw new Error('Cannot change the role of an owner')
     }
 
-    await updateMemberRole(ctx.organizationId, data.userId, data.role)
+    await updateMemberRole(ctx.workspaceId, data.userId, data.role)
   })
 ```
 
-#### Organization Context Injection
+#### Workspace Context Injection
 
-Organization context is automatically injected into server actions via middleware:
+Workspace context is automatically injected into server actions via middleware:
 
 **`src/lib/actions.ts`**:
 ```typescript
 export const authAction = createSafeActionClient()
   .use(async ({ next, clientInput, metadata }) => {
     const session = await requireAuth()
-    const organizationId = await getCurrentOrganizationId()
+    const workspaceId = await getCurrentWorkspaceId()
 
-    if (!organizationId) {
-      throw new Error('No organization selected')
+    if (!workspaceId) {
+      throw new Error('No workspace selected')
     }
 
     return next({
@@ -327,13 +327,13 @@ export const authAction = createSafeActionClient()
         userId: session.user.id,
         session,
         user: session.user,
-        organizationId,  // Injected into all authAction contexts
+        workspaceId,  // Injected into all authAction contexts
       },
     })
   })
 ```
 
-All actions using `authAction` or `adminAction` automatically receive `ctx.organizationId` without manual context passing.
+All actions using `authAction` or `adminAction` automatically receive `ctx.workspaceId` without manual context passing.
 
 ### Server Actions Pattern
 
@@ -431,41 +431,41 @@ The database schema is defined in `supabase/migrations/`:
 
 #### Multi-Tenant Tables
 
-- **organizations**: Top-level tenant isolation boundary
+- **workspaces**: Top-level tenant isolation boundary
   - `id` (uuid), `name`, `slug` (unique URL-friendly identifier)
-  - `ado_organization`, `ado_project`, `encrypted_pat_token` (ADO config per org)
+  - `ado_organization`, `ado_project`, `encrypted_pat_token` (ADO config per workspace - note: `ado_organization` refers to Azure DevOps organization, not our app's workspace concept)
   - `clarity_*` fields for AI scoring configuration
   - `created_by` (references auth.users), `created_at`
 
-- **organization_members**: User membership in organizations
-  - `organization_id` (references organizations), `user_id` (references auth.users)
+- **workspace_members**: User membership in workspaces
+  - `workspace_id` (references workspaces), `user_id` (references auth.users)
   - `role` (OWNER/ADMIN/MEMBER enum)
   - `created_at` (join date)
-  - Unique constraint on `(organization_id, user_id)`
+  - Unique constraint on `(workspace_id, user_id)`
 
-- **organization_invitations**: Token-based invitation system
-  - `id` (uuid), `organization_id`, `email`, `role`, `token` (32-byte hex)
+- **workspace_invitations**: Token-based invitation system
+  - `id` (uuid), `workspace_id`, `email`, `role`, `token` (32-byte hex)
   - `status` (PENDING/ACCEPTED/EXPIRED), `invited_by` (references auth.users)
   - `expires_at` (7 days), `accepted_at`, `accepted_by`
   - `created_at`
 
 #### Core Application Tables
 
-- **auth.users** (Supabase managed): Authentication with `email`, `user_metadata` containing `{role, name, username, current_organization_id}`
-- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarity_score`, `is_suggestion`, `ado_work_item_id` (link to ADO), and **`organization_id`** (foreign key to organizations)
-- **votes**: Records user decisions with `resolution` (YES/NO), `candidate_id` foreign key, `reviewer_id` (references auth.users), and **`organization_id`**
+- **auth.users** (Supabase managed): Authentication with `email`, `user_metadata` containing `{role, name, username, current_workspace_id}`
+- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarity_score`, `is_suggestion`, `ado_work_item_id` (link to ADO), and **`workspace_id`** (foreign key to workspaces)
+- **votes**: Records user decisions with `resolution` (YES/NO), `candidate_id` foreign key, `reviewer_id` (references auth.users), and **`workspace_id`**
 - **agents**: Background worker registration and health tracking
-- **background_jobs**: Job queue for async processing with **`organization_id`** for org-specific jobs
-- **sync_runs**: History of ADO sync operations per **`organization_id`**
-- **point_events**: Gamification points tracking per user per **`organization_id`**
-- **review_actions**: Immutable audit trail of all reviews with **`organization_id`**
+- **background_jobs**: Job queue for async processing with **`workspace_id`** for workspace-specific jobs
+- **sync_runs**: History of ADO sync operations per **`workspace_id`**
+- **point_events**: Gamification points tracking per user per **`workspace_id`**
+- **review_actions**: Immutable audit trail of all reviews with **`workspace_id`**
 
 **Enums** (PostgreSQL types):
 - **field_type**: TITLE, DESCRIPTION, ACCEPTANCE_CRITERIA
 - **candidate_status**: PENDING, ACCEPTED, NEEDS_REVISION
 - **vote_resolution**: YES, NO
 - **user_role**: USER, ADMIN
-- **organization_role**: MEMBER, ADMIN, OWNER
+- **workspace_role**: MEMBER, ADMIN, OWNER
 - **invitation_status**: PENDING, ACCEPTED, EXPIRED
 
 ### Azure DevOps Integration
@@ -612,14 +612,14 @@ The current setup uses ESLint with `eslint-config-next`. No testing framework is
 17. **Upsert logic**: Sync updates existing candidates by `adoWorkItemId`, creates new ones if not found
 18. **Error handling**: Throw errors in safe actions (they're automatically caught and returned as action errors)
 19. **Type safety**: All actions fully typed with Zod schemas, no manual validation or type assertions needed
-20. **Multi-tenant architecture**: All resources are organization-scoped - query helpers ALWAYS accept `organizationId` parameter
-21. **Organization context**: Automatically injected into `authAction` and `adminAction` via `ctx.organizationId` - never manually fetch
-22. **Data isolation**: All query helpers filter by `organization_id` - RLS policies enforce organization boundaries
-23. **Service pattern**: Services accept `organizationId` as first parameter and pass through to query helpers
-24. **Background jobs**: Jobs are org-specific but workers are global - job handlers fetch org context from related records
+20. **Multi-tenant architecture**: All resources are workspace-scoped - query helpers ALWAYS accept `workspaceId` parameter
+21. **Workspace context**: Automatically injected into `authAction` and `adminAction` via `ctx.workspaceId` - never manually fetch
+22. **Data isolation**: All query helpers filter by `workspace_id` - RLS policies enforce workspace boundaries
+23. **Service pattern**: Services accept `workspaceId` as first parameter and pass through to query helpers
+24. **Background jobs**: Jobs are workspace-specific but workers are global - job handlers fetch workspace context from related records
 25. **Permission checks**: Layered checks (middleware → action client → business logic) with comprehensive safety rules
 26. **Invitation system**: Token-based with 7-day expiry, email matching validation, and single-use acceptance
-27. **Organization switching**: Updates context cookie via `setCurrentOrganizationId()`, then calls `router.refresh()` to reload
+27. **Workspace switching**: Updates context cookie via `setCurrentWorkspaceId()`, then calls `router.refresh()` to reload
 
 ## Agent Management System
 

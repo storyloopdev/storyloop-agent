@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/button'
 import { Alert, AlertDescription } from '@/components/alert'
 import { Loader2, AlertCircle, Building2, Mail, Shield, Clock } from 'lucide-react'
-import { getInvitation, acceptInvitation } from '@/app/(app)/organizations/actions'
+import { getInvitation, acceptInvitation } from '@/app/(app)/workspaces/actions'
 import { SuccessAnimation } from '@/components/invitation/success-animation'
 import { OAuthButtons } from '@/app/(auth)/login/oauth-buttons'
 import { Badge } from '@/components/badge'
@@ -26,7 +26,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
     role: string
     expiresAt: string
     status: string
-    organization: {
+    workspace: {
       id: string
       name: string
       slug: string
@@ -74,7 +74,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
             role: inv.role,
             expiresAt: inv.expiresAt,
             status: inv.status,
-            organization: result.data.organization,
+            workspace: result.data.workspace,
             currentUser: result.data.currentUser,
           })
 
@@ -133,7 +133,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
   if (success && invitation) {
     return (
       <SuccessAnimation
-        organizationName={invitation.organization.name}
+        workspaceName={invitation.workspace.name}
         role={invitation.role}
       />
     )
@@ -186,7 +186,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
         <div className="text-center space-y-3">
           <h1 className="text-3xl font-bold">You've been invited!</h1>
           <p className="text-zinc-600 text-lg">
-            Join <span className="font-semibold text-zinc-900">{invitation.organization.name}</span> as{' '}
+            Join <span className="font-semibold text-zinc-900">{invitation.workspace.name}</span> workspace as{' '}
             <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
               {invitation.role}
             </Badge>
@@ -218,7 +218,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
 
         {/* Help Text */}
         <div className="text-center text-sm text-zinc-500 space-y-1">
-          <p>After signing in, you'll be automatically added to the organization.</p>
+          <p>After signing in, you'll be automatically added to the workspace.</p>
           <p className="text-xs">This invitation is valid only for {invitation.email}</p>
         </div>
       </div>
@@ -230,7 +230,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
     <div className="max-w-md mx-auto space-y-6">
       {/* Header */}
       <div className="text-center space-y-3">
-        <h1 className="text-3xl font-bold">Join {invitation.organization.name}</h1>
+        <h1 className="text-3xl font-bold">Join {invitation.workspace.name} workspace</h1>
         <p className="text-zinc-600 text-lg">
           You've been invited as{' '}
           <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
@@ -296,7 +296,7 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
           <AlertDescription>
             <p className="font-medium text-blue-900">You're already a member!</p>
             <p className="text-sm text-blue-700 mt-1">
-              You're currently a <Badge variant="outline" className="mx-1">{currentRole}</Badge> in {invitation.organization.name}.
+              You're currently a <Badge variant="outline" className="mx-1">{currentRole}</Badge> in the {invitation.workspace.name} workspace.
             </p>
           </AlertDescription>
         </Alert>

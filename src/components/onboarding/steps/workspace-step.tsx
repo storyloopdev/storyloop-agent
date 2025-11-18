@@ -7,15 +7,15 @@ import { Input } from '@/components/input'
 import { Label } from '@/components/label'
 import { Alert, AlertDescription } from '@/components/alert'
 import { AlertCircle, Building2, ArrowRight } from 'lucide-react'
-import { createOrganizationAction } from '@/app/(app)/organizations/actions'
+import { createWorkspaceAction } from '@/app/(app)/workspaces/actions'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 
-export function OrganizationStep({ onComplete }: SetupStepProps) {
+export function WorkspaceStep({ onComplete }: SetupStepProps) {
   const [name, setName] = useState('')
 
-  const { execute, status, result } = useAction(createOrganizationAction, {
+  const { execute, status, result } = useAction(createWorkspaceAction, {
     onSuccess: () => {
-      // After org creation, advance wizard
+      // After workspace creation, advance wizard
       onComplete()
     },
   })
@@ -38,7 +38,7 @@ export function OrganizationStep({ onComplete }: SetupStepProps) {
       {/* Header section */}
       <div className="border-b border-neutral-200 px-6 py-6">
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold text-neutral-900">Create your organization</h1>
+          <h1 className="text-2xl font-semibold text-neutral-900">Create your workspace</h1>
           <p className="text-sm text-neutral-600">
             Set up your team&apos;s workspace. You&apos;ll be able to invite members later.
           </p>
@@ -48,20 +48,20 @@ export function OrganizationStep({ onComplete }: SetupStepProps) {
       {/* Form section */}
       <form onSubmit={handleSubmit} className="px-6 py-6" noValidate>
         <div className="space-y-6">
-          {/* Organization name field */}
+          {/* Workspace name field */}
           <div className="space-y-2">
-            <Label htmlFor="orgName" className="text-sm font-medium text-neutral-900">
-              Organization name <span className="text-red-500" aria-label="required">*</span>
+            <Label htmlFor="workspaceName" className="text-sm font-medium text-neutral-900">
+              Workspace name <span className="text-red-500" aria-label="required">*</span>
             </Label>
             <div className="relative">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3" aria-hidden="true">
                 <Building2 className="h-4 w-4 text-neutral-400" />
               </div>
               <Input
-                id="orgName"
-                name="orgName"
+                id="workspaceName"
+                name="workspaceName"
                 type="text"
-                placeholder="Acme Inc."
+                placeholder="Design Team"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={isPending}
@@ -70,17 +70,17 @@ export function OrganizationStep({ onComplete }: SetupStepProps) {
                 required
                 aria-required="true"
                 aria-invalid={!!error}
-                aria-describedby="org-help"
+                aria-describedby="workspace-help"
               />
             </div>
-            <p id="org-help" className="text-xs text-neutral-500">
-              Choose a name for your organization. A unique URL will be generated automatically.
+            <p id="workspace-help" className="text-xs text-neutral-500">
+              Choose a name for your workspace. A unique URL will be generated automatically.
             </p>
           </div>
 
           {/* Error message */}
           {error && (
-            <Alert id="org-error" variant="destructive" role="alert" aria-live="polite">
+            <Alert id="workspace-error" variant="destructive" role="alert" aria-live="polite">
               <AlertCircle className="h-4 w-4" aria-hidden="true" />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
@@ -96,7 +96,7 @@ export function OrganizationStep({ onComplete }: SetupStepProps) {
             >
               {isPending ? (
                 <>
-                  <span className="mr-2">Creating organization...</span>
+                  <span className="mr-2">Creating workspace...</span>
                 </>
               ) : (
                 <>

@@ -13,7 +13,7 @@ import { testConnection, updateConnection } from '@/app/(app)/settings/actions'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-export function ADOConnectionStep({ organizationId, initialConfig, onComplete }: SetupStepProps) {
+export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: SetupStepProps) {
   const [organization, setOrganization] = useState('')
   const [project, setProject] = useState('')
   const [patToken, setPatToken] = useState('')
@@ -135,7 +135,7 @@ export function ADOConnectionStep({ organizationId, initialConfig, onComplete }:
     // If already configured and not editing, save to mark as complete
     if (isConfigured && !isEditing) {
       console.log('[ADOConnectionStep] Already configured - saving to mark complete')
-      // Save with existing org/project (no PAT = keep existing encrypted value)
+      // Save with existing Azure DevOps org/project (no PAT = keep existing encrypted value)
       executeSave({
         organization,
         project,

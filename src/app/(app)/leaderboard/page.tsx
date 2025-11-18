@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { getLeaderboard } from '@/lib/db/queries/point-events'
-import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { requireAuth } from '@/lib/auth/guards'
 import LeaderboardTable from './leaderboard-table'
 import PeriodSelector, { type Period } from './period-selector'
@@ -19,10 +19,10 @@ interface LeaderboardPageProps {
 
 export default async function LeaderboardPage({ searchParams }: LeaderboardPageProps) {
   await requireAuth()
-  const organizationId = await getCurrentOrganizationId()
+  const workspaceId = await getCurrentWorkspaceId()
 
-  if (!organizationId) {
-    throw new Error('No organization context')
+  if (!workspaceId) {
+    throw new Error('No workspace context')
   }
 
   // Parse and validate period from URL
@@ -31,7 +31,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
     : 'alltime') as Period
 
   // Fetch leaderboard based on period
-  const leaders = await getLeaderboard(organizationId, {
+  const leaders = await getLeaderboard(workspaceId, {
     period,
     limit: 100,
   })

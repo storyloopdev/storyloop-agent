@@ -1,6 +1,6 @@
-﻿import { SideNav } from '@/components/layout/side-nav'
+import { SideNav } from '@/components/layout/side-nav'
 import { requireAuth } from '@/lib/auth/guards'
-import { OrgPermissions } from '@/lib/permissions'
+import { WorkspacePermissions } from '@/lib/permissions'
 
 const adminNavGroups = [
   {
@@ -11,7 +11,7 @@ const adminNavGroups = [
     title: 'Management',
     items: [
       { href: '/settings/agents', label: 'Agents' },
-      { href: '/settings/organization', label: 'Organization' },
+      { href: '/settings/workspace', label: 'Workspace' },
       { href: '/settings/invitations', label: 'Invitations' },
       { href: '/settings/users', label: 'Users' },
     ],
@@ -20,7 +20,7 @@ const adminNavGroups = [
 
 const memberNavGroups = [
   {
-    items: [{ href: '/settings/organization', label: 'Organization' }],
+    items: [{ href: '/settings/workspace', label: 'Workspace' }],
   },
 ]
 
@@ -31,8 +31,8 @@ export default async function SettingsLayout({
 }) {
   const session = await requireAuth()
 
-  const userIsOrgAdmin = OrgPermissions.isAdmin(session.organizationRole)
-  const navGroups = userIsOrgAdmin ? adminNavGroups : memberNavGroups
+  const userIsWorkspaceAdmin = WorkspacePermissions.isAdmin(session.workspaceRole)
+  const navGroups = userIsWorkspaceAdmin ? adminNavGroups : memberNavGroups
 
   return (
     <div className="flex-1 bg-neutral-50">

@@ -9,11 +9,11 @@ export type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
 export type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 /**
- * Find candidate by ID (organization-scoped)
+ * Find candidate by ID (workspace-scoped)
  */
 export async function findCandidateById(
   id: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<Candidate | null> {
   const supabase = await createSupabaseServerClient()
 
@@ -21,7 +21,7 @@ export async function findCandidateById(
     .from('candidates')
     .select('*')
     .eq('id', id)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .single()
 
   if (error) {
@@ -33,11 +33,11 @@ export async function findCandidateById(
 }
 
 /**
- * Find candidate by ADO work item ID (organization-scoped)
+ * Find candidate by ADO work item ID (workspace-scoped)
  */
 export async function findCandidateByAdoId(
   adoWorkItemId: string | number,
-  organizationId: string
+  workspaceId: string
 ): Promise<Candidate | null> {
   const supabase = createSupabaseAdminClient()
 
@@ -47,7 +47,7 @@ export async function findCandidateByAdoId(
     .from('candidates')
     .select('*')
     .eq('ado_work_item_id', adoIdString)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .single()
 
   if (error) {
@@ -59,11 +59,11 @@ export async function findCandidateByAdoId(
 }
 
 /**
- * Create a new candidate (organization-scoped)
+ * Create a new candidate (workspace-scoped)
  */
 export async function createCandidate(
-  data: Omit<CandidateInsert, 'organization_id'>,
-  organizationId: string
+  data: Omit<CandidateInsert, 'workspace_id'>,
+  workspaceId: string
 ): Promise<Candidate> {
   const supabase = createSupabaseAdminClient()
 
@@ -71,7 +71,7 @@ export async function createCandidate(
     .from('candidates')
     .insert({
       ...data,
-      organization_id: organizationId,
+      workspace_id: workspaceId,
     })
     .select()
     .single()
@@ -84,12 +84,12 @@ export async function createCandidate(
 }
 
 /**
- * Update candidate (organization-scoped)
+ * Update candidate (workspace-scoped)
  */
 export async function updateCandidate(
   id: string,
   data: CandidateUpdate,
-  organizationId: string
+  workspaceId: string
 ): Promise<Candidate> {
   const supabase = createSupabaseAdminClient()
 
@@ -100,7 +100,7 @@ export async function updateCandidate(
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .select()
     .single()
 
@@ -112,11 +112,11 @@ export async function updateCandidate(
 }
 
 /**
- * Upsert candidate by ADO work item ID (organization-scoped)
+ * Upsert candidate by ADO work item ID (workspace-scoped)
  */
 export async function upsertCandidateByAdoId(
-  data: Omit<CandidateInsert, 'organization_id'> & { ado_work_item_id: number },
-  organizationId: string
+  data: Omit<CandidateInsert, 'workspace_id'> & { ado_work_item_id: number },
+  workspaceId: string
 ): Promise<Candidate> {
   const supabase = createSupabaseAdminClient()
 
@@ -125,10 +125,10 @@ export async function upsertCandidateByAdoId(
     .upsert(
       {
         ...data,
-        organization_id: organizationId,
+        workspace_id: workspaceId,
       },
       {
-        onConflict: 'ado_work_item_id,organization_id',
+        onConflict: 'ado_work_item_id,workspace_id',
       }
     )
     .select()
@@ -142,9 +142,9 @@ export async function upsertCandidateByAdoId(
 }
 
 /**
- * Get next pending candidate for review (organization-scoped via RLS)
+ * Get next pending candidate for review (workspace-scoped via RLS)
  */
-export async function getNextPendingCandidate(organizationId: string): Promise<Candidate | null> {
+export async function getNextPendingCandidate(workspaceId: string): Promise<Candidate | null> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
@@ -152,7 +152,7 @@ export async function getNextPendingCandidate(organizationId: string): Promise<C
     .select('*')
     .eq('status', 'PENDING')
     .eq('kind', 'ADO_WORK_ITEM')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: true })
     .limit(1)
     .single()
@@ -166,11 +166,11 @@ export async function getNextPendingCandidate(organizationId: string): Promise<C
 }
 
 /**
- * List candidates by status (organization-scoped via RLS)
+ * List candidates by status (workspace-scoped via RLS)
  */
 export async function listCandidatesByStatus(
   status: CandidateStatus,
-  organizationId: string,
+  workspaceId: string,
   limit = 50
 ): Promise<Candidate[]> {
   const supabase = await createSupabaseServerClient()
@@ -179,7 +179,7 @@ export async function listCandidatesByStatus(
     .from('candidates')
     .select('*')
     .eq('status', status)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -191,10 +191,10 @@ export async function listCandidatesByStatus(
 }
 
 /**
- * List candidates with low clarity scores (for suggestion jobs, organization-scoped)
+ * List candidates with low clarity scores (for suggestion jobs, workspace-scoped)
  */
 export async function listLowClarityCandidates(
-  organizationId: string,
+  workspaceId: string,
   threshold = 0.7,
   limit = 10
 ): Promise<Candidate[]> {
@@ -204,7 +204,7 @@ export async function listLowClarityCandidates(
     .from('candidates')
     .select('*')
     .eq('status', 'NEEDS_REVISION')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .lt('clarity_score', threshold)
     .eq('kind', 'ADO_WORK_ITEM')
     .order('clarity_score', { ascending: true })
@@ -218,11 +218,11 @@ export async function listLowClarityCandidates(
 }
 
 /**
- * Count candidates by status (organization-scoped via RLS)
+ * Count candidates by status (workspace-scoped via RLS)
  */
 export async function countCandidatesByStatus(
   status: CandidateStatus,
-  organizationId: string
+  workspaceId: string
 ): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
@@ -230,7 +230,7 @@ export async function countCandidatesByStatus(
     .from('candidates')
     .select('*', { count: 'exact', head: true })
     .eq('status', status)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to count candidates: ${error.message}`)
@@ -240,16 +240,16 @@ export async function countCandidatesByStatus(
 }
 
 /**
- * Delete candidate (organization-scoped)
+ * Delete candidate (workspace-scoped)
  */
-export async function deleteCandidate(id: string, organizationId: string): Promise<void> {
+export async function deleteCandidate(id: string, workspaceId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
     .from('candidates')
     .delete()
     .eq('id', id)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to delete candidate: ${error.message}`)
@@ -257,17 +257,17 @@ export async function deleteCandidate(id: string, organizationId: string): Promi
 }
 
 /**
- * Bulk insert candidates (organization-scoped)
+ * Bulk insert candidates (workspace-scoped)
  */
 export async function bulkInsertCandidates(
-  candidates: Omit<CandidateInsert, 'organization_id'>[],
-  organizationId: string
+  candidates: Omit<CandidateInsert, 'workspace_id'>[],
+  workspaceId: string
 ): Promise<Candidate[]> {
   const supabase = createSupabaseAdminClient()
 
   const candidatesWithOrg = candidates.map((c) => ({
     ...c,
-    organization_id: organizationId,
+    workspace_id: workspaceId,
   }))
 
   const { data, error } = await supabase.from('candidates').insert(candidatesWithOrg).select()

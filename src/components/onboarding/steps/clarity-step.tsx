@@ -15,7 +15,7 @@ import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-export function ClarityStep({ organizationId, initialConfig, onComplete, onSkip, canSkip }: SetupStepProps) {
+export function ClarityStep({ workspaceId, initialConfig, onComplete, onSkip, canSkip }: SetupStepProps) {
   const [clarityEnabled, setClarityEnabled] = useState(false)
   const [clarityEndpoint, setClarityEndpoint] = useState('')
   const [clarityDeployment, setClarityDeployment] = useState('')
@@ -110,7 +110,7 @@ export function ClarityStep({ organizationId, initialConfig, onComplete, onSkip,
       return
     }
 
-    // Get existing config to preserve organization and project
+    // Get existing config to preserve ADO organization and project
     if (!config?.organization || !config?.project) {
       // Should not happen - ADO step should be completed first
       console.error('[ClarityStep] Missing ADO config - cannot save')

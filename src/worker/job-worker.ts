@@ -154,9 +154,9 @@ async function registerAgent() {
     const agent = await registerAgentQuery({
       workerId: WORKER_ID,
       agentType: AGENT_TYPE,
-      // Workers are global and process jobs for all organizations
-      // Using a system organization ID as a placeholder
-      organizationId: '00000000-0000-0000-0000-000000000000',
+      // Workers are global and process jobs for all workspaces
+      // Using a system workspace ID as a placeholder
+      workspaceId: '00000000-0000-0000-0000-000000000000',
       metadata: {
         workerTypes: WORKER_TYPES,
         pid: process.pid,

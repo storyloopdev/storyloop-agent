@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getUserRole, type UserMetadata } from '@/lib/db/queries/users'
-import { getCurrentOrganizationId, getUserOrganizations, setCurrentOrganizationId } from '@/lib/organization/context'
+import { getCurrentWorkspaceId, getUserWorkspaces, setCurrentWorkspaceId } from '@/lib/workspace/context'
 import {
-  getUserRoleInOrganization,
-  type OrganizationRole,
-} from '@/lib/db/queries/organizations'
-import { OrgPermissions, PlatformPermissions } from '@/lib/permissions'
+  getUserRoleInWorkspace,
+  type WorkspaceRole,
+} from '@/lib/db/queries/workspaces'
+import { WorkspacePermissions, PlatformPermissions } from '@/lib/permissions'
 import type { User } from '@supabase/supabase-js'
 import { createLogger, sanitizeForLog } from '@/lib/logger'
 
@@ -23,20 +23,20 @@ export interface AuthSession {
   user: User
   role: 'USER' | 'ADMIN'
   userId: string
-  organizationId: string | null  // Nullable for users without organizations (incomplete onboarding)
-  organizationRole: OrganizationRole | null
+  workspaceId: string | null  // Nullable for users without workspaces (incomplete onboarding)
+  workspaceRole: WorkspaceRole | null
 }
 
 export type AdminSession = AuthSession & { role: 'ADMIN' }
-export type OrgAdminSession = AuthSession & {
-  organizationRole: 'ADMIN' | 'OWNER'
-  organizationId: string  // Non-null override
+export type WorkspaceAdminSession = AuthSession & {
+  workspaceRole: 'ADMIN' | 'OWNER'
+  workspaceId: string  // Non-null override
 }
 
 /**
- * Get authenticated user with role and organization from Supabase Auth
+ * Get authenticated user with role and workspace from Supabase Auth
  *
- * @returns AuthSession with user, role, and organizationId
+ * @returns AuthSession with user, role, and workspaceId
  * @returns null if not authenticated
  */
 async function getAuthSession(): Promise<AuthSession | null> {
@@ -55,47 +55,47 @@ async function getAuthSession(): Promise<AuthSession | null> {
     return null
   }
 
-  let organizationId = await getCurrentOrganizationId()
+  let workspaceId = await getCurrentWorkspaceId()
 
-  logger.debug('Organization context', {
-    currentOrgId: organizationId,
+  logger.debug('Workspace context', {
+    currentWorkspaceId: workspaceId,
   })
 
-  // If no organization context, return session without org
+  // If no workspace context, return session without workspace
   // The caller can decide whether to auto-restore context
-  if (!organizationId) {
-    const orgs = await getUserOrganizations()
-    logger.debug('No org context - fetched orgs', {
-      count: orgs.length,
-      orgNames: orgs.map(o => o.name),
+  if (!workspaceId) {
+    const workspaces = await getUserWorkspaces()
+    logger.debug('No workspace context - fetched workspaces', {
+      count: workspaces.length,
+      workspaceNames: workspaces.map(w => w.name),
     })
 
-    if (orgs.length === 0) {
-      logger.debug('No organizations found - session without org context')
-      // Return session without organization (user needs to complete onboarding)
+    if (workspaces.length === 0) {
+      logger.debug('No workspaces found - session without workspace context')
+      // Return session without workspace (user needs to complete onboarding)
       return {
         user,
         role: getUserRole(user),
         userId: user.id,
-        organizationId: null,
-        organizationRole: null,
+        workspaceId: null,
+        workspaceRole: null,
       }
     }
 
-    // Found orgs but no context - use first org but don't persist yet
+    // Found workspaces but no context - use first workspace but don't persist yet
     // This avoids side effects in a getter function
-    organizationId = orgs[0].id
-    logger.debug('Using first available org (not persisted)', { organizationId })
+    workspaceId = workspaces[0].id
+    logger.debug('Using first available workspace (not persisted)', { workspaceId })
   }
 
-  const organizationRole = organizationId
-    ? await getUserRoleInOrganization(user.id, organizationId)
+  const workspaceRole = workspaceId
+    ? await getUserRoleInWorkspace(user.id, workspaceId)
     : null
 
   logger.debug('Session created', sanitizeForLog({
     userId: user.id,
-    organizationId,
-    organizationRole,
+    workspaceId,
+    workspaceRole,
     platformRole: getUserRole(user),
   }))
 
@@ -103,26 +103,26 @@ async function getAuthSession(): Promise<AuthSession | null> {
     user,
     role: getUserRole(user),
     userId: user.id,
-    organizationId,
-    organizationRole,
+    workspaceId,
+    workspaceRole,
   }
 }
 
 /**
- * Ensure organization context is persisted
+ * Ensure workspace context is persisted
  *
- * If user has an organization in their session but it's not persisted in cookies,
+ * If user has a workspace in their session but it's not persisted in cookies,
  * this will persist it. This is useful for restoring lost context.
  */
-async function ensureOrganizationContextPersisted(session: AuthSession): Promise<void> {
-  if (!session.organizationId) return
+async function ensureWorkspaceContextPersisted(session: AuthSession): Promise<void> {
+  if (!session.workspaceId) return
 
-  const currentOrgId = await getCurrentOrganizationId()
+  const currentWorkspaceId = await getCurrentWorkspaceId()
 
-  // If session has org but cookie doesn't, restore it
-  if (!currentOrgId && session.organizationId) {
-    logger.debug('Restoring org context', { organizationId: session.organizationId })
-    await setCurrentOrganizationId(session.organizationId)
+  // If session has workspace but cookie doesn't, restore it
+  if (!currentWorkspaceId && session.workspaceId) {
+    logger.debug('Restoring workspace context', { workspaceId: session.workspaceId })
+    await setCurrentWorkspaceId(session.workspaceId)
   }
 }
 
@@ -152,8 +152,8 @@ export async function requireAuth(): Promise<AuthSession> {
     redirect('/login')
   }
 
-  // Persist organization context if needed (auto-restore lost context)
-  await ensureOrganizationContextPersisted(session)
+  // Persist workspace context if needed (auto-restore lost context)
+  await ensureWorkspaceContextPersisted(session)
 
   return session
 }
@@ -187,26 +187,26 @@ export async function requireAdmin(): Promise<AdminSession> {
 }
 
 /**
- * Require organization ADMIN or OWNER role in server components
+ * Require workspace ADMIN or OWNER role in server components
  *
- * @returns OrgAdminSession if authorized in current organization
- * @throws Redirects to /login if not authenticated, /forbidden if not org admin
+ * @returns WorkspaceAdminSession if authorized in current workspace
+ * @throws Redirects to /login if not authenticated, /forbidden if not workspace admin
  *
  * @example
  * ```typescript
  * export default async function SettingsPage() {
- *   const session = await requireOrgAdmin()
- *   // User is guaranteed to be ADMIN or OWNER in current organization
+ *   const session = await requireWorkspaceAdmin()
+ *   // User is guaranteed to be ADMIN or OWNER in current workspace
  * }
  * ```
  */
-export async function requireOrgAdmin(): Promise<OrgAdminSession> {
+export async function requireWorkspaceAdmin(): Promise<WorkspaceAdminSession> {
   const session = await getAuthSession()
 
-  logger.debug('requireOrgAdmin check', {
+  logger.debug('requireWorkspaceAdmin check', {
     hasSession: !!session,
-    hasOrganization: !!session?.organizationId,
-    organizationRole: session?.organizationRole,
+    hasWorkspace: !!session?.workspaceId,
+    workspaceRole: session?.workspaceRole,
   })
 
   if (!session) {
@@ -214,40 +214,40 @@ export async function requireOrgAdmin(): Promise<OrgAdminSession> {
     redirect('/login')
   }
 
-  if (!session.organizationId) {
-    logger.debug('No organization - redirecting to /onboarding')
+  if (!session.workspaceId) {
+    logger.debug('No workspace - redirecting to /onboarding')
     redirect('/onboarding')
   }
 
-  if (!OrgPermissions.isAdmin(session.organizationRole)) {
+  if (!WorkspacePermissions.isAdmin(session.workspaceRole)) {
     logger.debug('Not an admin - redirecting to /forbidden')
     redirect('/forbidden')
   }
 
-  return session as OrgAdminSession
+  return session as WorkspaceAdminSession
 }
 
 /**
- * Get session with organization admin check (non-redirecting)
+ * Get session with workspace admin check (non-redirecting)
  *
- * @returns Object with session and isOrgAdmin flag
+ * @returns Object with session and isWorkspaceAdmin flag
  *
  * @example
  * ```typescript
  * export default async function DashboardPage() {
- *   const { session, isOrgAdmin } = await getSessionWithOrgAdminCheck()
- *   return <Dashboard showAdminPanel={isOrgAdmin} />
+ *   const { session, isWorkspaceAdmin } = await getSessionWithWorkspaceAdminCheck()
+ *   return <Dashboard showAdminPanel={isWorkspaceAdmin} />
  * }
  * ```
  */
-export async function getSessionWithOrgAdminCheck(): Promise<{
+export async function getSessionWithWorkspaceAdminCheck(): Promise<{
   session: AuthSession | null
-  isOrgAdmin: boolean
+  isWorkspaceAdmin: boolean
 }> {
   const session = await getAuthSession()
   return {
     session,
-    isOrgAdmin: OrgPermissions.isAdmin(session?.organizationRole ?? null),
+    isWorkspaceAdmin: WorkspacePermissions.isAdmin(session?.workspaceRole ?? null),
   }
 }
 
@@ -280,7 +280,7 @@ export async function getSessionWithAdminCheck(): Promise<{
 /**
  * Require setup completion in server components
  *
- * Checks if all required setup steps are complete for the current organization. If not complete:
+ * Checks if all required setup steps are complete for the current workspace. If not complete:
  * - Admins are redirected to /onboarding
  * - Non-admins are allowed to proceed (they'll see messages on pages that need setup)
  *
@@ -304,7 +304,7 @@ export async function requireSetupCompletion(options?: {
 
   logger.debug('requireSetupCompletion check', {
     hasSession: !!session,
-    hasOrganization: !!session?.organizationId,
+    hasWorkspace: !!session?.workspaceId,
   })
 
   if (!session) {
@@ -312,9 +312,9 @@ export async function requireSetupCompletion(options?: {
     redirect('/login')
   }
 
-  // If no organization, redirect to onboarding (user needs to complete profile/org setup)
-  if (!session.organizationId) {
-    logger.debug('No organization - redirecting to /onboarding')
+  // If no workspace, redirect to onboarding (user needs to complete profile/workspace setup)
+  if (!session.workspaceId) {
+    logger.debug('No workspace - redirecting to /onboarding')
     redirect('/onboarding')
   }
 
@@ -328,7 +328,7 @@ export async function requireSetupCompletion(options?: {
 
   // Check if setup is complete using the new setup status system
   const { isSetupComplete } = await import('@/lib/onboarding/status')
-  const setupComplete = await isSetupComplete(session.organizationId)
+  const setupComplete = await isSetupComplete(session.workspaceId)
 
   if (!setupComplete && PlatformPermissions.isAdmin(session.role)) {
     redirect('/onboarding')

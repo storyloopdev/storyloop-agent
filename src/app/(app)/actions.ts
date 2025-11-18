@@ -1,13 +1,13 @@
 'use server'
 
-import { authActionWithOrg } from '@/lib/actions'
+import { authActionWithWorkspace } from '@/lib/actions'
 import { getUserPointSummary } from '@/lib/db/queries/point-events'
 
 /**
  * Get current user's total points
  */
-export const getUserPoints = authActionWithOrg.action(async ({ ctx }) => {
-  const summary = await getUserPointSummary(ctx.userId, ctx.organizationId, {
+export const getUserPoints = authActionWithWorkspace.action(async ({ ctx }) => {
+  const summary = await getUserPointSummary(ctx.userId, ctx.workspaceId, {
     includeRecentEvents: false,
   })
 

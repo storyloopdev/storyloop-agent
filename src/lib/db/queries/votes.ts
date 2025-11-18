@@ -7,11 +7,11 @@ type VoteInsert = Database['public']['Tables']['votes']['Insert']
 export type VoteResolution = 'YES' | 'NO'
 
 /**
- * Create a new vote (organization-scoped)
+ * Create a new vote (workspace-scoped)
  */
 export async function createVote(
-  data: Omit<VoteInsert, 'organization_id'>,
-  organizationId: string
+  data: Omit<VoteInsert, 'workspace_id'>,
+  workspaceId: string
 ): Promise<Vote> {
   const supabase = await createSupabaseServerClient()
 
@@ -19,7 +19,7 @@ export async function createVote(
     .from('votes')
     .insert({
       ...data,
-      organization_id: organizationId,
+      workspace_id: workspaceId,
     })
     .select()
     .single()
@@ -32,12 +32,12 @@ export async function createVote(
 }
 
 /**
- * Find vote by candidate and reviewer (organization-scoped)
+ * Find vote by candidate and reviewer (workspace-scoped)
  */
 export async function findVote(
   candidateId: string,
   reviewerId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<Vote | null> {
   const supabase = await createSupabaseServerClient()
 
@@ -46,7 +46,7 @@ export async function findVote(
     .select('*')
     .eq('candidate_id', candidateId)
     .eq('reviewer_id', reviewerId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .single()
 
   if (error) {
@@ -58,11 +58,11 @@ export async function findVote(
 }
 
 /**
- * List votes for a candidate (organization-scoped)
+ * List votes for a candidate (workspace-scoped)
  */
 export async function listVotesForCandidate(
   candidateId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<Vote[]> {
   const supabase = await createSupabaseServerClient()
 
@@ -70,7 +70,7 @@ export async function listVotesForCandidate(
     .from('votes')
     .select('*')
     .eq('candidate_id', candidateId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
 
   if (error) {
@@ -81,11 +81,11 @@ export async function listVotesForCandidate(
 }
 
 /**
- * List votes by a reviewer (organization-scoped)
+ * List votes by a reviewer (workspace-scoped)
  */
 export async function listVotesByReviewer(
   reviewerId: string,
-  organizationId: string,
+  workspaceId: string,
   limit = 50
 ): Promise<Vote[]> {
   const supabase = await createSupabaseServerClient()
@@ -94,7 +94,7 @@ export async function listVotesByReviewer(
     .from('votes')
     .select('*')
     .eq('reviewer_id', reviewerId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -106,12 +106,12 @@ export async function listVotesByReviewer(
 }
 
 /**
- * Count votes for a candidate by resolution (organization-scoped)
+ * Count votes for a candidate by resolution (workspace-scoped)
  */
 export async function countVotesByResolution(
   candidateId: string,
   resolution: VoteResolution,
-  organizationId: string
+  workspaceId: string
 ): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
@@ -120,7 +120,7 @@ export async function countVotesByResolution(
     .select('*', { count: 'exact', head: true })
     .eq('candidate_id', candidateId)
     .eq('resolution', resolution)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to count votes: ${error.message}`)
@@ -130,19 +130,19 @@ export async function countVotesByResolution(
 }
 
 /**
- * Get vote statistics for a candidate (organization-scoped)
+ * Get vote statistics for a candidate (workspace-scoped)
  */
 export async function getVoteStats(
   candidateId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<{
   yesCount: number
   noCount: number
   total: number
 }> {
   const [yesCount, noCount] = await Promise.all([
-    countVotesByResolution(candidateId, 'YES', organizationId),
-    countVotesByResolution(candidateId, 'NO', organizationId),
+    countVotesByResolution(candidateId, 'YES', workspaceId),
+    countVotesByResolution(candidateId, 'NO', workspaceId),
   ])
 
   return {
@@ -153,16 +153,16 @@ export async function getVoteStats(
 }
 
 /**
- * Delete vote (organization-scoped)
+ * Delete vote (workspace-scoped)
  */
-export async function deleteVote(id: string, organizationId: string): Promise<void> {
+export async function deleteVote(id: string, workspaceId: string): Promise<void> {
   const supabase = await createSupabaseServerClient()
 
   const { error } = await supabase
     .from('votes')
     .delete()
     .eq('id', id)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to delete vote: ${error.message}`)
@@ -170,11 +170,11 @@ export async function deleteVote(id: string, organizationId: string): Promise<vo
 }
 
 /**
- * Count total votes by a reviewer (organization-scoped)
+ * Count total votes by a reviewer (workspace-scoped)
  */
 export async function countVotesByReviewer(
   reviewerId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
@@ -182,7 +182,7 @@ export async function countVotesByReviewer(
     .from('votes')
     .select('*', { count: 'exact', head: true })
     .eq('reviewer_id', reviewerId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to count votes by reviewer: ${error.message}`)

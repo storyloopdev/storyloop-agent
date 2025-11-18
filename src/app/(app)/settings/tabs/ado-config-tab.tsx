@@ -154,7 +154,7 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
     }
 
     if ((organizationChanged || projectChanged) && !patToken) {
-      setMetadataError('Enter a new PAT token when changing organization or project.')
+      setMetadataError('Enter a new PAT token when changing Azure DevOps organization or project.')
       return
     }
 
@@ -208,10 +208,10 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
       <Card>
         <CardHeader>
           <CardTitle>Azure DevOps connection</CardTitle>
-          <CardDescription>Workspace details and credentials used for syncing.</CardDescription>
+          <CardDescription>Azure DevOps connection details and credentials used for syncing.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <FormSection title="Workspace details">
+          <FormSection title="Azure DevOps details">
             <FieldBlock
               id="organization"
               label="Organization"

@@ -34,9 +34,9 @@ export class LifecycleManager {
       const agent = await registerAgent({
         workerId: this.workerId,
         agentType: this.agentType,
-        // Workers are global and process jobs for all organizations
-        // Using a system organization ID as a placeholder
-        organizationId: '00000000-0000-0000-0000-000000000000',
+        // Workers are global and process jobs for all workspaces
+        // Using a system workspace ID as a placeholder
+        workspaceId: '00000000-0000-0000-0000-000000000000',
         metadata: {
           workerTypes: this.workerTypes,
           pid: process.pid,

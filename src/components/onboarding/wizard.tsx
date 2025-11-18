@@ -5,21 +5,21 @@ import { setupStepRegistry } from '@/lib/onboarding/registry'
 import { registerDefaultStepsClient } from '@/lib/onboarding/steps.client'
 import { SimpleProgressIndicator } from './simple-progress-indicator'
 import { WizardStepWrapper } from './wizard-step'
-import { updateOnboardingStep } from '@/app/(app)/organizations/actions'
+import { updateOnboardingStep } from '@/app/(app)/workspaces/actions'
 import type { SetupStep } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 interface WizardProps {
-  organizationId: string
+  workspaceId: string
   initialStepId?: string
   initialConfig?: AdoConfiguration | null
   onComplete: () => void
 }
 
-export function Wizard({ organizationId, initialStepId, initialConfig, onComplete }: WizardProps) {
+export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }: WizardProps) {
   console.log('[Wizard] ===== COMPONENT RENDER =====', {
     initialStepId,
-    organizationId,
+    workspaceId,
     timestamp: new Date().toISOString(),
   })
 
@@ -115,7 +115,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
 
       // Clear onboarding step in database before redirect
       try {
-        await updateOnboardingStep({ organizationId, stepId: null })
+        await updateOnboardingStep({ workspaceId, stepId: null })
         console.log('[Wizard] Onboarding step cleared from DB')
       } catch (error) {
         console.error('[Wizard] Failed to clear onboarding step:', error)
@@ -143,7 +143,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
 
       // Await step persistence BEFORE updating UI state
       try {
-        await updateOnboardingStep({ organizationId, stepId: nextStepId })
+        await updateOnboardingStep({ workspaceId, stepId: nextStepId })
         console.log('[Wizard] Step persisted successfully, updating UI to:', nextStepId)
         // Only update UI after successful persistence
         setCurrentStepId(nextStepId)
@@ -158,7 +158,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
       console.warn('[Wizard] Unexpected: No next step found after non-completion step')
 
       try {
-        await updateOnboardingStep({ organizationId, stepId: null })
+        await updateOnboardingStep({ workspaceId, stepId: null })
       } catch (error) {
         console.error('[Wizard] Failed to clear onboarding step:', error)
       }
@@ -184,7 +184,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
 
       // CRITICAL FIX: Await step persistence BEFORE updating UI state
       try {
-        await updateOnboardingStep({ organizationId, stepId: nextStepId })
+        await updateOnboardingStep({ workspaceId, stepId: nextStepId })
         console.log('[Wizard] Skip persisted successfully, updating UI to:', nextStepId)
         setCurrentStepId(nextStepId)
       } catch (error) {
@@ -197,7 +197,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
 
       // Clear onboarding step in database (must await before redirect!)
       try {
-        await updateOnboardingStep({ organizationId, stepId: null })
+        await updateOnboardingStep({ workspaceId, stepId: null })
       } catch (error) {
         console.error('[Wizard] Failed to clear onboarding step:', error)
       }
@@ -231,7 +231,7 @@ export function Wizard({ organizationId, initialStepId, initialConfig, onComplet
       <div>
         <WizardStepWrapper
           step={currentStep}
-          organizationId={organizationId}
+          workspaceId={workspaceId}
           initialConfig={initialConfig}
           onComplete={handleStepComplete}
           onSkip={canSkip ? handleSkip : undefined}

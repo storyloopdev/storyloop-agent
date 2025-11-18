@@ -1,5 +1,6 @@
 import { createSupabaseServerClient, createSupabaseAdminClient } from '../supabase'
-import type { Database } from '../database.types'
+import type { Database, Json } from '../database.types'
+import type { ClarityReport } from '@shared/types'
 
 type ReviewAction = Database['public']['Tables']['review_actions']['Row']
 type ReviewActionInsert = Database['public']['Tables']['review_actions']['Insert']
@@ -7,7 +8,7 @@ type ReviewActionInsert = Database['public']['Tables']['review_actions']['Insert
 export type ReviewActionResolution = 'YES' | 'NO'
 
 /**
- * Create a review action (audit trail) - organization-scoped
+ * Create a review action (audit trail) - workspace-scoped
  */
 export async function createReviewAction(
   data: {
@@ -15,9 +16,9 @@ export async function createReviewAction(
     reviewerId: string | null
     resolution: ReviewActionResolution
     clarityScore?: number
-    clarityReport?: any
+    clarityReport?: ClarityReport | null
   },
-  organizationId: string
+  workspaceId: string
 ): Promise<ReviewAction> {
   const supabase = await createSupabaseServerClient()
 
@@ -28,8 +29,8 @@ export async function createReviewAction(
       reviewer_id: data.reviewerId,
       resolution: data.resolution,
       clarity_score: data.clarityScore,
-      clarity_report: data.clarityReport,
-      organization_id: organizationId,
+      clarity_report: data.clarityReport as unknown as Json,
+      workspace_id: workspaceId,
     })
     .select()
     .single()
@@ -42,11 +43,11 @@ export async function createReviewAction(
 }
 
 /**
- * List review actions for a candidate (organization-scoped)
+ * List review actions for a candidate (workspace-scoped)
  */
 export async function listReviewActionsForCandidate(
   candidateId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<ReviewAction[]> {
   const supabase = await createSupabaseServerClient()
 
@@ -54,7 +55,7 @@ export async function listReviewActionsForCandidate(
     .from('review_actions')
     .select('*')
     .eq('candidate_id', candidateId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('recorded_at', { ascending: false })
 
   if (error) {
@@ -65,11 +66,11 @@ export async function listReviewActionsForCandidate(
 }
 
 /**
- * List review actions by a reviewer (organization-scoped)
+ * List review actions by a reviewer (workspace-scoped)
  */
 export async function listReviewActionsByReviewer(
   reviewerId: string,
-  organizationId: string,
+  workspaceId: string,
   limit = 50
 ): Promise<ReviewAction[]> {
   const supabase = await createSupabaseServerClient()
@@ -78,7 +79,7 @@ export async function listReviewActionsByReviewer(
     .from('review_actions')
     .select('*')
     .eq('reviewer_id', reviewerId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('recorded_at', { ascending: false })
     .limit(limit)
 
@@ -90,15 +91,15 @@ export async function listReviewActionsByReviewer(
 }
 
 /**
- * Get recent review actions (organization-scoped)
+ * Get recent review actions (workspace-scoped)
  */
-export async function getRecentReviewActions(organizationId: string, limit = 100): Promise<ReviewAction[]> {
+export async function getRecentReviewActions(workspaceId: string, limit = 100): Promise<ReviewAction[]> {
   const supabase = await createSupabaseServerClient()
 
   const { data, error } = await supabase
     .from('review_actions')
     .select('*')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('recorded_at', { ascending: false })
     .limit(limit)
 
@@ -110,11 +111,11 @@ export async function getRecentReviewActions(organizationId: string, limit = 100
 }
 
 /**
- * Count review actions by resolution (organization-scoped)
+ * Count review actions by resolution (workspace-scoped)
  */
 export async function countReviewActionsByResolution(
   resolution: ReviewActionResolution,
-  organizationId: string
+  workspaceId: string
 ): Promise<number> {
   const supabase = await createSupabaseServerClient()
 
@@ -122,7 +123,7 @@ export async function countReviewActionsByResolution(
     .from('review_actions')
     .select('*', { count: 'exact', head: true })
     .eq('resolution', resolution)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to count review actions: ${error.message}`)
@@ -132,9 +133,9 @@ export async function countReviewActionsByResolution(
 }
 
 /**
- * Get review action statistics (organization-scoped)
+ * Get review action statistics (workspace-scoped)
  */
-export async function getReviewActionStats(organizationId: string): Promise<{
+export async function getReviewActionStats(workspaceId: string): Promise<{
   yesCount: number
   noCount: number
   total: number
@@ -145,7 +146,7 @@ export async function getReviewActionStats(organizationId: string): Promise<{
   const { data, error } = await supabase
     .from('review_actions')
     .select('resolution, clarity_score')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to get review action stats: ${error.message}`)

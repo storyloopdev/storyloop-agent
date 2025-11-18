@@ -1,5 +1,8 @@
 import { createSupabaseAdminClient} from '../supabase'
-import type { Database } from '../database.types'
+import type { Database, Json } from '../database.types'
+import type { SuggestionJobPayload } from '@shared/jobs/suggestion.service'
+import type { AdoSyncJobPayload } from '@shared/jobs/ado-sync.service'
+import type { ConsensusJobPayload } from '@shared/jobs/consensus.service'
 
 type BackgroundJob = Database['public']['Tables']['background_jobs']['Row']
 type BackgroundJobInsert = Database['public']['Tables']['background_jobs']['Insert']
@@ -9,13 +12,41 @@ export type BackgroundJobType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_E
 export type BackgroundJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 
 /**
- * Enqueue a new background job (organization-scoped)
+ * Discriminated union of all job payload types
+ * Ensures type safety when enqueueing jobs
+ */
+export type JobPayload =
+  | { jobType: 'CLARITY_SUGGESTION'; payload: SuggestionJobPayload }
+  | { jobType: 'ADO_SYNC'; payload: AdoSyncJobPayload }
+  | { jobType: 'CONSENSUS_EVALUATION'; payload: ConsensusJobPayload }
+
+/**
+ * Enqueue a new background job (workspace-scoped)
+ * Type-safe overloads for each job type
  */
 export async function enqueueJob(data: {
-  jobType: BackgroundJobType
-  payload?: any
+  jobType: 'CLARITY_SUGGESTION'
+  payload: SuggestionJobPayload
   maxAttempts?: number
-  organizationId: string
+  workspaceId: string
+}): Promise<BackgroundJob>
+export async function enqueueJob(data: {
+  jobType: 'ADO_SYNC'
+  payload: AdoSyncJobPayload
+  maxAttempts?: number
+  workspaceId: string
+}): Promise<BackgroundJob>
+export async function enqueueJob(data: {
+  jobType: 'CONSENSUS_EVALUATION'
+  payload: ConsensusJobPayload
+  maxAttempts?: number
+  workspaceId: string
+}): Promise<BackgroundJob>
+export async function enqueueJob(data: {
+  jobType: BackgroundJobType
+  payload: SuggestionJobPayload | AdoSyncJobPayload | ConsensusJobPayload
+  maxAttempts?: number
+  workspaceId: string
 }): Promise<BackgroundJob> {
   const supabase = createSupabaseAdminClient()
 
@@ -23,10 +54,10 @@ export async function enqueueJob(data: {
     .from('background_jobs')
     .insert({
       type: data.jobType,
-      payload: data.payload,
+      payload: data.payload as unknown as Json,
       max_attempts: data.maxAttempts || 3,
       status: 'PENDING',
-      organization_id: data.organizationId,
+      workspace_id: data.workspaceId,
     })
     .select()
     .single()
@@ -171,12 +202,12 @@ export async function releaseStaleJobs(timeoutMs = 300000): Promise<number> {
 }
 
 /**
- * List jobs by status (optionally organization-scoped)
+ * List jobs by status (optionally workspace-scoped)
  */
 export async function listJobsByStatus(
   status: BackgroundJobStatus,
   limit = 50,
-  organizationId?: string
+  workspaceId?: string
 ): Promise<BackgroundJob[]> {
   const supabase = createSupabaseAdminClient()
 
@@ -187,8 +218,8 @@ export async function listJobsByStatus(
     .order('created_at', { ascending: false })
     .limit(limit)
 
-  if (organizationId) {
-    query = query.eq('organization_id', organizationId)
+  if (workspaceId) {
+    query = query.eq('workspace_id', workspaceId)
   }
 
   const { data, error } = await query
@@ -460,18 +491,19 @@ export async function retryFailedJobsByType(jobType: BackgroundJobType): Promise
 }
 
 /**
- * Enqueue job (alias for compatibility) - organization-scoped
+ * Enqueue job (alias for compatibility) - workspace-scoped
+ * @deprecated Use enqueueJob with type-safe payload instead
  */
 export async function enqueueJobForType(data: {
   type: BackgroundJobType
-  payload?: any
+  payload?: SuggestionJobPayload | AdoSyncJobPayload | ConsensusJobPayload
   runAt?: Date
-  organizationId: string
+  workspaceId: string
 }): Promise<BackgroundJob | null> {
   return enqueueJob({
-    jobType: data.type,
-    payload: data.payload,
-    organizationId: data.organizationId,
+    jobType: data.type as any, // Type assertion needed for backwards compatibility
+    payload: data.payload as any,
+    workspaceId: data.workspaceId,
   })
 }
 

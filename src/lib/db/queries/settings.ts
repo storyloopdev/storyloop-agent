@@ -1,12 +1,12 @@
 import { createSupabaseAdminClient, createSupabaseServerClient } from '../supabase'
 import type { Database } from '../database.types'
 
-type Organization = Database['public']['Tables']['organizations']['Row']
-type OrganizationUpdate = Database['public']['Tables']['organizations']['Update']
+type WorkspaceRow = Database['public']['Tables']['workspaces']['Row']
+type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
 
-// Extended organization type with optional computed/sync fields
+// Extended workspace type with optional computed/sync fields
 // These fields might not be in the generated types yet but exist in the database
-type OrganizationWithSync = Organization & {
+type WorkspaceRowWithSync = WorkspaceRow & {
   ado_last_sync_at?: string | null
   ado_last_sync_item_count?: number | null
   ado_metadata_fields?: string[] | null
@@ -31,69 +31,69 @@ export interface AdoConfiguration {
 }
 
 /**
- * Get organization settings by organization ID
+ * get workspace settings by workspace ID
  */
-export async function getOrganizationSettings(organizationId: string): Promise<Organization | null> {
+export async function getworkspacesettings(workspaceId: string): Promise<WorkspaceRow | null> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('organizations')
+    .from('workspaces')
     .select('*')
-    .eq('id', organizationId)
+    .eq('id', workspaceId)
     .single()
 
   if (error) {
     if (error.code === 'PGRST116') return null // Not found
-    throw new Error(`Failed to get organization settings: ${error.message}`)
+    throw new Error(`Failed to get workspace settings: ${error.message}`)
   }
 
   return data
 }
 
 /**
- * Get ADO configuration for an organization
+ * Get ADO configuration for a workspace
  */
-export async function getAdoConfiguration(organizationId: string): Promise<AdoConfiguration | null> {
-  const org = await getOrganizationSettings(organizationId) as OrganizationWithSync | null
+export async function getAdoConfiguration(workspaceId: string): Promise<AdoConfiguration | null> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
 
-  if (!org) {
+  if (!workspace) {
     return null
   }
 
-  if (!org.ado_organization || !org.ado_project || !org.ado_pat_token_encrypted) {
+  if (!workspace.ado_organization || !workspace.ado_project || !workspace.ado_pat_token_encrypted) {
     return null
   }
 
   return {
-    id: org.id,
-    organization: org.ado_organization,
-    project: org.ado_project,
-    team: org.ado_team || '',
-    patToken: org.ado_pat_token_encrypted,
-    pat_token_encrypted: org.ado_pat_token_encrypted,
-    lastSync: org.ado_last_sync_at || undefined,
-    itemCount: org.ado_last_sync_item_count || undefined,
-    clarity_endpoint: org.clarity_endpoint,
-    clarity_deployment: org.clarity_deployment,
-    clarity_api_key_encrypted: org.clarity_api_key_encrypted,
-    clarity_rules: org.clarity_rules || [],
-    clarity_updated_at: org.clarity_updated_at || undefined,
-    clarity_vote_points: org.clarity_vote_points || 1,
-    metadata_fields: org.ado_metadata_fields || [],
+    id: workspace.id,
+    organization: workspace.ado_organization,
+    project: workspace.ado_project,
+    team: workspace.ado_team || '',
+    patToken: workspace.ado_pat_token_encrypted,
+    pat_token_encrypted: workspace.ado_pat_token_encrypted,
+    lastSync: workspace.ado_last_sync_at || undefined,
+    itemCount: workspace.ado_last_sync_item_count || undefined,
+    clarity_endpoint: workspace.clarity_endpoint,
+    clarity_deployment: workspace.clarity_deployment,
+    clarity_api_key_encrypted: workspace.clarity_api_key_encrypted,
+    clarity_rules: workspace.clarity_rules || [],
+    clarity_updated_at: workspace.clarity_updated_at || undefined,
+    clarity_vote_points: workspace.clarity_vote_points || 1,
+    metadata_fields: workspace.ado_metadata_fields || [],
   }
 }
 
 /**
- * Set ADO configuration for an organization (update existing)
+ * Set ADO configuration for a workspace (update existing)
  */
 export async function setAdoConfiguration(
-  organizationId: string,
+  workspaceId: string,
   config: Partial<AdoConfiguration>
 ): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   // Use a more permissive type for updates that includes sync fields
-  type UpdateDataWithSync = OrganizationUpdate & {
+  type UpdateDataWithSync = WorkspaceUpdate & {
     ado_last_sync_at?: string
     ado_last_sync_item_count?: number
     ado_metadata_fields?: string[]
@@ -119,28 +119,28 @@ export async function setAdoConfiguration(
   if (config.metadata_fields !== undefined) updateData.ado_metadata_fields = config.metadata_fields
 
   const { error } = await supabase
-    .from('organizations')
+    .from('workspaces')
     .update(updateData)
-    .eq('id', organizationId)
+    .eq('id', workspaceId)
 
   if (error) {
-    throw new Error(`Failed to update organization settings: ${error.message}`)
+    throw new Error(`Failed to update workspace settings: ${error.message}`)
   }
 }
 
 /**
- * Update last sync timestamp for an organization
+ * Update last sync timestamp for a workspace
  */
-export async function updateLastSync(organizationId: string, itemCount: number): Promise<void> {
+export async function updateLastSync(workspaceId: string, itemCount: number): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('organizations')
+    .from('workspaces')
     .update({
       ado_last_sync_at: new Date().toISOString(),
       ado_last_sync_item_count: itemCount,
     } as any)
-    .eq('id', organizationId)
+    .eq('id', workspaceId)
 
   if (error) {
     throw new Error(`Failed to update sync info: ${error.message}`)
@@ -148,17 +148,17 @@ export async function updateLastSync(organizationId: string, itemCount: number):
 }
 
 /**
- * Check if ADO is configured for an organization
+ * Check if ADO is configured for a workspace
  */
-export async function isSetupComplete(organizationId: string): Promise<boolean> {
-  const config = await getAdoConfiguration(organizationId)
+export async function isSetupComplete(workspaceId: string): Promise<boolean> {
+  const config = await getAdoConfiguration(workspaceId)
   return config !== null
 }
 
 /**
  * Mark setup as complete (no-op, ADO config existence indicates completion)
  */
-export async function markSetupComplete(organizationId: string): Promise<void> {
+export async function markSetupComplete(workspaceId: string): Promise<void> {
   // No-op: Setup completion is determined by ADO configuration existence
   // This function is kept for backward compatibility
 }
@@ -167,13 +167,13 @@ export async function markSetupComplete(organizationId: string): Promise<void> {
  * Upsert ADO configuration (used by setup.service.ts)
  */
 export async function upsertAdoConfiguration(
-  organizationId: string,
-  config: any
-): Promise<Organization> {
-  await setAdoConfiguration(organizationId, config)
-  const result = await getOrganizationSettings(organizationId)
+  workspaceId: string,
+  config: Partial<AdoConfiguration>
+): Promise<WorkspaceRow> {
+  await setAdoConfiguration(workspaceId, config)
+  const result = await getworkspacesettings(workspaceId)
   if (!result) {
-    throw new Error('Failed to retrieve organization settings after upsert')
+    throw new Error('Failed to retrieve workspace settings after upsert')
   }
   return result
 }
@@ -186,7 +186,7 @@ export async function updateSyncInfo(
   itemCount: number,
   options: { markComplete?: boolean } = {}
 ): Promise<void> {
-  // configId is the organizationId in new schema
+  // configId is the workspaceId in new schema
   await updateLastSync(configId, itemCount)
   if (options.markComplete) {
     await markSetupComplete(configId)

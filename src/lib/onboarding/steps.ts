@@ -17,7 +17,7 @@ import { CompletionStep } from '@/components/onboarding/steps/completion-step'
 // Import validation functions
 import { setupService } from '@shared/services/setup.service'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { findOrganizationById } from '@/lib/db/queries/organizations'
+import { findWorkspaceById } from '@/lib/db/queries/workspaces'
 import { createLogger } from '@/lib/logger'
 
 const logger = createLogger({ module: 'setup-steps' })
@@ -25,7 +25,7 @@ const logger = createLogger({ module: 'setup-steps' })
 /**
  * Validate profile completion (username and name in user_metadata)
  */
-async function validateProfile(_organizationId: string): Promise<boolean> {
+async function validateProfile(_workspaceId: string): Promise<boolean> {
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -39,41 +39,41 @@ async function validateProfile(_organizationId: string): Promise<boolean> {
 }
 
 /**
- * Validate organization exists
+ * Validate workspace exists
  */
-async function validateOrganization(organizationId: string): Promise<boolean> {
-  const org = await findOrganizationById(organizationId)
-  logger.debug('Validating organization', { hasOrg: !!org, organizationId: organizationId.substring(0, 8) + '...' })
-  return Boolean(org)
+async function validateWorkspace(workspaceId: string): Promise<boolean> {
+  const workspace = await findWorkspaceById(workspaceId)
+  logger.debug('Validating workspace', { hasWorkspace: !!workspace, workspaceId: workspaceId.substring(0, 8) + '...' })
+  return Boolean(workspace)
 }
 
 /**
  * Validate ADO connection step
  */
-async function validateADOConnection(organizationId: string): Promise<boolean> {
-  return await setupService.isADOConfigured(organizationId)
+async function validateADOConnection(workspaceId: string): Promise<boolean> {
+  return await setupService.isADOConfigured(workspaceId)
 }
 
 /**
  * Validate metadata step (always true - optional step)
  */
-async function validateMetadata(organizationId: string): Promise<boolean> {
-  const config = await setupService.getConfiguration(organizationId)
+async function validateMetadata(workspaceId: string): Promise<boolean> {
+  const config = await setupService.getConfiguration(workspaceId)
   return !!config?.metadata_fields && config.metadata_fields.length > 0
 }
 
 /**
  * Validate clarity step (always true - optional step)
  */
-async function validateClarity(organizationId: string): Promise<boolean> {
-  return await setupService.hasClarityConfiguration(organizationId)
+async function validateClarity(workspaceId: string): Promise<boolean> {
+  return await setupService.hasClarityConfiguration(workspaceId)
 }
 
 /**
  * Validate completion step (always returns false - never "pre-completed")
  * This ensures the completion step always shows when dependencies are met
  */
-async function validateCompletion(_organizationId: string): Promise<boolean> {
+async function validateCompletion(_workspaceId: string): Promise<boolean> {
   return false
 }
 
@@ -94,14 +94,14 @@ export function registerDefaultSteps(): void {
     validate: validateProfile,
   })
 
-  // Step 2: Create Organization (required)
+  // Step 2: Create Workspace (required)
   registerStep({
-    id: 'organization',
-    title: 'Organization',
+    id: 'workspace',
+    title: 'Workspace',
     description: 'Create your team workspace',
     required: true,
     component: ADOConnectionStep, // Placeholder - not used on server
-    validate: validateOrganization,
+    validate: validateWorkspace,
     dependencies: ['profile'],
   })
 
@@ -113,7 +113,7 @@ export function registerDefaultSteps(): void {
     required: true,
     component: ADOConnectionStep,
     validate: validateADOConnection,
-    dependencies: ['organization'],
+    dependencies: ['workspace'],
   })
 
   // Step 4: Metadata Fields (optional but not skippable)
@@ -149,13 +149,13 @@ export function registerDefaultSteps(): void {
     required: true, // Required in wizard flow to always show this step
     component: CompletionStep,
     validate: validateCompletion, // Always returns false so it's never "pre-completed"
-    dependencies: ['profile', 'organization', 'ado-connection'], // Only required steps as dependencies
+    dependencies: ['profile', 'workspace', 'ado-connection'], // Only required steps as dependencies
     includeInSetupValidation: false, // UI-only step - not a configuration requirement
   })
 
   logger.debug('Setup steps registered', {
     stepCount: 6,
-    steps: ['profile', 'organization', 'ado-connection', 'metadata', 'clarity', 'completion']
+    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'clarity', 'completion']
   })
 }
 

@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { z } from 'zod'
 
@@ -19,7 +19,7 @@ type UserRole = 'USER' | 'ADMIN'
  * Admin-only action
  */
 export const manualSync = adminAction.action(async ({ ctx }) => {
-  const result = await syncService.syncFromADO(ctx.organizationId)
+  const result = await syncService.syncFromADO(ctx.workspaceId)
 
   if (!result.success) {
     throw new Error(result.error || 'Sync failed')
@@ -50,13 +50,13 @@ export const testConnection = adminAction
   )
   .action(async ({ parsedInput: data, ctx }) => {
     console.log('[testConnection] Action called:', {
-      organizationId: ctx.organizationId,
+      workspaceId: ctx.workspaceId,
       organization: data.organization,
       project: data.project,
       hasPatToken: !!data.patToken,
     })
 
-    const config = await setupService.getConfiguration(ctx.organizationId)
+    const config = await setupService.getConfiguration(ctx.workspaceId)
     console.log('[testConnection] Existing config:', {
       hasConfig: !!config,
       organization: config?.organization,
@@ -71,11 +71,11 @@ export const testConnection = adminAction
         throw new Error('Enter your Personal Access Token to test the connection.')
       }
 
-      const organizationChanged = config.organization !== data.organization
+      const adoOrgChanged = config.organization !== data.organization
       const projectChanged = config.project !== data.project
 
-      if (organizationChanged || projectChanged) {
-        throw new Error('Enter a new Personal Access Token when testing a different organization or project.')
+      if (adoOrgChanged || projectChanged) {
+        throw new Error('Enter a new Personal Access Token when testing a different Azure DevOps organization or project.')
       }
 
       patToken = decrypt(config.pat_token_encrypted)
@@ -116,7 +116,7 @@ export const updateConnection = adminAction
   .schema(SetupConnectionSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     console.log('[updateConnection] Action called:', {
-      organizationId: ctx.organizationId,
+      workspaceId: ctx.workspaceId,
       organization: data.organization,
       project: data.project,
       hasPatToken: !!data.patToken,
@@ -124,7 +124,7 @@ export const updateConnection = adminAction
       hasClarityEndpoint: !!data.clarityEndpoint,
     })
 
-    const config = await setupService.getConfiguration(ctx.organizationId)
+    const config = await setupService.getConfiguration(ctx.workspaceId)
     const input = transformSetupConnectionInput(data)
 
     console.log('[updateConnection] Existing config:', {
@@ -141,18 +141,18 @@ export const updateConnection = adminAction
       throw new Error('Enter a Personal Access Token to configure Azure DevOps.')
     }
 
-    const organizationChanged = config ? config.organization !== input.organization : false
+    const adoOrgChanged = config ? config.organization !== input.organization : false
     const projectChanged = config ? config.project !== input.project : false
 
     console.log('[updateConnection] Change detection:', {
-      organizationChanged,
+      adoOrgChanged,
       projectChanged,
       hasNewPAT: !!input.patToken,
     })
 
-    if ((organizationChanged || projectChanged) && !input.patToken) {
-      console.log('[updateConnection] Organization/project changed but no new PAT provided')
-      throw new Error('Enter a new Personal Access Token when changing organization or project.')
+    if ((adoOrgChanged || projectChanged) && !input.patToken) {
+      console.log('[updateConnection] ADO organization/project changed but no new PAT provided')
+      throw new Error('Enter a new Personal Access Token when changing Azure DevOps organization or project.')
     }
 
     if (input.patToken) {
@@ -174,7 +174,7 @@ export const updateConnection = adminAction
     }
 
     console.log('[updateConnection] Saving configuration...')
-    await setupService.saveConfiguration(ctx.organizationId, {
+    await setupService.saveConfiguration(ctx.workspaceId, {
       organization: input.organization,
       project: input.project,
       patToken: input.patToken,
@@ -187,7 +187,7 @@ export const updateConnection = adminAction
     })
 
     // Mark setup complete after successful configuration
-    await setupService.markSetupComplete(ctx.organizationId)
+    await setupService.markSetupComplete(ctx.workspaceId)
 
     return {
       success: true,
@@ -195,11 +195,11 @@ export const updateConnection = adminAction
   })
 
 /**
- * Get ADO configuration for the current organization
+ * Get ADO configuration for the current workspace
  * Admin-only action
  */
 export const getConfiguration = adminAction.action(async ({ ctx }) => {
-  const config = await getAdoConfiguration(ctx.organizationId)
+  const config = await getAdoConfiguration(ctx.workspaceId)
   return {
     success: true,
     config,
@@ -243,7 +243,7 @@ export const triggerAgentRun = adminAction
   .action(async ({ parsedInput: data, ctx }) => {
     const { agentManagementService } = await import('@shared/services/agent-management.service')
 
-    const result = await agentManagementService.triggerAgentRun(data.type, ctx.organizationId, data.payload)
+    const result = await agentManagementService.triggerAgentRun(data.type, ctx.workspaceId, data.payload)
 
     return result
   })

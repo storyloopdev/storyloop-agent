@@ -4,11 +4,11 @@ import { CheckCircle, Loader2 } from 'lucide-react'
 import { Card, CardContent } from '@/components/card'
 
 interface SuccessAnimationProps {
-  organizationName: string
+  workspaceName: string
   role: string
 }
 
-export function SuccessAnimation({ organizationName, role }: SuccessAnimationProps) {
+export function SuccessAnimation({ workspaceName, role }: SuccessAnimationProps) {
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center py-12">
@@ -20,7 +20,7 @@ export function SuccessAnimation({ organizationName, role }: SuccessAnimationPro
           </div>
         </div>
 
-        <h2 className="text-2xl font-bold mt-6 mb-2">Welcome to {organizationName}!</h2>
+        <h2 className="text-2xl font-bold mt-6 mb-2">Welcome to {workspaceName}!</h2>
         <p className="text-zinc-600 mb-1">You've successfully joined as {role}</p>
 
         {/* Progress indicator */}

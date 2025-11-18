@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 /**
  * Layout variant for step presentation
- * - narrow: Centered card with max-w-lg (profile, organization setup)
+ * - narrow: Centered card with max-w-lg (profile, workspace setup)
  * - wide: Full-width card with max-w-4xl (ADO config, complex forms)
  */
 export type StepLayout = 'narrow' | 'wide'
@@ -22,7 +22,7 @@ export interface SetupStep {
   /** React component to render for this step */
   component: React.ComponentType<SetupStepProps>
   /** Async function to validate if step is complete */
-  validate: (organizationId: string) => Promise<boolean>
+  validate: (workspaceId: string) => Promise<boolean>
   /** Step IDs that must be completed before this step */
   dependencies?: string[]
   /** Whether step can be skipped (only applies to optional steps) */
@@ -41,8 +41,8 @@ export interface SetupStep {
  * Props passed to each step component
  */
 export interface SetupStepProps {
-  /** Current organization ID */
-  organizationId: string
+  /** Current workspace ID */
+  workspaceId: string
   /** Initial configuration data (fetched on server) */
   initialConfig?: unknown
   /** Callback when step is completed */
@@ -56,7 +56,7 @@ export interface SetupStepProps {
 }
 
 /**
- * Setup status for an organization
+ * Setup status for a workspace
  */
 export interface SetupStatus {
   /** IDs of completed steps */

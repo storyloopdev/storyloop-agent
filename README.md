@@ -78,14 +78,14 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
 
    Browse to `http://localhost:3000/login` and click **Continue with GitHub** or **Continue with Microsoft**:
    - OAuth providers handle authentication (no passwords to manage)
-   - First user is automatically assigned as OWNER of a new organization
+   - First user is automatically assigned as OWNER of a new workspace
    - You'll be prompted to complete your profile (name, username)
    - After profile completion, you're redirected to `/review`
 
 6. **Configure Azure DevOps (optional)**
 
    Once signed in, navigate to `/settings/ado` to connect your Azure DevOps account:
-   - Enter organization, project, team, and Personal Access Token (PAT)
+   - Enter your Azure DevOps organization name, project, team, and Personal Access Token (PAT)
    - PAT is stored encrypted with AES-256-GCM
    - Trigger manual sync to import work items
 
@@ -93,7 +93,7 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
 
 After signing in as an admin, visit `http://localhost:3000/settings` to:
 - View sync status and Azure DevOps configuration
-- Update connection settings (organization, project, team, PAT)
+- Update connection settings (Azure DevOps org, project, team, PAT)
 - Manually trigger a sync of work items from Azure DevOps
 
 Regular users can see high-level workspace status, but only administrators can change the connection or trigger syncs.

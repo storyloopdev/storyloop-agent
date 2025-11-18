@@ -36,7 +36,7 @@ import {
   revokeInvitationAction,
   resendInvitation,
   listInvitations
-} from '@/app/(app)/organizations/actions'
+} from '@/app/(app)/workspaces/actions'
 import { isHistoricalStatus } from '@/lib/types/invitation'
 
 interface Invitation {
@@ -250,7 +250,7 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
         <header className="space-y-1.5">
           <h1 className="text-xl font-semibold text-neutral-900">Invitations</h1>
           <p className="text-sm text-neutral-600">
-            Invite team members to join this organization
+            Invite team members to join this workspace
           </p>
         </header>
 

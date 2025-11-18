@@ -10,7 +10,7 @@ import { registerStep } from './registry'
 
 // Import step components
 import { ProfileStep } from '@/components/onboarding/steps/profile-step'
-import { OrganizationStep } from '@/components/onboarding/steps/organization-step'
+import { WorkspaceStep } from '@/components/onboarding/steps/workspace-step'
 import { ADOConnectionStep } from '@/components/onboarding/steps/ado-connection-step'
 import { MetadataStep } from '@/components/onboarding/steps/metadata-step'
 import { ClarityStep } from '@/components/onboarding/steps/clarity-step'
@@ -37,13 +37,13 @@ export function registerDefaultStepsClient(): void {
     layout: 'narrow',
   })
 
-  // Step 2: Create Organization (narrow layout)
+  // Step 2: Create Workspace (narrow layout)
   registerStep({
-    id: 'organization',
-    title: 'Organization',
+    id: 'workspace',
+    title: 'Workspace',
     description: 'Create your team workspace',
     required: true,
-    component: OrganizationStep,
+    component: WorkspaceStep,
     validate: noValidation,
     dependencies: ['profile'],
     layout: 'narrow',
@@ -57,7 +57,7 @@ export function registerDefaultStepsClient(): void {
     required: true,
     component: ADOConnectionStep,
     validate: noValidation,
-    dependencies: ['organization'],
+    dependencies: ['workspace'],
     layout: 'narrow',
   })
 
@@ -96,7 +96,7 @@ export function registerDefaultStepsClient(): void {
     required: true,
     component: CompletionStep,
     validate: noValidation,
-    dependencies: ['profile', 'organization', 'ado-connection'], // Only required steps as dependencies
+    dependencies: ['profile', 'workspace', 'ado-connection'], // Only required steps as dependencies
     layout: 'narrow',
   })
 }

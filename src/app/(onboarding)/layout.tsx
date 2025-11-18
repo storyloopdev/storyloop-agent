@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation'
 import { requireAuth } from '@/lib/auth/guards'
-import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { isSetupComplete } from '@/lib/onboarding/status'
-import { getCurrentOnboardingStep } from '@/lib/db/queries/organizations'
-import { OrgPermissions } from '@/lib/permissions'
+import { getCurrentOnboardingStep } from '@/lib/db/queries/onboarding'
+import { WorkspacePermissions } from '@/lib/permissions'
 import { SetupHeader } from '@/components/setup-header'
 
 /**
@@ -20,13 +20,13 @@ export default async function OnboardingLayout({
   children: React.ReactNode
 }) {
   const session = await requireAuth()
-  const organizationId = await getCurrentOrganizationId()
+  const workspaceId = await getCurrentWorkspaceId()
 
   // CRITICAL FIX: Only redirect if setup is TRULY complete
   // Check both: (1) all required steps done AND (2) no active onboarding step in DB
-  if (organizationId && OrgPermissions.isAdmin(session.organizationRole)) {
-    const setupComplete = await isSetupComplete(organizationId)
-    const currentOnboardingStep = await getCurrentOnboardingStep(organizationId)
+  if (workspaceId && WorkspacePermissions.isAdmin(session.workspaceRole)) {
+    const setupComplete = await isSetupComplete(workspaceId)
+    const currentOnboardingStep = await getCurrentOnboardingStep(workspaceId)
 
     console.log('[OnboardingLayout] Setup check:', { setupComplete, currentOnboardingStep })
 

@@ -12,9 +12,9 @@ if (setupStepRegistry.getAll().length === 0) {
 }
 
 /**
- * Get the setup status for an organization
+ * Get the setup status for a workspace
  */
-export async function getSetupStatus(organizationId: string): Promise<SetupStatus> {
+export async function getSetupStatus(workspaceId: string): Promise<SetupStatus> {
   const allSteps = setupStepRegistry.getOrderedSteps()
   const requiredSteps = setupStepRegistry.getRequiredSteps()
   const optionalSteps = setupStepRegistry.getOptionalSteps()
@@ -22,7 +22,7 @@ export async function getSetupStatus(organizationId: string): Promise<SetupStatu
   // Validate each step
   const completedSteps: string[] = []
   for (const step of allSteps) {
-    const isValid = await step.validate(organizationId)
+    const isValid = await step.validate(workspaceId)
     if (isValid) {
       completedSteps.push(step.id)
     }
@@ -54,19 +54,19 @@ export async function getSetupStatus(organizationId: string): Promise<SetupStatu
  * Only validates steps where includeInSetupValidation !== false.
  * This excludes UI-only steps (e.g., completion page) that don't represent actual configuration.
  */
-export async function isSetupComplete(organizationId: string): Promise<boolean> {
+export async function isSetupComplete(workspaceId: string): Promise<boolean> {
   const requiredSteps = setupStepRegistry.getRequiredSteps()
     .filter(step => step.includeInSetupValidation !== false)
 
   logger.debug('Checking setup completion', {
-    organizationId: organizationId.substring(0, 8) + '...',
+    workspaceId: workspaceId.substring(0, 8) + '...',
     totalRequired: requiredSteps.length,
     stepIds: requiredSteps.map(s => s.id)
   })
 
   // Validate all required steps that need validation
   for (const step of requiredSteps) {
-    const isValid = await step.validate(organizationId)
+    const isValid = await step.validate(workspaceId)
     if (!isValid) {
       logger.debug('Required step not complete', { stepId: step.id })
       return false

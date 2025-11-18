@@ -15,11 +15,11 @@ import {
 } from '../clarity/rules'
 import type { Database } from '@/lib/db/database.types'
 
-type Organization = Database['public']['Tables']['organizations']['Row']
+type Workspace = Database['public']['Tables']['workspaces']['Row']
 
 export class SetupService {
   /**
-   * Tests Azure DevOps connection (no organizationId needed - just testing credentials)
+   * Tests Azure DevOps connection (no workspaceId needed - just testing credentials)
    */
   async testADOConnection(config: {
     organization: string
@@ -84,7 +84,7 @@ export class SetupService {
       })
 
       if (projectResponse.status === 404) {
-        return { success: false, error: 'Project not found. Check organization and project names.' }
+        return { success: false, error: 'Project not found. Check Azure DevOps organization and project names.' }
       }
 
       if (projectResponse.status !== 200) {
@@ -121,22 +121,22 @@ export class SetupService {
   }
 
   /**
-   * Checks if Azure DevOps is configured for an organization
+   * Checks if Azure DevOps is configured for a workspace
    *
    * ADO is considered configured if:
-   * - Organization name exists
+   * - Workspace name exists
    * - Project name exists
    * - PAT token is encrypted and stored
    */
-  async isADOConfigured(organizationId: string): Promise<boolean> {
-    const config = await getAdoConfiguration(organizationId)
+  async isADOConfigured(workspaceId: string): Promise<boolean> {
+    const config = await getAdoConfiguration(workspaceId)
     const isConfigured = Boolean(
       config?.organization &&
       config?.project &&
       config?.pat_token_encrypted
     )
     console.log('[SetupService] isADOConfigured check:', {
-      organizationId,
+      workspaceId,
       hasConfig: !!config,
       organization: config?.organization,
       project: config?.project,
@@ -147,11 +147,11 @@ export class SetupService {
   }
 
   /**
-   * Checks if setup is complete for an organization
+   * Checks if setup is complete for a workspace
    */
-  async isSetupComplete(organizationId: string): Promise<boolean> {
+  async isSetupComplete(workspaceId: string): Promise<boolean> {
     const [adoConfigured, userCount] = await Promise.all([
-      this.isADOConfigured(organizationId),
+      this.isADOConfigured(workspaceId),
       countUsers(),
     ])
 
@@ -168,17 +168,17 @@ export class SetupService {
   }
 
   /**
-   * Gets the current configuration for an organization
+   * Gets the current configuration for a workspace
    */
-  async getConfiguration(organizationId: string) {
-    return await getAdoConfiguration(organizationId)
+  async getConfiguration(workspaceId: string) {
+    return await getAdoConfiguration(workspaceId)
   }
 
   /**
-   * Saves system configuration with encrypted secrets for an organization
+   * Saves system configuration with encrypted secrets for a workspace
    */
   async saveConfiguration(
-    organizationId: string,
+    workspaceId: string,
     config: {
       organization: string
       project: string
@@ -191,8 +191,8 @@ export class SetupService {
       clarityRules?: ClarityRuleId[]
       clarityEnabled?: boolean
     }
-  ): Promise<Organization> {
-    const existing = await getAdoConfiguration(organizationId)
+  ): Promise<Workspace> {
+    const existing = await getAdoConfiguration(workspaceId)
 
     // Determine which metadata fields to persist
     const selectedMetadata = (config.metadataFields && config.metadataFields.length > 0
@@ -268,7 +268,7 @@ export class SetupService {
       throw new Error('A Personal Access Token is required to configure Azure DevOps.')
     }
 
-    return await upsertAdoConfiguration(organizationId, {
+    return await upsertAdoConfiguration(workspaceId, {
       organization: config.organization,
       project: config.project,
       team: config.team,
@@ -283,29 +283,29 @@ export class SetupService {
   }
 
   /**
-   * Updates sync information after a sync completes for an organization
+   * Updates sync information after a sync completes for a workspace
    */
   async updateSyncInfo(
-    organizationId: string,
+    workspaceId: string,
     itemCount: number,
     options: { markComplete?: boolean } = {},
   ): Promise<void> {
-    await updateConfigSyncInfo(organizationId, itemCount, options)
+    await updateConfigSyncInfo(workspaceId, itemCount, options)
   }
 
   /**
-   * Marks setup as complete for an organization
+   * Marks setup as complete for a workspace
    */
-  async markSetupComplete(organizationId: string): Promise<void> {
-    await markConfigSetupComplete(organizationId)
+  async markSetupComplete(workspaceId: string): Promise<void> {
+    await markConfigSetupComplete(workspaceId)
   }
 
   /**
-   * Clears setup completion for an organization (for unlinking/disconnecting Azure DevOps)
+   * Clears setup completion for a workspace (for unlinking/disconnecting Azure DevOps)
    * This will trigger the setup guard to redirect admins to /settings/ado
    */
-  async clearSetupCompletion(organizationId: string): Promise<void> {
-    await clearConfigSetupComplete(organizationId)
+  async clearSetupCompletion(workspaceId: string): Promise<void> {
+    await clearConfigSetupComplete(workspaceId)
   }
 
   getDefaultClarityRules() {
@@ -313,10 +313,10 @@ export class SetupService {
   }
 
   /**
-   * Checks if clarity configuration exists for an organization
+   * Checks if clarity configuration exists for a workspace
    */
-  async hasClarityConfiguration(organizationId: string): Promise<boolean> {
-    const config = await getAdoConfiguration(organizationId)
+  async hasClarityConfiguration(workspaceId: string): Promise<boolean> {
+    const config = await getAdoConfiguration(workspaceId)
     if (!config) {
       return false
     }

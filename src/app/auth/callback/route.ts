@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import { listUserOrganizations, addOrganizationMember } from '@/lib/db/queries/organizations'
+import { listUserWorkspaces, addWorkspaceMember } from '@/lib/db/queries/workspaces'
 import { getPendingInvitation, clearPendingInvitation } from '@/lib/invitation/context'
 import {
   findInvitationByToken,
   isInvitationValid,
   acceptInvitation as acceptInvitationQuery,
 } from '@/lib/db/queries/invitations'
-import { setCurrentOrganizationId } from '@/lib/organization/context'
+import { setCurrentWorkspaceId } from '@/lib/workspace/context'
 
 /**
  * Auth callback handler for Supabase OAuth
@@ -108,22 +108,23 @@ export async function GET(request: Request) {
 
         if (invitation && user.email?.toLowerCase() === invitation.email.toLowerCase()) {
           try {
-            // Accept invitation and add user to organization
+            // Accept invitation and add user to workspace
             await acceptInvitationQuery(pendingInvitationToken, user.id)
-            await addOrganizationMember({
-              organizationId: invitation.organization_id,
+            await addWorkspaceMember({
+              workspaceId: invitation.workspace_id,
               userId: user.id,
               role: invitation.role as 'MEMBER' | 'ADMIN' | 'OWNER',
             })
 
-            // Set organization context
-            await setCurrentOrganizationId(invitation.organization_id)
+            // Set workspace context
+            const workspaceId = invitation.workspace_id
+            await setCurrentWorkspaceId(workspaceId)
 
             // Clear pending invitation cookie
             await clearPendingInvitation()
 
-            console.log('[AuthCallback] Successfully accepted invitation and joined organization', {
-              organizationId: invitation.organization_id,
+            console.log('[AuthCallback] Successfully accepted invitation and joined workspace', {
+              workspaceId: invitation.workspace_id,
               role: invitation.role,
             })
 
@@ -137,7 +138,7 @@ export async function GET(request: Request) {
             }
 
             // Invited users skip onboarding and go directly to app
-            // They're joining an existing organization, no setup needed
+            // They're joining an existing workspace, no setup needed
             console.log('[AuthCallback] Invitation accepted, redirecting to /review')
             return NextResponse.redirect(new URL('/review', requestUrl.origin))
           } catch (error) {
@@ -161,26 +162,26 @@ export async function GET(request: Request) {
     // Normal flow: Check if profile is complete (has username and name)
     const metadata = user.user_metadata
     const hasProfile = metadata?.username && metadata?.name
-    const userOrgs = await listUserOrganizations(user.id)
-    const hasOrganization = userOrgs.length > 0
+    const userWorkspaces = await listUserWorkspaces(user.id)
+    const hasWorkspace = userWorkspaces.length > 0
 
     console.log('[AuthCallback] Profile check:', {
       hasProfile,
-      hasOrganization,
+      hasWorkspace,
       username: metadata?.username,
       name: metadata?.name,
-      orgCount: userOrgs.length,
+      workspaceCount: userWorkspaces.length,
     })
 
     // Redirect to unified onboarding wizard
     // The wizard will determine which step to start from based on state
-    if (!hasProfile || !hasOrganization) {
-      console.log('[AuthCallback] Redirecting to /onboarding (incomplete profile or no org)')
+    if (!hasProfile || !hasWorkspace) {
+      console.log('[AuthCallback] Redirecting to /onboarding (incomplete profile or no workspace)')
       return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
     }
   }
 
-  // Profile and organization complete, redirect to app
+  // Profile and workspace complete, redirect to app
   // Layout will handle further redirects (e.g., setup wizard for admins)
   console.log('[AuthCallback] Redirecting to /review (profile complete)')
   return NextResponse.redirect(new URL('/review', request.url))

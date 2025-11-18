@@ -8,29 +8,29 @@ import { useAction } from 'next-safe-action/hooks'
 import { cn } from '@shared/utils'
 import { getUserPoints } from '@/app/(app)/actions'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
-import { OrgPermissions, type OrganizationRole } from '@/lib/permissions'
+import { WorkspacePermissions, type WorkspaceRole } from '@/lib/permissions'
 
 interface TopBarProps {
-  organizations?: Array<{
+  workspaces?: Array<{
     id: string
     name: string
     slug: string
     role: string
   }>
-  currentOrganization?: {
+  currentWorkspace?: {
     id: string
     name: string
     slug: string
   }
-  userOrganizationRole?: OrganizationRole | null
+  userWorkspaceRole?: WorkspaceRole | null
 }
 
 export function TopBar({
-  organizations = [],
-  currentOrganization,
-  userOrganizationRole = null
+  workspaces = [],
+  currentWorkspace,
+  userWorkspaceRole = null
 }: TopBarProps) {
-  const canViewSettings = OrgPermissions.canViewSettings(userOrganizationRole)
+  const canViewSettings = WorkspacePermissions.canViewSettings(userWorkspaceRole)
   const pathname = usePathname()
   const router = useRouter()
   const [user, setUser] = useState<any>(null)

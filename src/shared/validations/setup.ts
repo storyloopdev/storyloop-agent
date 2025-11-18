@@ -19,7 +19,7 @@ export const SetupConnectionSchema = z.object({
     .string()
     .min(1, 'Organization is required')
     .max(100, 'Organization name too long')
-    .regex(/^[a-zA-Z0-9-]+$/, 'Invalid organization name format'),
+    .regex(/^[a-zA-Z0-9-]+$/, 'Invalid Azure DevOps organization name format'),
   project: z.string().min(1, 'Project is required').max(100, 'Project name too long'),
   patToken: z
     .string()

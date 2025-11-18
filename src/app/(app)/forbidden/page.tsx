@@ -35,7 +35,7 @@ export default function ForbiddenPage() {
         </div>
 
         <p className="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
-          If you believe you should have access, contact your organization administrator.
+          If you believe you should have access, contact your workspace administrator.
         </p>
       </div>
     </div>

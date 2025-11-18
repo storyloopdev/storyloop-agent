@@ -20,10 +20,11 @@ interface Props {
       [key: string]: unknown
     }
   }
-  hasOrganization?: boolean
+  hasWorkspace?: boolean
 }
 
-export function ProfileCompletionClient({ user, hasOrganization = false }: Props) {
+export function ProfileCompletionClient({ user, hasWorkspace = false }: Props) {
+  const actualHasWorkspace = hasWorkspace
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string>()
@@ -72,12 +73,12 @@ export function ProfileCompletionClient({ user, hasOrganization = false }: Props
           return
         }
 
-        // Success - redirect based on whether user has organization
-        // Use the fresh hasOrganization value from the server response
+        // Success - redirect based on whether user has workspace
+        // Use the fresh hasWorkspace value from the server response
         // Invited users go directly to app, new users need to complete onboarding
-        const userHasOrganization = result.data?.hasOrganization ?? false
+        const userhasWorkspace = result.data?.hasWorkspace ?? false
 
-        if (userHasOrganization) {
+        if (userhasWorkspace) {
           router.push('/review')
         } else {
           router.push('/onboarding')
@@ -96,13 +97,13 @@ export function ProfileCompletionClient({ user, hasOrganization = false }: Props
   return (
     <div className="w-full max-w-lg">
       {/* Progress indicator - only show for new users going through onboarding */}
-      {!hasOrganization && (
+      {!actualHasWorkspace && (
         <div className="mb-8 flex items-center justify-center gap-2" role="group" aria-label="Setup progress: Step 1 of 3">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-sm font-medium text-white" aria-current="step" aria-label="Step 1: Complete profile (current)">
             1
           </div>
           <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
-          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 2: Organization">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 2: Workspace">
             2
           </div>
           <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
@@ -231,9 +232,9 @@ export function ProfileCompletionClient({ user, hasOrganization = false }: Props
                   </>
                 )}
               </Button>
-              {!hasOrganization && (
+              {!actualHasWorkspace && (
                 <p className="mt-3 text-center text-xs text-neutral-500">
-                  Next: Set up your organization
+                  Next: Set up your workspace
                 </p>
               )}
             </div>
@@ -243,7 +244,7 @@ export function ProfileCompletionClient({ user, hasOrganization = false }: Props
 
       {/* Help text */}
       <p className="mt-6 text-center text-xs text-neutral-500">
-        Need help? Contact your organization administrator.
+        Need help? Contact your workspace administrator.
       </p>
     </div>
   )

@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation'
 import { requireAuth } from '@/lib/auth/guards'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
-import { getCurrentOnboardingStep } from '@/lib/db/queries/organizations'
+import { getCurrentOnboardingStep } from '@/lib/db/queries/onboarding'
 import { getSetupStatus } from '@/lib/onboarding/status'
 import { OnboardingClient } from './onboarding-client'
 
@@ -16,7 +16,7 @@ export default async function OnboardingPage() {
 
   // Determine starting step based on state
   let initialStepId: string | undefined
-  let organizationId: string | null = null
+  let workspaceId: string | null = null
   let adoConfig: Awaited<ReturnType<typeof getAdoConfiguration>> = null
 
   // Check if profile is complete
@@ -25,13 +25,13 @@ export default async function OnboardingPage() {
   if (!hasName || !hasUsername) {
     initialStepId = 'profile'
   } else {
-    // Check if organization exists
-    organizationId = await getCurrentOrganizationId()
-    if (!organizationId) {
-      initialStepId = 'organization'
+    // Check if workspace exists
+    workspaceId = await getCurrentWorkspaceId()
+    if (!workspaceId) {
+      initialStepId = 'workspace'
     } else {
       // Fetch ADO configuration to validate step completion
-      adoConfig = await getAdoConfiguration(organizationId)
+      adoConfig = await getAdoConfiguration(workspaceId)
       console.log('[OnboardingPage] adoConfig:', {
         hasConfig: !!adoConfig,
         organization: adoConfig?.organization,
@@ -41,7 +41,7 @@ export default async function OnboardingPage() {
 
       // CRITICAL FIX: Use consistent step calculation logic from registry
       // First check if user has a saved step in database
-      const currentStep = await getCurrentOnboardingStep(organizationId)
+      const currentStep = await getCurrentOnboardingStep(workspaceId)
       console.log('[OnboardingPage] currentStep from DB:', currentStep)
 
       if (currentStep) {
@@ -50,7 +50,7 @@ export default async function OnboardingPage() {
       } else {
         // No saved step - use the registry to determine the next step
         // This ensures server and client use the same logic
-        const setupStatus = await getSetupStatus(organizationId)
+        const setupStatus = await getSetupStatus(workspaceId)
         console.log('[OnboardingPage] Setup status:', {
           completedSteps: setupStatus.completedSteps,
           nextStepId: setupStatus.nextStepId
@@ -65,7 +65,7 @@ export default async function OnboardingPage() {
   return (
     <OnboardingClient
       initialStepId={initialStepId}
-      organizationId={organizationId || ''}
+      workspaceId={workspaceId || ''}
       initialConfig={adoConfig}
     />
   )

@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -26,12 +26,12 @@ export type Database = {
           last_heartbeat_at: string | null
           metadata: Json | null
           name: string | null
-          organization_id: string
           started_at: string
           status: Database["public"]["Enums"]["agent_status"]
           type: Database["public"]["Enums"]["agent_type"]
           updated_at: string
           worker_id: string
+          workspace_id: string
         }
         Insert: {
           avg_processing_ms?: number | null
@@ -44,12 +44,12 @@ export type Database = {
           last_heartbeat_at?: string | null
           metadata?: Json | null
           name?: string | null
-          organization_id: string
           started_at?: string
           status?: Database["public"]["Enums"]["agent_status"]
           type?: Database["public"]["Enums"]["agent_type"]
           updated_at?: string
           worker_id: string
+          workspace_id: string
         }
         Update: {
           avg_processing_ms?: number | null
@@ -62,19 +62,19 @@ export type Database = {
           last_heartbeat_at?: string | null
           metadata?: Json | null
           name?: string | null
-          organization_id?: string
           started_at?: string
           status?: Database["public"]["Enums"]["agent_status"]
           type?: Database["public"]["Enums"]["agent_type"]
           updated_at?: string
           worker_id?: string
+          workspace_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "agents_organization_id_fkey"
-            columns: ["organization_id"]
+            foreignKeyName: "agents_workspace_id_fkey"
+            columns: ["workspace_id"]
             isOneToOne: false
-            referencedRelation: "organizations"
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -88,7 +88,6 @@ export type Database = {
           locked_at: string | null
           locked_by: string | null
           max_attempts: number
-          organization_id: string
           payload: Json | null
           processed_at: string | null
           run_at: string
@@ -96,6 +95,7 @@ export type Database = {
           type: Database["public"]["Enums"]["background_job_type"]
           unique_key: string | null
           updated_at: string
+          workspace_id: string
         }
         Insert: {
           attempts?: number
@@ -105,7 +105,6 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
-          organization_id: string
           payload?: Json | null
           processed_at?: string | null
           run_at?: string
@@ -113,6 +112,7 @@ export type Database = {
           type: Database["public"]["Enums"]["background_job_type"]
           unique_key?: string | null
           updated_at?: string
+          workspace_id: string
         }
         Update: {
           attempts?: number
@@ -122,7 +122,6 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
-          organization_id?: string
           payload?: Json | null
           processed_at?: string | null
           run_at?: string
@@ -130,13 +129,14 @@ export type Database = {
           type?: Database["public"]["Enums"]["background_job_type"]
           unique_key?: string | null
           updated_at?: string
+          workspace_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "background_jobs_organization_id_fkey"
-            columns: ["organization_id"]
+            foreignKeyName: "background_jobs_workspace_id_fkey"
+            columns: ["workspace_id"]
             isOneToOne: false
-            referencedRelation: "organizations"
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -157,12 +157,12 @@ export type Database = {
           field: Database["public"]["Enums"]["field"]
           id: string
           kind: Database["public"]["Enums"]["candidate_kind"]
-          organization_id: string
           slug: string
           source_candidate_id: string | null
           status: Database["public"]["Enums"]["candidate_status"]
           title: string
           updated_at: string
+          workspace_id: string
         }
         Insert: {
           acceptance_criteria: string
@@ -179,12 +179,12 @@ export type Database = {
           field: Database["public"]["Enums"]["field"]
           id?: string
           kind?: Database["public"]["Enums"]["candidate_kind"]
-          organization_id: string
           slug: string
           source_candidate_id?: string | null
           status?: Database["public"]["Enums"]["candidate_status"]
           title: string
           updated_at?: string
+          workspace_id: string
         }
         Update: {
           acceptance_criteria?: string
@@ -201,21 +201,14 @@ export type Database = {
           field?: Database["public"]["Enums"]["field"]
           id?: string
           kind?: Database["public"]["Enums"]["candidate_kind"]
-          organization_id?: string
           slug?: string
           source_candidate_id?: string | null
           status?: Database["public"]["Enums"]["candidate_status"]
           title?: string
           updated_at?: string
+          workspace_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "candidates_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "candidates_source_candidate_id_fkey"
             columns: ["source_candidate_id"]
@@ -223,72 +216,279 @@ export type Database = {
             referencedRelation: "candidates"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "candidates_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
         ]
       }
       invitations: {
         Row: {
           accepted_at: string | null
+          accepted_by: string | null
           created_at: string
           email: string
           expires_at: string
           id: string
           invited_at: string
           invited_by: string
-          organization_id: string
-          role: Database["public"]["Enums"]["organization_role"]
+          role: Database["public"]["Enums"]["workspace_role"]
           status: Database["public"]["Enums"]["invitation_status"]
           token: string
           updated_at: string
+          workspace_id: string
         }
         Insert: {
           accepted_at?: string | null
+          accepted_by?: string | null
           created_at?: string
           email: string
           expires_at: string
           id?: string
           invited_at?: string
           invited_by: string
-          organization_id: string
-          role?: Database["public"]["Enums"]["organization_role"]
+          role?: Database["public"]["Enums"]["workspace_role"]
           status?: Database["public"]["Enums"]["invitation_status"]
           token: string
           updated_at?: string
+          workspace_id: string
         }
         Update: {
           accepted_at?: string | null
+          accepted_by?: string | null
           created_at?: string
           email?: string
           expires_at?: string
           id?: string
           invited_at?: string
           invited_by?: string
-          organization_id?: string
-          role?: Database["public"]["Enums"]["organization_role"]
+          role?: Database["public"]["Enums"]["workspace_role"]
           status?: Database["public"]["Enums"]["invitation_status"]
           token?: string
           updated_at?: string
+          workspace_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "invitations_organization_id_fkey"
-            columns: ["organization_id"]
+            foreignKeyName: "invitations_workspace_id_fkey"
+            columns: ["workspace_id"]
             isOneToOne: false
-            referencedRelation: "organizations"
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
       }
-      organization_members: {
+      point_events: {
+        Row: {
+          awarded_at: string
+          event_type: Database["public"]["Enums"]["point_event_type"]
+          id: string
+          metadata: Json | null
+          point_value: number
+          source_candidate_id: string | null
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          awarded_at?: string
+          event_type: Database["public"]["Enums"]["point_event_type"]
+          id?: string
+          metadata?: Json | null
+          point_value: number
+          source_candidate_id?: string | null
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          awarded_at?: string
+          event_type?: Database["public"]["Enums"]["point_event_type"]
+          id?: string
+          metadata?: Json | null
+          point_value?: number
+          source_candidate_id?: string | null
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "point_events_source_candidate_id_fkey"
+            columns: ["source_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "point_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      review_actions: {
+        Row: {
+          candidate_id: string
+          clarity_report: Json | null
+          clarity_score: number | null
+          id: string
+          recorded_at: string
+          resolution: Database["public"]["Enums"]["vote_resolution"]
+          reviewer_id: string | null
+          workspace_id: string
+        }
+        Insert: {
+          candidate_id: string
+          clarity_report?: Json | null
+          clarity_score?: number | null
+          id?: string
+          recorded_at?: string
+          resolution: Database["public"]["Enums"]["vote_resolution"]
+          reviewer_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          candidate_id?: string
+          clarity_report?: Json | null
+          clarity_score?: number | null
+          id?: string
+          recorded_at?: string
+          resolution?: Database["public"]["Enums"]["vote_resolution"]
+          reviewer_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_actions_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_actions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sync_runs: {
+        Row: {
+          configuration_id: string
+          details: Json | null
+          duration_ms: number | null
+          error: string | null
+          fetched: number
+          finished_at: string | null
+          id: string
+          imported: number
+          scope: string
+          skipped: number
+          started_at: string
+          status: Database["public"]["Enums"]["sync_status"]
+          updated: number
+          workspace_id: string
+        }
+        Insert: {
+          configuration_id: string
+          details?: Json | null
+          duration_ms?: number | null
+          error?: string | null
+          fetched?: number
+          finished_at?: string | null
+          id?: string
+          imported?: number
+          scope: string
+          skipped?: number
+          started_at?: string
+          status?: Database["public"]["Enums"]["sync_status"]
+          updated?: number
+          workspace_id: string
+        }
+        Update: {
+          configuration_id?: string
+          details?: Json | null
+          duration_ms?: number | null
+          error?: string | null
+          fetched?: number
+          finished_at?: string | null
+          id?: string
+          imported?: number
+          scope?: string
+          skipped?: number
+          started_at?: string
+          status?: Database["public"]["Enums"]["sync_status"]
+          updated?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sync_runs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      votes: {
+        Row: {
+          candidate_id: string
+          created_at: string
+          id: string
+          resolution: Database["public"]["Enums"]["vote_resolution"]
+          reviewer_id: string | null
+          workspace_id: string
+        }
+        Insert: {
+          candidate_id: string
+          created_at?: string
+          id?: string
+          resolution: Database["public"]["Enums"]["vote_resolution"]
+          reviewer_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          candidate_id?: string
+          created_at?: string
+          id?: string
+          resolution?: Database["public"]["Enums"]["vote_resolution"]
+          reviewer_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "votes_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "votes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_members: {
         Row: {
           created_at: string
           id: string
           invited_at: string | null
           invited_by: string | null
           joined_at: string
-          organization_id: string
-          role: Database["public"]["Enums"]["organization_role"]
+          role: Database["public"]["Enums"]["workspace_role"]
           updated_at: string
           user_id: string
+          workspace_id: string
         }
         Insert: {
           created_at?: string
@@ -296,10 +496,10 @@ export type Database = {
           invited_at?: string | null
           invited_by?: string | null
           joined_at?: string
-          organization_id: string
-          role?: Database["public"]["Enums"]["organization_role"]
+          role?: Database["public"]["Enums"]["workspace_role"]
           updated_at?: string
           user_id: string
+          workspace_id: string
         }
         Update: {
           created_at?: string
@@ -307,22 +507,22 @@ export type Database = {
           invited_at?: string | null
           invited_by?: string | null
           joined_at?: string
-          organization_id?: string
-          role?: Database["public"]["Enums"]["organization_role"]
+          role?: Database["public"]["Enums"]["workspace_role"]
           updated_at?: string
           user_id?: string
+          workspace_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "organization_members_organization_id_fkey"
-            columns: ["organization_id"]
+            foreignKeyName: "workspace_members_workspace_id_fkey"
+            columns: ["workspace_id"]
             isOneToOne: false
-            referencedRelation: "organizations"
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
       }
-      organizations: {
+      workspaces: {
         Row: {
           ado_last_sync_at: string | null
           ado_last_sync_item_count: number | null
@@ -400,217 +600,48 @@ export type Database = {
         }
         Relationships: []
       }
-      point_events: {
-        Row: {
-          awarded_at: string
-          event_type: Database["public"]["Enums"]["point_event_type"]
-          id: string
-          metadata: Json | null
-          organization_id: string
-          point_value: number
-          source_candidate_id: string | null
-          user_id: string
-        }
-        Insert: {
-          awarded_at?: string
-          event_type: Database["public"]["Enums"]["point_event_type"]
-          id?: string
-          metadata?: Json | null
-          organization_id: string
-          point_value: number
-          source_candidate_id?: string | null
-          user_id: string
-        }
-        Update: {
-          awarded_at?: string
-          event_type?: Database["public"]["Enums"]["point_event_type"]
-          id?: string
-          metadata?: Json | null
-          organization_id?: string
-          point_value?: number
-          source_candidate_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "point_events_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "point_events_source_candidate_id_fkey"
-            columns: ["source_candidate_id"]
-            isOneToOne: false
-            referencedRelation: "candidates"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      review_actions: {
-        Row: {
-          candidate_id: string
-          clarity_report: Json | null
-          clarity_score: number | null
-          id: string
-          organization_id: string
-          recorded_at: string
-          resolution: Database["public"]["Enums"]["vote_resolution"]
-          reviewer_id: string | null
-        }
-        Insert: {
-          candidate_id: string
-          clarity_report?: Json | null
-          clarity_score?: number | null
-          id?: string
-          organization_id: string
-          recorded_at?: string
-          resolution: Database["public"]["Enums"]["vote_resolution"]
-          reviewer_id?: string | null
-        }
-        Update: {
-          candidate_id?: string
-          clarity_report?: Json | null
-          clarity_score?: number | null
-          id?: string
-          organization_id?: string
-          recorded_at?: string
-          resolution?: Database["public"]["Enums"]["vote_resolution"]
-          reviewer_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "review_actions_candidate_id_fkey"
-            columns: ["candidate_id"]
-            isOneToOne: false
-            referencedRelation: "candidates"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "review_actions_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sync_runs: {
-        Row: {
-          configuration_id: string
-          details: Json | null
-          duration_ms: number | null
-          error: string | null
-          fetched: number
-          finished_at: string | null
-          id: string
-          imported: number
-          organization_id: string
-          scope: string
-          skipped: number
-          started_at: string
-          status: Database["public"]["Enums"]["sync_status"]
-          updated: number
-        }
-        Insert: {
-          configuration_id: string
-          details?: Json | null
-          duration_ms?: number | null
-          error?: string | null
-          fetched?: number
-          finished_at?: string | null
-          id?: string
-          imported?: number
-          organization_id: string
-          scope: string
-          skipped?: number
-          started_at?: string
-          status?: Database["public"]["Enums"]["sync_status"]
-          updated?: number
-        }
-        Update: {
-          configuration_id?: string
-          details?: Json | null
-          duration_ms?: number | null
-          error?: string | null
-          fetched?: number
-          finished_at?: string | null
-          id?: string
-          imported?: number
-          organization_id?: string
-          scope?: string
-          skipped?: number
-          started_at?: string
-          status?: Database["public"]["Enums"]["sync_status"]
-          updated?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sync_runs_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      votes: {
-        Row: {
-          candidate_id: string
-          created_at: string
-          id: string
-          organization_id: string
-          resolution: Database["public"]["Enums"]["vote_resolution"]
-          reviewer_id: string | null
-        }
-        Insert: {
-          candidate_id: string
-          created_at?: string
-          id?: string
-          organization_id: string
-          resolution: Database["public"]["Enums"]["vote_resolution"]
-          reviewer_id?: string | null
-        }
-        Update: {
-          candidate_id?: string
-          created_at?: string
-          id?: string
-          organization_id?: string
-          resolution?: Database["public"]["Enums"]["vote_resolution"]
-          reviewer_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "votes_candidate_id_fkey"
-            columns: ["candidate_id"]
-            isOneToOne: false
-            referencedRelation: "candidates"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "votes_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      cleanup_expired_invitations: { Args: never; Returns: number }
       get_user_org_ids: {
         Args: never
         Returns: {
           organization_id: string
         }[]
       }
+      get_user_workspace_role: {
+        Args: { p_user_id: string; p_workspace_id: string }
+        Returns: Database["public"]["Enums"]["workspace_role"]
+      }
+      get_valid_invitation: {
+        Args: { token_param: string }
+        Returns: {
+          accepted_at: string
+          accepted_by: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_at: string
+          invited_by: string
+          organization_id: string
+          role: Database["public"]["Enums"]["workspace_role"]
+          status: Database["public"]["Enums"]["invitation_status"]
+          token: string
+          updated_at: string
+        }[]
+      }
       is_admin: { Args: never; Returns: boolean }
       is_org_admin: { Args: { org_id: string }; Returns: boolean }
       is_org_owner: { Args: { org_id: string }; Returns: boolean }
+      is_workspace_member: {
+        Args: { p_user_id: string; p_workspace_id: string }
+        Returns: boolean
+      }
+      mark_expired_invitations: { Args: never; Returns: undefined }
       user_organizations: { Args: never; Returns: string[] }
     }
     Enums: {
@@ -625,7 +656,6 @@ export type Database = {
       candidate_status: "PENDING" | "ACCEPTED" | "NEEDS_REVISION"
       field: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
       invitation_status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"
-      organization_role: "OWNER" | "ADMIN" | "MEMBER"
       point_event_type:
         | "CLARITY_VOTE"
         | "SUGGESTION_APPROVED"
@@ -633,6 +663,7 @@ export type Database = {
       sync_status: "RUNNING" | "SUCCESS" | "FAILED"
       user_role: "ADMIN" | "USER"
       vote_resolution: "YES" | "NO"
+      workspace_role: "OWNER" | "ADMIN" | "MEMBER"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -772,7 +803,6 @@ export const Constants = {
       candidate_status: ["PENDING", "ACCEPTED", "NEEDS_REVISION"],
       field: ["TITLE", "DESCRIPTION", "ACCEPTANCE_CRITERIA"],
       invitation_status: ["PENDING", "ACCEPTED", "EXPIRED", "CANCELLED"],
-      organization_role: ["OWNER", "ADMIN", "MEMBER"],
       point_event_type: [
         "CLARITY_VOTE",
         "SUGGESTION_APPROVED",
@@ -781,6 +811,7 @@ export const Constants = {
       sync_status: ["RUNNING", "SUCCESS", "FAILED"],
       user_role: ["ADMIN", "USER"],
       vote_resolution: ["YES", "NO"],
+      workspace_role: ["OWNER", "ADMIN", "MEMBER"],
     },
   },
 } as const

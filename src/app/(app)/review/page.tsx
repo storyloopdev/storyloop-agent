@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 
 import { Card, CardContent } from '@/components/card'
 import { requireSetupCompletion } from '@/lib/auth/guards'
-import { getCurrentOrganizationId } from '@/lib/organization/context'
+import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getNextCandidate } from '@shared/feed'
 import { setupService } from '@shared/services/setup.service'
 import type { ReviewCandidate } from '@shared/types'
@@ -25,16 +25,16 @@ export default async function ReviewPage() {
   // Guard ensures setup is complete (redirects admins to /settings/ado if not)
   await requireSetupCompletion()
 
-  // Get organization context
-  const organizationId = await getCurrentOrganizationId()
-  if (!organizationId) {
-    throw new Error('No organization context')
+  // Get workspace context
+  const workspaceId = await getCurrentWorkspaceId()
+  if (!workspaceId) {
+    throw new Error('No workspace context')
   }
 
   const [candidate, clarityEnabled, configuration] = await Promise.all([
-    getNextCandidate(organizationId),
-    setupService.hasClarityConfiguration(organizationId),
-    setupService.getConfiguration(organizationId),
+    getNextCandidate(workspaceId),
+    setupService.hasClarityConfiguration(workspaceId),
+    setupService.getConfiguration(workspaceId),
   ])
 
   const configuredFields = configuration?.metadata_fields?.filter(isMetadataFieldId) ?? []

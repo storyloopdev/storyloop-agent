@@ -65,8 +65,8 @@ export async function processSuggestionJob(
     return { status: 'missing', reason: 'candidateId missing in payload' }
   }
 
-  // First fetch without organizationId to get the organizationId from the candidate
-  // Background jobs have organizationId in the job record, which comes from the candidate
+  // First fetch without workspaceId to get the workspaceId from the candidate
+  // Background jobs have workspaceId in the job record, which comes from the candidate
   const supabase = createSupabaseAdminClient()
   const { data: candidateData, error: candidateError } = await supabase
     .from('candidates')
@@ -80,7 +80,7 @@ export async function processSuggestionJob(
   }
 
   const candidate = candidateData as Candidate
-  const organizationId = candidate.organization_id
+  const workspaceId = candidate.workspace_id
 
   if (candidate.kind !== 'ADO_WORK_ITEM') {
     log(logger, 'info', `Candidate ${candidate.id} is already a suggestion`, { workerId })
@@ -95,7 +95,7 @@ export async function processSuggestionJob(
   // Fetch ADO data if this is an ADO work item (for building suggestions from latest data)
   let enrichedCandidate = candidate
   if (candidate.kind === 'ADO_WORK_ITEM' && candidate.ado_work_item_id) {
-    const adoConfig = await getAdoConfiguration(organizationId)
+    const adoConfig = await getAdoConfiguration(workspaceId)
     if (!adoConfig) {
       throw new Error('Azure DevOps configuration not found')
     }
@@ -121,7 +121,7 @@ export async function processSuggestionJob(
   let clarityReport = candidate.clarity_report as ClarityReport | null
 
   if (!clarityReport && generateClarityIfMissing) {
-    clarityReport = await generateClarityReport(candidate, organizationId, { logger, workerId, rateLimiter })
+    clarityReport = await generateClarityReport(candidate, workspaceId, { logger, workerId, rateLimiter })
   }
 
   if (!clarityReport || !clarityReport.suggestedImprovements) {
@@ -147,7 +147,7 @@ export async function processSuggestionJob(
     .eq('source_candidate_id', candidate.id)
     .eq('field', candidate.field)
     .eq('kind', 'AI_SUGGESTION')
-    .eq('organization_id', organizationId)
+    .eq('organization_id', workspaceId)
     .single()
 
   if (duplicate) {
@@ -173,7 +173,7 @@ export async function processSuggestionJob(
     clarity_report: null,
     clarity_updated_at: null,
     status: 'PENDING',
-  }, organizationId)
+  }, workspaceId)
 
   log(logger, 'info', `Created suggestion for candidate ${candidate.id}`, {
     workerId,
@@ -185,7 +185,7 @@ export async function processSuggestionJob(
 
 async function generateClarityReport(
   candidate: Candidate,
-  organizationId: string,
+  workspaceId: string,
   options: {
     logger?: SuggestionJobLogger
     workerId?: string
@@ -216,7 +216,7 @@ async function generateClarityReport(
   const evaluation = await clarityService.evaluate(
     {
       candidateId: candidate.id,
-      organizationId,
+      workspaceId: workspaceId,
     },
     { force: true }
   )
@@ -235,7 +235,7 @@ async function generateClarityReport(
     clarity_hash: evaluation.hash,
     clarity_report: evaluation.report as unknown as Json,
     clarity_updated_at: evaluation.completedAt.toISOString(),
-  }, organizationId)
+  }, workspaceId)
 
   return evaluation.report
 }

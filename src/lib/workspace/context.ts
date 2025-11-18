@@ -1,18 +1,18 @@
 import { cookies } from 'next/headers'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 
-const ORG_COOKIE_NAME = 'adno_current_org'
+const WORKSPACE_COOKIE_NAME = 'adno_current_workspace'
 
 /**
- * Get current organization ID from cookie or user metadata
- * Returns null if user has no organization context
+ * Get current workspace ID from cookie or user metadata
+ * Returns null if user has no workspace context
  */
-export async function getCurrentOrganizationId(): Promise<string | null> {
+export async function getCurrentWorkspaceId(): Promise<string | null> {
   const cookieStore = await cookies()
-  const orgCookie = cookieStore.get(ORG_COOKIE_NAME)
+  const workspaceCookie = cookieStore.get(WORKSPACE_COOKIE_NAME)
 
-  if (orgCookie?.value) {
-    return orgCookie.value
+  if (workspaceCookie?.value) {
+    return workspaceCookie.value
   }
 
   // Fallback to user metadata
@@ -21,15 +21,15 @@ export async function getCurrentOrganizationId(): Promise<string | null> {
     data: { user },
   } = await supabase.auth.getUser()
 
-  return user?.user_metadata?.current_organization_id || null
+  return user?.user_metadata?.current_workspace_id || null
 }
 
 /**
- * Set current organization ID (updates cookie and user metadata)
+ * Set current workspace ID (updates cookie and user metadata)
  */
-export async function setCurrentOrganizationId(organizationId: string): Promise<void> {
+export async function setCurrentWorkspaceId(workspaceId: string): Promise<void> {
   const cookieStore = await cookies()
-  cookieStore.set(ORG_COOKIE_NAME, organizationId, {
+  cookieStore.set(WORKSPACE_COOKIE_NAME, workspaceId, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -46,16 +46,16 @@ export async function setCurrentOrganizationId(organizationId: string): Promise<
     await supabase.auth.updateUser({
       data: {
         ...user.user_metadata,
-        current_organization_id: organizationId,
+        current_workspace_id: workspaceId,
       },
     })
   }
 }
 
 /**
- * Get all organizations the user is a member of
+ * Get all workspaces the user is a member of
  */
-export async function getUserOrganizations() {
+export async function getUserWorkspaces() {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
@@ -66,28 +66,28 @@ export async function getUserOrganizations() {
   }
 
   const { data } = await supabase
-    .from('organization_members')
-    .select('organization_id, role, organizations(*)')
+    .from('workspace_members')
+    .select('workspace_id, role, workspaces(*)')
     .eq('user_id', user.id)
 
   const members = (data || []) as unknown as Array<{
-    organization_id: string
+    workspace_id: string
     role: string
-    organizations: { name: string; slug: string } | null
+    workspaces: { name: string; slug: string } | null
   }>
 
   return members.map((member) => ({
-    id: member.organization_id,
+    id: member.workspace_id,
     role: member.role,
-    name: member.organizations?.name || '',
-    slug: member.organizations?.slug || '',
+    name: member.workspaces?.name || '',
+    slug: member.workspaces?.slug || '',
   }))
 }
 
 /**
- * Check if user is a member of a specific organization
+ * Check if user is a member of a specific workspace
  */
-export async function isOrganizationMember(organizationId: string): Promise<boolean> {
+export async function isWorkspaceMember(workspaceId: string): Promise<boolean> {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
@@ -98,9 +98,9 @@ export async function isOrganizationMember(organizationId: string): Promise<bool
   }
 
   const { data } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .select('id')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .eq('user_id', user.id)
     .single()
 
@@ -108,10 +108,10 @@ export async function isOrganizationMember(organizationId: string): Promise<bool
 }
 
 /**
- * Get user's role in a specific organization
+ * Get user's role in a specific workspace
  */
-export async function getUserRoleInOrganization(
-  organizationId: string
+export async function getUserRoleInWorkspace(
+  workspaceId: string
 ): Promise<'OWNER' | 'ADMIN' | 'MEMBER' | null> {
   const supabase = await createServerSupabaseClient()
   const {
@@ -123,9 +123,9 @@ export async function getUserRoleInOrganization(
   }
 
   const { data } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .select('role')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .eq('user_id', user.id)
     .single()
 

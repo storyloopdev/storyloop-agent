@@ -58,20 +58,20 @@ export function createMockAuthSession(overrides?: Record<string, unknown>) {
     },
     role: 'USER',
     userId: 'test-user-id',
-    organizationId: 'test-org-id',
-    organizationRole: 'MEMBER',
+    workspaceId: 'test-workspace-id',
+    workspaceRole: 'MEMBER',
     ...overrides,
   }
 }
 
 /**
- * Mock organization
+ * Mock workspace
  */
-export function createMockOrganization(overrides?: Record<string, unknown>) {
+export function createMockWorkspace(overrides?: Record<string, unknown>) {
   return {
-    id: 'test-org-id',
-    name: 'Test Organization',
-    slug: 'test-org',
+    id: 'test-workspace-id',
+    name: 'Test Workspace',
+    slug: 'test-workspace',
     ado_organization: null,
     ado_project: null,
     ado_team: null,
@@ -118,7 +118,7 @@ export function createMockCandidate(overrides?: Record<string, unknown>) {
     clarity_updated_at: null,
     source_candidate_id: null,
     ado_work_item_id: '12345',
-    organization_id: 'test-org-id',
+    workspace_id: 'test-workspace-id',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     ...overrides,

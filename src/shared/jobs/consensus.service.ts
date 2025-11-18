@@ -1,4 +1,4 @@
-// import { getOrganizationSettings } from '@/lib/db/queries/settings'
+// import { getWorkspaceSettings } from '@/lib/db/queries/settings'
 // import { awardPoints } from '@/lib/db/queries/point-events'
 // import { db } from '../db'
 
@@ -15,16 +15,16 @@ export async function processConsensusEvaluation(
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   const { candidateId } = payload
 
-  // TODO: Update for multi-tenant architecture - get organizationId from candidate
+  // TODO: Update for multi-workspace architecture - get workspaceId from candidate
   // For now, use default values
   const threshold = 3
   const suggestionPoints = 10
   const firstApprovalBonus = 5
 
-  // TODO: This service needs to be updated for Supabase multi-tenant architecture
+  // TODO: This service needs to be updated for Supabase multi-workspace architecture
   // Currently disabled - consensus feature is not being used
   return {
     success: false,
-    error: 'Consensus evaluation not implemented for multi-tenant architecture',
+    error: 'Consensus evaluation not implemented for multi-workspace architecture',
   }
 }

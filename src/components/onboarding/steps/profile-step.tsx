@@ -212,7 +212,7 @@ export function ProfileStep({ onComplete }: SetupStepProps) {
               )}
             </Button>
             <p className="mt-3 text-center text-xs text-neutral-500">
-              Next: Set up your organization
+              Next: Set up your workspace
             </p>
           </div>
         </div>

@@ -1,33 +1,33 @@
 import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 
-type Organization = Database['public']['Tables']['organizations']['Row']
-type OrganizationInsert = Omit<Database['public']['Tables']['organizations']['Insert'], 'id' | 'created_at'>
-type OrganizationUpdate = Database['public']['Tables']['organizations']['Update']
-type OrganizationMember = Database['public']['Tables']['organization_members']['Row']
+type Workspace = Database['public']['Tables']['workspaces']['Row']
+type WorkspaceInsert = Omit<Database['public']['Tables']['workspaces']['Insert'], 'id' | 'created_at'>
+type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
+type WorkspaceMember = Database['public']['Tables']['workspace_members']['Row']
 
-export type OrganizationRole = 'MEMBER' | 'ADMIN' | 'OWNER'
+export type WorkspaceRole = 'MEMBER' | 'ADMIN' | 'OWNER'
 
-// Type for joined query result from organization_members with organizations
-type OrganizationMemberWithOrg = {
-  role: OrganizationRole
-  organizations: Organization
+// Type for joined query result from workspace_members with workspaces
+type WorkspaceMemberWithWorkspace = {
+  role: WorkspaceRole
+  workspaces: Workspace
 }
 
 /**
- * Create a new organization
+ * Create a new workspace
  */
-export async function createOrganization(
+export async function createWorkspace(
   data: {
     name: string
     slug: string
     ownerId: string
   }
-): Promise<Organization> {
+): Promise<Workspace> {
   const supabase = createSupabaseAdminClient()
 
-  const { data: organization, error } = await supabase
-    .from('organizations')
+  const { data: workspace, error } = await supabase
+    .from('workspaces')
     .insert({
       name: data.name,
       slug: data.slug,
@@ -37,66 +37,66 @@ export async function createOrganization(
     .single()
 
   if (error) {
-    throw new Error(`Failed to create organization: ${error.message}`)
+    throw new Error(`Failed to create workspace: ${error.message}`)
   }
 
-  return organization
+  return workspace
 }
 
 /**
- * Find organization by ID
+ * Find workspace by ID
  * Uses RLS - user must be a member to read
  */
-export async function findOrganizationById(organizationId: string): Promise<Organization | null> {
+export async function findWorkspaceById(workspaceId: string): Promise<Workspace | null> {
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    .from('organizations')
+    .from('workspaces')
     .select('*')
-    .eq('id', organizationId)
+    .eq('id', workspaceId)
     .single()
 
   if (error) {
     if (error.code === 'PGRST116') return null // Not found
-    throw new Error(`Failed to find organization: ${error.message}`)
+    throw new Error(`Failed to find workspace: ${error.message}`)
   }
 
   return data
 }
 
 /**
- * Find organization by slug
+ * Find workspace by slug
  * Uses RLS - user must be a member to read
  */
-export async function findOrganizationBySlug(slug: string): Promise<Organization | null> {
+export async function findWorkspaceBySlug(slug: string): Promise<Workspace | null> {
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    .from('organizations')
+    .from('workspaces')
     .select('*')
     .eq('slug', slug)
     .single()
 
   if (error) {
     if (error.code === 'PGRST116') return null // Not found
-    throw new Error(`Failed to find organization: ${error.message}`)
+    throw new Error(`Failed to find workspace: ${error.message}`)
   }
 
   return data
 }
 
 /**
- * List all organizations a user belongs to
- * Uses RLS - only returns organizations user is a member of
+ * List all workspaces a user belongs to
+ * Uses RLS - only returns workspaces user is a member of
  */
-export async function listUserOrganizations(userId: string): Promise<Array<Organization & { role: string }>> {
+export async function listUserWorkspaces(userId: string): Promise<Array<Workspace & { role: string }>> {
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .select(`
       role,
-      organizations (
+      workspaces (
         id,
         name,
         slug,
@@ -108,79 +108,79 @@ export async function listUserOrganizations(userId: string): Promise<Array<Organ
     .order('created_at', { ascending: false })
 
   if (error) {
-    throw new Error(`Failed to list user organizations: ${error.message}`)
+    throw new Error(`Failed to list user workspaces: ${error.message}`)
   }
 
   // Type-safe mapping with proper assertion
-  return (data as unknown as OrganizationMemberWithOrg[]).map((item) => ({
-    ...item.organizations,
+  return (data as unknown as WorkspaceMemberWithWorkspace[]).map((item) => ({
+    ...item.workspaces,
     role: item.role,
   }))
 }
 
 /**
- * Update organization
+ * Update workspace
  */
-export async function updateOrganization(
-  organizationId: string,
+export async function updateWorkspace(
+  workspaceId: string,
   data: {
     name?: string
     slug?: string
   }
-): Promise<Organization> {
+): Promise<Workspace> {
   const supabase = createSupabaseAdminClient()
 
-  const updateData: OrganizationUpdate = {}
+  const updateData: WorkspaceUpdate = {}
   if (data.name !== undefined) updateData.name = data.name
   if (data.slug !== undefined) updateData.slug = data.slug
 
-  const { data: organization, error } = await supabase
-    .from('organizations')
+  const { data: workspace, error } = await supabase
+    .from('workspaces')
     .update(updateData)
-    .eq('id', organizationId)
+    .eq('id', workspaceId)
     .select()
     .single()
 
   if (error) {
-    throw new Error(`Failed to update organization: ${error.message}`)
+    throw new Error(`Failed to update workspace: ${error.message}`)
   }
 
-  return organization
+  return workspace
 }
 
 /**
- * Delete organization (admin only, with safety checks)
+ * Delete workspace (admin only, with safety checks)
  */
-export async function deleteOrganization(organizationId: string): Promise<void> {
+export async function deleteWorkspace(workspaceId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   // Note: Cascade deletion is handled by database constraints
   const { error } = await supabase
-    .from('organizations')
+    .from('workspaces')
     .delete()
-    .eq('id', organizationId)
+    .eq('id', workspaceId)
 
   if (error) {
-    throw new Error(`Failed to delete organization: ${error.message}`)
+    throw new Error(`Failed to delete workspace: ${error.message}`)
   }
 }
 
 /**
- * Add member to organization
+ * Add member to workspace
  */
-export async function addOrganizationMember(
+export async function addWorkspaceMember(
   data: {
-    organizationId: string
+    workspaceId: string
     userId: string
     role: 'MEMBER' | 'ADMIN' | 'OWNER'
   }
-): Promise<OrganizationMember> {
+): Promise<WorkspaceMember> {
   const supabase = createSupabaseAdminClient()
 
   const { data: member, error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .insert({
-      organization_id: data.organizationId,
+      workspace_id: data.workspaceId,
       user_id: data.userId,
       role: data.role,
     })
@@ -188,29 +188,29 @@ export async function addOrganizationMember(
     .single()
 
   if (error) {
-    throw new Error(`Failed to add organization member: ${error.message}`)
+    throw new Error(`Failed to add workspace member: ${error.message}`)
   }
 
   return member
 }
 
 /**
- * Remove member from organization
+ * Remove member from workspace
  */
-export async function removeOrganizationMember(
-  organizationId: string,
+export async function removeWorkspaceMember(
+  workspaceId: string,
   userId: string
 ): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .delete()
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .eq('user_id', userId)
 
   if (error) {
-    throw new Error(`Failed to remove organization member: ${error.message}`)
+    throw new Error(`Failed to remove workspace member: ${error.message}`)
   }
 }
 
@@ -218,16 +218,16 @@ export async function removeOrganizationMember(
  * Update member role
  */
 export async function updateMemberRole(
-  organizationId: string,
+  workspaceId: string,
   userId: string,
   role: 'MEMBER' | 'ADMIN' | 'OWNER'
-): Promise<OrganizationMember> {
+): Promise<WorkspaceMember> {
   const supabase = createSupabaseAdminClient()
 
   const { data: member, error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .update({ role })
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .eq('user_id', userId)
     .select()
     .single()
@@ -240,12 +240,12 @@ export async function updateMemberRole(
 }
 
 /**
- * List members of an organization
- * Uses RLS for organization_members query - user must be a member to read
+ * List members of a workspace
+ * Uses RLS for workspace_members query - user must be a member to read
  * Note: User details require admin client since auth.users isn't directly queryable via PostgREST
  * This is batched to reduce N+1 queries
  */
-export async function listOrganizationMembers(organizationId: string): Promise<Array<{
+export async function listWorkspaceMembers(workspaceId: string): Promise<Array<{
   userId: string
   role: string
   joinedAt: string
@@ -257,13 +257,13 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
 
   // Use RLS-protected query - only returns members if current user is also a member
   const { data, error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .select('user_id, role, created_at')
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
 
   if (error || !data) {
-    throw new Error(`Failed to list organization members: ${error?.message || 'No data returned'}`)
+    throw new Error(`Failed to list workspace members: ${error?.message || 'No data returned'}`)
   }
 
   // Cast the data to the expected type
@@ -306,20 +306,20 @@ export async function listOrganizationMembers(organizationId: string): Promise<A
 }
 
 /**
- * Get user's role in an organization
+ * Get user's role in a workspace
  * Uses RLS - user must be a member to read
  */
-export async function getUserRoleInOrganization(
+export async function getUserRoleInWorkspace(
   userId: string,
-  organizationId: string
-): Promise<OrganizationRole | null> {
+  workspaceId: string
+): Promise<WorkspaceRole | null> {
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .select('role')
     .eq('user_id', userId)
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
     .single()
 
   if (error) {
@@ -330,42 +330,42 @@ export async function getUserRoleInOrganization(
   if (!data) return null
 
   const member = data as unknown as { role: string }
-  return member.role as OrganizationRole
+  return member.role as WorkspaceRole
 }
 
 /**
- * Check if user is member of organization
+ * Check if user is member of workspace
  */
-export async function isUserMemberOfOrganization(
+export async function isUserMemberOfWorkspace(
   userId: string,
-  organizationId: string
+  workspaceId: string
 ): Promise<boolean> {
-  const role = await getUserRoleInOrganization(userId, organizationId)
+  const role = await getUserRoleInWorkspace(userId, workspaceId)
   return role !== null
 }
 
 /**
- * Count members in organization
+ * Count members in workspace
  * Uses RLS - user must be a member to read
  */
-export async function countOrganizationMembers(organizationId: string): Promise<number> {
+export async function countWorkspaceMembers(workspaceId: string): Promise<number> {
   const supabase = await createServerSupabaseClient()
 
   const { count, error } = await supabase
-    .from('organization_members')
+    .from('workspace_members')
     .select('*', { count: 'exact', head: true })
-    .eq('organization_id', organizationId)
+    .eq('workspace_id', workspaceId)
 
   if (error) {
-    throw new Error(`Failed to count organization members: ${error.message}`)
+    throw new Error(`Failed to count workspace members: ${error.message}`)
   }
 
   return count || 0
 }
 
 /**
- * Generate unique organization slug
- * Uses admin client to check uniqueness across all orgs (not just user's orgs)
+ * Generate unique workspace slug
+ * Uses admin client to check uniqueness across all workspaces (not just user's workspaces)
  */
 export async function generateUniqueSlug(baseName: string): Promise<string> {
   const baseSlug = baseName
@@ -379,18 +379,18 @@ export async function generateUniqueSlug(baseName: string): Promise<string> {
 
   // Use admin client to check uniqueness globally
   const supabase = createSupabaseAdminClient()
-  
+
   while (true) {
     const { data } = await supabase
-      .from('organizations')
+      .from('workspaces')
       .select('id')
       .eq('slug', slug)
       .single()
-    
+
     if (!data) {
       break // Slug is unique
     }
-    
+
     slug = `${baseSlug}-${counter}`
     counter++
   }
@@ -398,44 +398,3 @@ export async function generateUniqueSlug(baseName: string): Promise<string> {
   return slug
 }
 
-/**
- * Get current onboarding step for an organization
- */
-export async function getCurrentOnboardingStep(organizationId: string): Promise<string | null> {
-  const supabase = createSupabaseAdminClient()
-
-  const { data, error } = await supabase
-    .from('organizations')
-    .select('current_onboarding_step')
-    .eq('id', organizationId)
-    .single()
-
-  if (error) {
-    if (error.code === 'PGRST116') return null // Not found
-    throw new Error(`Failed to get current onboarding step: ${error.message}`)
-  }
-
-  if (!data) return null
-
-  const org = data as unknown as { current_onboarding_step: string | null }
-  return org.current_onboarding_step
-}
-
-/**
- * Set current onboarding step for an organization
- */
-export async function setCurrentOnboardingStep(
-  organizationId: string,
-  stepId: string | null
-): Promise<void> {
-  const supabase = createSupabaseAdminClient()
-
-  const { error } = await supabase
-    .from('organizations')
-    .update({ current_onboarding_step: stepId })
-    .eq('id', organizationId)
-
-  if (error) {
-    throw new Error(`Failed to set current onboarding step: ${error.message}`)
-  }
-}

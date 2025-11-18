@@ -62,7 +62,7 @@ export async function findUserById(id: string) {
 /**
  * Get user role from metadata
  */
-export function getUserRole(user: { user_metadata?: any }): 'ADMIN' | 'USER' {
+export function getUserRole(user: { user_metadata?: UserMetadata | Record<string, unknown> }): 'ADMIN' | 'USER' {
   const metadata = user.user_metadata as UserMetadata
   return metadata?.role || 'USER'
 }
@@ -70,7 +70,7 @@ export function getUserRole(user: { user_metadata?: any }): 'ADMIN' | 'USER' {
 /**
  * Check if user is admin
  */
-export function isUserAdmin(user: { user_metadata?: any }): boolean {
+export function isUserAdmin(user: { user_metadata?: UserMetadata | Record<string, unknown> }): boolean {
   return getUserRole(user) === 'ADMIN'
 }
 

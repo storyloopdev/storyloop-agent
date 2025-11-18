@@ -11,7 +11,7 @@ import { Loader2, ArrowRight } from 'lucide-react'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-export function MetadataStep({ organizationId, initialConfig, onComplete, onSkip, canSkip }: SetupStepProps) {
+export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, canSkip }: SetupStepProps) {
   // UX FIX: For onboarding flow, ALWAYS show the form first
   // Only show configured view if user has explicitly saved metadata before
   const initialConfigData = initialConfig as AdoConfiguration | null | undefined
@@ -57,7 +57,7 @@ export function MetadataStep({ organizationId, initialConfig, onComplete, onSkip
     }
   }, [initialConfig])
 
-  // Fetch config if missing organization/project (only once)
+  // Fetch config if missing ADO organization/project (only once)
   useEffect(() => {
     if ((!config?.organization || !config?.project) && !hasFetchedConfigRef.current) {
       console.log('[MetadataStep] Missing ADO config, fetching...')
@@ -110,7 +110,7 @@ export function MetadataStep({ organizationId, initialConfig, onComplete, onSkip
       return
     }
 
-    // Get existing config to preserve organization and project
+    // Get existing config to preserve ADO organization and project
     if (!config?.organization || !config?.project) {
       // Config is being fetched or missing - wait or show error
       if (fetchStatus === 'executing') {

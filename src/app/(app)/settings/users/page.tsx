@@ -1,18 +1,18 @@
-import { requireOrgAdmin } from '@/lib/auth/guards'
+import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { UsersClient } from './users-client'
-import { listMembers } from '@/app/(app)/organizations/actions'
-import type { OrganizationRole } from '@/lib/permissions'
+import { listMembers } from '@/app/(app)/workspaces/actions'
+import type { WorkspaceRole } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function UsersPage() {
-  const session = await requireOrgAdmin()
+  const session = await requireWorkspaceAdmin()
 
   // Fetch current members
   const membersResult = await listMembers()
   const members = (membersResult?.data?.members || []).map(m => ({
     ...m,
-    role: m.role as OrganizationRole,
+    role: m.role as WorkspaceRole,
   }))
 
   return (
@@ -20,7 +20,7 @@ export default async function UsersPage() {
       <UsersClient 
         initialMembers={members}
         currentUserId={session.userId}
-        currentUserRole={session.organizationRole!}
+        currentUserRole={session.workspaceRole!}
       />
     </div>
   )

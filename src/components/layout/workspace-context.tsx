@@ -13,59 +13,59 @@ import {
 } from '@/components/dropdown-menu'
 import { Button } from '@/components/button'
 import { Check, ChevronDown, Plus, Building2 } from 'lucide-react'
-import { CreateOrganizationDialog } from '@/components/create-organization-dialog'
-import { switchOrganization } from '@/app/(app)/organizations/actions'
-import { createOrganizationAction } from '@/app/(app)/organizations/actions'
+import { CreateWorkspaceDialog } from '@/components/create-workspace-dialog'
+import { switchWorkspace } from '@/app/(app)/workspaces/actions'
+import { createWorkspaceAction } from '@/app/(app)/workspaces/actions'
 import { cn } from '@shared/utils'
 
-interface Organization {
+interface Workspace {
   id: string
   name: string
   slug: string
   role: string
 }
 
-interface OrganizationContextProps {
-  organizations: Organization[]
-  currentOrganizationId: string
-  currentOrganizationName: string
+interface WorkspaceContextProps {
+  workspaces: Workspace[]
+  currentWorkspaceId: string
+  currentWorkspaceName: string
   className?: string
 }
 
-export function OrganizationContext({
-  organizations,
-  currentOrganizationId,
-  currentOrganizationName,
+export function WorkspaceContext({
+  workspaces,
+  currentWorkspaceId,
+  currentWorkspaceName,
   className,
-}: OrganizationContextProps) {
+}: WorkspaceContextProps) {
   const [open, setOpen] = useState(false)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const router = useRouter()
 
-  const { execute: executeSwitchOrg, status: switchStatus } = useAction(switchOrganization, {
+  const { execute: executeSwitchWorkspace, status: switchStatus } = useAction(switchWorkspace, {
     onSuccess: () => {
       setOpen(false)
       router.refresh()
     },
   })
 
-  const { execute: executeCreateOrg, status: createStatus } = useAction(createOrganizationAction, {
+  const { execute: executeCreateWorkspace, status: createStatus } = useAction(createWorkspaceAction, {
     onSuccess: () => {
       setCreateDialogOpen(false)
       router.refresh()
     },
   })
 
-  const handleSwitch = (organizationId: string) => {
-    if (organizationId === currentOrganizationId) {
+  const handleSwitch = (workspaceId: string) => {
+    if (workspaceId === currentWorkspaceId) {
       setOpen(false)
       return
     }
-    executeSwitchOrg({ organizationId })
+    executeSwitchWorkspace({ workspaceId })
   }
 
-  const handleCreateOrganization = (name: string) => {
-    executeCreateOrg({ name })
+  const handleCreateWorkspace = (name: string) => {
+    executeCreateWorkspace({ name })
   }
   
   const isPending = switchStatus === 'executing' || createStatus === 'executing'
@@ -84,29 +84,29 @@ export function OrganizationContext({
               <div className="flex items-center gap-2 truncate">
                 <Building2 className="h-4 w-4 shrink-0 text-neutral-500" />
                 <span className="truncate text-sm font-medium text-neutral-900">
-                  {currentOrganizationName}
+                  {currentWorkspaceName}
                 </span>
               </div>
               <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)]">
-            <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+            <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {organizations.map((org) => (
+            {workspaces.map((workspace) => (
               <DropdownMenuItem
-                key={org.id}
-                onClick={() => handleSwitch(org.id)}
+                key={workspace.id}
+                onClick={() => handleSwitch(workspace.id)}
                 className="cursor-pointer"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex flex-col">
-                    <span className="text-sm font-medium">{org.name}</span>
+                    <span className="text-sm font-medium">{workspace.name}</span>
                     <span className="text-xs text-muted-foreground capitalize">
-                      {org.role.toLowerCase()}
+                      {workspace.role.toLowerCase()}
                     </span>
                   </div>
-                  {org.id === currentOrganizationId && (
+                  {workspace.id === currentWorkspaceId && (
                     <Check className="h-4 w-4 ml-2" />
                   )}
                 </div>
@@ -121,16 +121,16 @@ export function OrganizationContext({
               className="cursor-pointer"
             >
               <Plus className="h-4 w-4 mr-2" />
-              <span>Create organization</span>
+              <span>Create workspace</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      <CreateOrganizationDialog
+      <CreateWorkspaceDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
-        onCreateOrganization={handleCreateOrganization}
+        onCreateWorkspace={handleCreateWorkspace}
       />
     </>
   )

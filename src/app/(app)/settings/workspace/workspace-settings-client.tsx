@@ -8,15 +8,15 @@ import { Input } from '@/components/input'
 import { Label } from '@/components/label'
 import { Alert, AlertDescription } from '@/components/alert'
 import { AlertCircle, Loader2 } from 'lucide-react'
-import { updateOrganizationAction } from '@/app/(app)/organizations/actions'
+import { updateWorkspaceAction } from '@/app/(app)/workspaces/actions'
 
-interface OrganizationSettingsClientProps {
+interface WorkspaceSettingsClientProps {
   initialName: string
 }
 
-export function OrganizationSettingsClient({
+export function WorkspaceSettingsClient({
   initialName,
-}: OrganizationSettingsClientProps) {
+}: WorkspaceSettingsClientProps) {
   const [name, setName] = useState(initialName)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -34,13 +34,13 @@ export function OrganizationSettingsClient({
 
     startTransition(async () => {
       try {
-        const result = await updateOrganizationAction({ name: name.trim() })
+        const result = await updateWorkspaceAction({ name: name.trim() })
         if (result?.data) {
-          setSuccess('Organization name updated')
+          setSuccess('Workspace name updated')
           router.refresh()
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update organization')
+        setError(err instanceof Error ? err.message : 'Failed to update workspace')
       }
     })
   }
@@ -50,9 +50,9 @@ export function OrganizationSettingsClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Organization settings</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Workspace settings</h1>
         <p className="text-muted-foreground">
-          Manage your organization details
+          Manage your workspace details
         </p>
       </div>
 
@@ -71,16 +71,16 @@ export function OrganizationSettingsClient({
 
       <Card>
         <CardHeader>
-          <CardTitle>Organization details</CardTitle>
+          <CardTitle>Workspace details</CardTitle>
           <CardDescription>
-            Update your organization name
+            Update your workspace name
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleUpdate} className="space-y-6" noValidate>
             <div className="space-y-2">
               <Label htmlFor="name">
-                Organization name <span className="text-red-500" aria-label="required">*</span>
+                Workspace name <span className="text-red-500" aria-label="required">*</span>
               </Label>
               <Input
                 id="name"
@@ -95,7 +95,7 @@ export function OrganizationSettingsClient({
                 aria-invalid={!!error}
               />
               <p className="text-xs text-muted-foreground">
-                The organization name will be visible to all members
+                The workspace name will be visible to all members
               </p>
             </div>
 

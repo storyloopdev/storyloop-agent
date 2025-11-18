@@ -5,17 +5,18 @@ import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 interface WizardStepWrapperProps {
   step: SetupStep
-  organizationId: string
+  workspaceId?: string
   initialConfig?: AdoConfiguration | null
   onComplete: () => void
   onSkip?: () => void
 }
 
-export function WizardStepWrapper({ step, organizationId, initialConfig, onComplete, onSkip }: WizardStepWrapperProps) {
+export function WizardStepWrapper({ step, workspaceId, initialConfig, onComplete, onSkip }: WizardStepWrapperProps) {
   const StepComponent = step.component
+  const actualWorkspaceId = workspaceId || ''
 
   const stepProps: SetupStepProps = {
-    organizationId,
+    workspaceId: actualWorkspaceId,
     initialConfig,
     onComplete,
     onSkip: step.skippable ? onSkip : undefined,
