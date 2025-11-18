@@ -69,7 +69,7 @@ export default async function AppLayout({
   }
 
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <TopBar
         organizations={organizations}
         currentOrganization={currentOrg ? {
@@ -80,6 +80,6 @@ export default async function AppLayout({
         userOrganizationRole={session.organizationRole}
       />
       {children}
-    </>
+    </div>
   )
 }

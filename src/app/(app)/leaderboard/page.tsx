@@ -2,7 +2,8 @@ import { Suspense } from 'react'
 import { getLeaderboard } from '@/lib/db/queries/point-events'
 import { getCurrentOrganizationId } from '@/lib/organization/context'
 import { requireAuth } from '@/lib/auth/guards'
-import LeaderboardClient from './leaderboard-client'
+import LeaderboardTable from './leaderboard-table'
+import PeriodSelector, { type Period } from './period-selector'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 
 export const metadata = {
@@ -10,7 +11,13 @@ export const metadata = {
   description: 'Top contributors ranked by clarity review participation',
 }
 
-export default async function LeaderboardPage() {
+interface LeaderboardPageProps {
+  searchParams: {
+    period?: string
+  }
+}
+
+export default async function LeaderboardPage({ searchParams }: LeaderboardPageProps) {
   await requireAuth()
   const organizationId = await getCurrentOrganizationId()
 
@@ -18,18 +25,23 @@ export default async function LeaderboardPage() {
     throw new Error('No organization context')
   }
 
-  // Fetch initial all-time leaderboard on server
-  const initialLeaders = await getLeaderboard(organizationId, {
-    period: 'alltime',
+  // Parse and validate period from URL
+  const period = (searchParams.period === 'week' || searchParams.period === 'month' || searchParams.period === 'alltime'
+    ? searchParams.period
+    : 'alltime') as Period
+
+  // Fetch leaderboard based on period
+  const leaders = await getLeaderboard(organizationId, {
+    period,
     limit: 100,
   })
 
-  // For now, return placeholder stats since we don't have a getStatistics query yet
+  // Calculate stats from leaders
   const stats = {
-    totalPoints: initialLeaders.reduce((sum, l) => sum + l.totalPoints, 0),
-    uniqueUsers: initialLeaders.length,
+    totalPoints: leaders.reduce((sum, l) => sum + l.totalPoints, 0),
+    uniqueUsers: leaders.length,
     eventsByType: {
-      CLARITY_VOTE: initialLeaders.reduce((sum, l) => sum + l.eventCount, 0),
+      CLARITY_VOTE: leaders.reduce((sum, l) => sum + l.eventCount, 0),
     },
   }
 
@@ -81,26 +93,29 @@ export default async function LeaderboardPage() {
       </div>
 
       {/* Leaderboard Table */}
-      <Suspense fallback={<LeaderboardSkeleton />}>
-        <LeaderboardClient initialLeaders={initialLeaders} />
-      </Suspense>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>Rankings</CardTitle>
+            <PeriodSelector currentPeriod={period} />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<LeaderboardSkeleton />}>
+            <LeaderboardTable leaders={leaders} />
+          </Suspense>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function LeaderboardSkeleton() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Loading leaderboard...</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-2">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="h-12 animate-pulse rounded bg-neutral-100" />
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="space-y-2">
+      {Array.from({ length: 10 }).map((_, i) => (
+        <div key={i} className="h-12 animate-pulse rounded bg-neutral-100" />
+      ))}
+    </div>
   )
 }

@@ -8,12 +8,12 @@ import { Alert, AlertDescription } from '@/components/alert'
 import { Loader2, AlertCircle, Building2, Mail, Shield, Clock } from 'lucide-react'
 import { getInvitation, acceptInvitation } from '@/app/(app)/organizations/actions'
 import { SuccessAnimation } from '@/components/invitation/success-animation'
-import { SecurityShield, TrustBadge, SecureFooter } from '@/components/invitation/trust-indicators'
 import { OAuthButtons } from '@/app/(auth)/login/oauth-buttons'
 import { Badge } from '@/components/badge'
 import { formatRelativeTime, getExpiryMessage } from '@/lib/utils/date-formatting'
 import { createBrowserClient } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
+import { InvitationStatus } from '@/lib/types/invitation'
 
 interface InvitationAcceptanceClientProps {
   token: string
@@ -25,10 +25,15 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
     email: string
     role: string
     expiresAt: string
+    status: string
     organization: {
       id: string
       name: string
       slug: string
+    }
+    currentUser?: {
+      isAlreadyMember: boolean
+      currentRole: string | null
     }
   } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -41,17 +46,46 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
   const isAuthenticated = !!user
   const userEmail = user?.email || ''
 
+  // Store invitation token in cookie on mount (for OAuth flow persistence)
+  useEffect(() => {
+    async function storeToken() {
+      const { storeInvitationToken } = await import('./actions')
+      await storeInvitationToken(token)
+    }
+    storeToken()
+  }, [token])
+
   useEffect(() => {
     async function loadInvitation() {
       try {
         const result = await getInvitation({ token })
+
+        // Check for server action error
+        if (result?.serverError) {
+          setError(result.serverError)
+          setLoading(false)
+          return
+        }
+
         if (result?.data) {
+          const inv = result.data.invitation
           setInvitation({
-            email: result.data.invitation.email,
-            role: result.data.invitation.role,
-            expiresAt: result.data.invitation.expiresAt,
+            email: inv.email,
+            role: inv.role,
+            expiresAt: inv.expiresAt,
+            status: inv.status,
             organization: result.data.organization,
+            currentUser: result.data.currentUser,
           })
+
+          // Set specific error messages for non-pending invitations
+          if (inv.status === InvitationStatus.ACCEPTED) {
+            setError('This invitation has already been accepted')
+          } else if (inv.status === InvitationStatus.EXPIRED) {
+            setError('This invitation has expired')
+          } else if (inv.status === 'CANCELLED') {
+            setError('This invitation has been cancelled')
+          }
         } else {
           setError('Invalid or expired invitation')
         }
@@ -128,6 +162,8 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
 
   // Check if invitation email matches current user
   const emailMismatch = isAuthenticated && invitation.email.toLowerCase() !== userEmail.toLowerCase()
+  const isAlreadyMember = invitation.currentUser?.isAlreadyMember || false
+  const currentRole = invitation.currentUser?.currentRole || null
 
   const getRoleBadgeVariant = (role: string) => {
     switch (role) {
@@ -146,9 +182,8 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
 
     return (
       <div className="max-w-md mx-auto space-y-6">
-        {/* Header with trust signals */}
+        {/* Header */}
         <div className="text-center space-y-3">
-          <SecurityShield />
           <h1 className="text-3xl font-bold">You've been invited!</h1>
           <p className="text-zinc-600 text-lg">
             Join <span className="font-semibold text-zinc-900">{invitation.organization.name}</span> as{' '}
@@ -156,11 +191,6 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
               {invitation.role}
             </Badge>
           </p>
-        </div>
-
-        {/* Trust Badge */}
-        <div className="flex justify-center">
-          <TrustBadge />
         </div>
 
         {/* Invitation Details */}
@@ -174,14 +204,9 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
             </div>
             <div className="flex items-center gap-3">
               <Clock className="h-4 w-4 text-zinc-500" />
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-zinc-600">
-                  Expires {formatRelativeTime(invitation.expiresAt)}
-                </span>
-                <Badge variant={expiryInfo.variant} className="text-xs">
-                  {expiryInfo.text}
-                </Badge>
-              </div>
+              <span className="text-sm text-zinc-600">
+                Expires {formatRelativeTime(invitation.expiresAt)}
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -190,9 +215,6 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
         <div className="space-y-3">
           <OAuthButtons variant="invitation" />
         </div>
-
-        {/* Trust Signals Footer */}
-        <SecureFooter />
 
         {/* Help Text */}
         <div className="text-center text-sm text-zinc-500 space-y-1">
@@ -205,98 +227,101 @@ export function InvitationAcceptanceClient({ token, user }: InvitationAcceptance
 
   // AUTHENTICATED STATE: Show accept/decline or email mismatch error
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Organization invitation</CardTitle>
-        <CardDescription>
-          You have been invited to join an organization
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Building2 className="h-5 w-5 text-muted-foreground mt-0.5" />
-            <div>
-              <p className="text-sm font-medium">Organization</p>
-              <p className="text-sm text-muted-foreground">{invitation.organization.name}</p>
-            </div>
-          </div>
+    <div className="max-w-md mx-auto space-y-6">
+      {/* Header */}
+      <div className="text-center space-y-3">
+        <h1 className="text-3xl font-bold">Join {invitation.organization.name}</h1>
+        <p className="text-zinc-600 text-lg">
+          You've been invited as{' '}
+          <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
+            {invitation.role}
+          </Badge>
+        </p>
+      </div>
 
-          <div className="flex items-start gap-3">
-            <Shield className="h-5 w-5 text-muted-foreground mt-0.5" />
+      {/* Invitation Details */}
+      <Card>
+        <CardContent className="pt-6 space-y-3">
+          <div className="flex items-center gap-3">
+            <Mail className="h-4 w-4 text-zinc-500" />
+            <span className="font-mono text-sm bg-zinc-100 px-2 py-1 rounded">
+              {invitation.email}
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Clock className="h-4 w-4 text-zinc-500" />
+            <span className="text-sm text-zinc-600">
+              Expires {formatRelativeTime(invitation.expiresAt)}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Email Mismatch Error */}
+      {emailMismatch && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="space-y-3">
             <div>
-              <p className="text-sm font-medium">Role</p>
-              <p className="text-sm text-muted-foreground capitalize">
-                {invitation.role.toLowerCase()}
+              <p className="font-medium mb-2">Email address mismatch</p>
+              <p className="text-sm">
+                This invitation was sent to{' '}
+                <code className="font-mono bg-red-100 px-1 rounded">{invitation.email}</code>, but
+                you're signed in as{' '}
+                <code className="font-mono bg-red-100 px-1 rounded">{userEmail}</code>.
               </p>
             </div>
-          </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                const supabase = createBrowserClient(
+                  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+                )
+                await supabase.auth.signOut()
+                router.refresh()
+              }}
+            >
+              Sign Out & Continue
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
-          <div className="flex items-start gap-3">
-            <Mail className="h-5 w-5 text-muted-foreground mt-0.5" />
-            <div>
-              <p className="text-sm font-medium">Invited email</p>
-              <p className="text-sm text-muted-foreground">{invitation.email}</p>
-            </div>
-          </div>
+      {/* Already Member Info */}
+      {isAlreadyMember && !emailMismatch && (
+        <Alert className="border-blue-200 bg-blue-50">
+          <AlertCircle className="h-4 w-4 text-blue-600" />
+          <AlertDescription>
+            <p className="font-medium text-blue-900">You're already a member!</p>
+            <p className="text-sm text-blue-700 mt-1">
+              You're currently a <Badge variant="outline" className="mx-1">{currentRole}</Badge> in {invitation.organization.name}.
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Action Buttons */}
+      {isAlreadyMember ? (
+        <Button onClick={() => router.push('/review')} className="w-full">
+          Go to Application
+        </Button>
+      ) : (
+        <div className="flex gap-3">
+          <Button onClick={handleDecline} variant="outline" disabled={isPending} className="flex-1">
+            Decline
+          </Button>
+          <Button
+            onClick={handleAccept}
+            disabled={isPending || emailMismatch}
+            className="flex-1"
+          >
+            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Accept invitation
+          </Button>
         </div>
-
-        {emailMismatch && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription className="space-y-3">
-              <div>
-                <p className="font-medium mb-2">Email address mismatch</p>
-                <p className="text-sm">
-                  This invitation was sent to{' '}
-                  <code className="font-mono bg-red-100 px-1 rounded">{invitation.email}</code>, but
-                  you're signed in as{' '}
-                  <code className="font-mono bg-red-100 px-1 rounded">{userEmail}</code>.
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-medium mb-2">To accept this invitation:</p>
-                <ol className="text-sm list-decimal list-inside space-y-1 ml-2">
-                  <li>Sign out of your current account</li>
-                  <li>Sign in with {invitation.email}</li>
-                  <li>Return to this invitation link</li>
-                </ol>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  const supabase = createBrowserClient(
-                    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-                  )
-                  await supabase.auth.signOut()
-                  router.push('/login')
-                }}
-                className="mt-2"
-              >
-                Sign Out & Try Again
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-      <CardFooter className="flex gap-2">
-        <Button
-          onClick={handleDecline}
-          variant="outline"
-          disabled={isPending}
-        >
-          Decline
-        </Button>
-        <Button
-          onClick={handleAccept}
-          disabled={isPending || emailMismatch}
-        >
-          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Accept invitation
-        </Button>
-      </CardFooter>
-    </Card>
+      )}
+    </div>
   )
 }

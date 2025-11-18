@@ -15,7 +15,7 @@ import {
 } from '../clarity/rules'
 import type { Database } from '@/lib/db/database.types'
 
-type Settings = Database['public']['Tables']['settings']['Row']
+type Organization = Database['public']['Tables']['organizations']['Row']
 
 export class SetupService {
   /**
@@ -191,7 +191,7 @@ export class SetupService {
       clarityRules?: ClarityRuleId[]
       clarityEnabled?: boolean
     }
-  ): Promise<Settings> {
+  ): Promise<Organization> {
     const existing = await getAdoConfiguration(organizationId)
 
     // Determine which metadata fields to persist

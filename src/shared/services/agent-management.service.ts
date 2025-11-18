@@ -15,7 +15,7 @@ import {
   enqueueJob,
 } from '@/lib/db/queries/background-jobs'
 
-type AgentType = Database['public']['Tables']['agents']['Row']['agent_type']
+type AgentType = Database['public']['Tables']['agents']['Row']['type']
 type BackgroundJobType = Database['public']['Tables']['background_jobs']['Row']['type']
 
 export class AgentManagementService {
@@ -42,7 +42,7 @@ export class AgentManagementService {
 
     agentStats.forEach((agentStat) => {
       const jobType = agentStat.type
-      const queueMetric = (queueMetrics as any)[jobType] ?? { ...defaultQueue }
+      const queueMetric = (queueMetrics as Record<string, typeof defaultQueue>)[jobType] ?? { ...defaultQueue }
 
       statsByType.set(agentStat.type, {
         ...agentStat,
@@ -75,7 +75,7 @@ export class AgentManagementService {
         totalJobsFailed: 0,
         avgProcessingMs: null,
         lastHeartbeatAt: null,
-        queue: (queueMetrics as any)[type] ?? { ...defaultQueue },
+        queue: (queueMetrics as Record<string, typeof defaultQueue>)[type] ?? { ...defaultQueue },
       }
     })
   }

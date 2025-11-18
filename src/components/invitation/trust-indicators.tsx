@@ -1,5 +1,3 @@
-'use client'
-
 import { Shield, Lock, CheckCircle } from 'lucide-react'
 
 export function TrustBadge() {

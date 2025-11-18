@@ -1,5 +1,4 @@
-// @ts-nocheck - Supabase type inference issue with insert/update operations
-import { createSupabaseAdminClient } from '../supabase'
+import { createSupabaseAdminClient} from '../supabase'
 import type { Database } from '../database.types'
 
 type BackgroundJob = Database['public']['Tables']['background_jobs']['Row']
@@ -123,19 +122,19 @@ export async function failJob(jobId: string, errorMessage: string): Promise<void
     throw new Error(`Failed to get job: ${getError.message}`)
   }
 
-  const newAttemptCount = job.attempt_count + 1
+  const newAttemptCount = job.attempts + 1
   const shouldRetry = newAttemptCount < job.max_attempts
 
   const { error: updateError } = await supabase
     .from('background_jobs')
     .update({
       status: shouldRetry ? 'PENDING' : 'FAILED',
-      error: errorMessage,
-      attempt_count: newAttemptCount,
+      last_error: errorMessage,
+      attempts: newAttemptCount,
       locked_by: null,
       locked_at: null,
       updated_at: new Date().toISOString(),
-      ...(shouldRetry ? {} : { completed_at: new Date().toISOString() }),
+      ...(shouldRetry ? {} : { processed_at: new Date().toISOString() }),
     })
     .eq('id', jobId)
 
@@ -310,8 +309,8 @@ export async function retryFailedJobs(jobType: BackgroundJobType): Promise<numbe
     .from('background_jobs')
     .update({
       status: 'PENDING',
-      attempt_count: 0,
-      error: null,
+      attempts: 0,
+      last_error: null,
       locked_by: null,
       locked_at: null,
       updated_at: new Date().toISOString(),

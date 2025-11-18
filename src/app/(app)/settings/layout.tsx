@@ -35,11 +35,11 @@ export default async function SettingsLayout({
   const navGroups = userIsOrgAdmin ? adminNavGroups : memberNavGroups
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-neutral-50">
+    <div className="flex-1 bg-neutral-50">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex w-full flex-col gap-8 py-8 lg:flex-row">
-          <aside className="w-full lg:w-60 lg:shrink-0 lg:pr-6 lg:relative lg:before:content-[''] lg:before:absolute lg:before:right-0 lg:before:top-[calc(-2rem-3.5rem)] lg:before:-bottom-8 lg:before:w-px lg:before:bg-neutral-200">
-            <div className="lg:sticky lg:top-[calc(3.5rem+2rem)]">
+          <aside className="w-full lg:w-60 lg:shrink-0">
+            <div className="lg:sticky lg:top-24 lg:border-r lg:border-neutral-200 lg:pr-6">
               <SideNav groups={navGroups} />
             </div>
           </aside>

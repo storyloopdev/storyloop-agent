@@ -68,7 +68,7 @@ export const voteYes = authActionWithOrg
     const pointEvent = await awardPoints({
       userId: ctx.userId,
       pointValue: clarityVotePoints,
-      eventType: 'VOTE',
+      eventType: 'CLARITY_VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'YES' },
     }, ctx.organizationId)
@@ -148,7 +148,7 @@ export const voteNo = authActionWithOrg
     const pointEvent = await awardPoints({
       userId: ctx.userId,
       pointValue: clarityVotePoints,
-      eventType: 'VOTE',
+      eventType: 'CLARITY_VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'NO' },
     }, ctx.organizationId)

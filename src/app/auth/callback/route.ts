@@ -57,13 +57,21 @@ export async function GET(request: Request) {
     const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
 
     if (exchangeError) {
-      console.error('OAuth code exchange error:', exchangeError)
+      console.error('OAuth code exchange error:', {
+        message: exchangeError.message,
+        status: exchangeError.status,
+        name: exchangeError.name,
+      })
 
       // Specific error mapping for better user feedback
       let errorCode = 'auth_failed'
       const errorMessage = exchangeError.message?.toLowerCase() || ''
-      
-      if (errorMessage.includes('database error') || errorMessage.includes('database') || errorMessage.includes('saving')) {
+
+      // OAuth provider configuration errors
+      if (errorMessage.includes('unable to exchange') || errorMessage.includes('external code')) {
+        errorCode = 'oauth_config_error'
+        console.error('[AuthCallback] OAuth configuration error - check Supabase provider settings and Azure AD redirect URLs')
+      } else if (errorMessage.includes('database error') || errorMessage.includes('database') || errorMessage.includes('saving')) {
         errorCode = 'database_error'
       } else if (errorMessage.includes('network') || errorMessage.includes('connection')) {
         errorCode = 'network_error'
@@ -119,8 +127,7 @@ export async function GET(request: Request) {
               role: invitation.role,
             })
 
-            // If profile incomplete, go to profile completion
-            // Otherwise, redirect to onboarding for setup
+            // Check if profile is complete
             const metadata = user.user_metadata
             const hasProfile = metadata?.username && metadata?.name
 
@@ -129,9 +136,10 @@ export async function GET(request: Request) {
               return NextResponse.redirect(new URL('/auth/complete-profile', requestUrl.origin))
             }
 
-            // Profile complete, redirect to onboarding for org setup
-            console.log('[AuthCallback] Redirecting to /onboarding for setup')
-            return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
+            // Invited users skip onboarding and go directly to app
+            // They're joining an existing organization, no setup needed
+            console.log('[AuthCallback] Invitation accepted, redirecting to /review')
+            return NextResponse.redirect(new URL('/review', requestUrl.origin))
           } catch (error) {
             console.error('[AuthCallback] Failed to accept invitation:', error)
             // Continue with normal flow if invitation acceptance fails

@@ -1,4 +1,3 @@
-// @ts-nocheck - Using database adapter API
 import type { Database } from '@/lib/db/database.types'
 import { db } from '@shared/db'
 import { updateHeartbeat } from '@/lib/db/queries/agents'
@@ -12,6 +11,14 @@ import {
 import { ClaimedJob } from './job-claimer'
 
 type BackgroundJobStatus = Database['public']['Enums']['background_job_status']
+
+// Status constants for type safety
+const JobStatus = {
+  PENDING: 'PENDING' as BackgroundJobStatus,
+  RUNNING: 'RUNNING' as BackgroundJobStatus,
+  COMPLETED: 'COMPLETED' as BackgroundJobStatus,
+  FAILED: 'FAILED' as BackgroundJobStatus,
+}
 
 /**
  * Job executor handles the execution lifecycle of claimed jobs
@@ -157,17 +164,23 @@ export class JobExecutor {
    * Mark job as completed successfully
    */
   private async markCompleted(jobId: string): Promise<void> {
+    const supabase = db()
+
     try {
-      await db.backgroundJob.update({
-        where: { id: jobId },
-        data: {
-          status: BackgroundJobStatus.COMPLETED,
-          processedAt: new Date(),
-          lockedAt: null,
-          lockedBy: null,
-          updatedAt: new Date(),
-        },
-      })
+      const { error } = await supabase
+        .from('background_jobs')
+        .update({
+          status: JobStatus.COMPLETED,
+          processed_at: new Date().toISOString(),
+          locked_at: null,
+          locked_by: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', jobId)
+
+      if (error) {
+        throw error
+      }
     } catch (error) {
       this.logger.error('Failed to mark job as completed', {
         jobId,
@@ -186,6 +199,7 @@ export class JobExecutor {
     retryStrategy: RetryStrategy,
   ): Promise<void> {
     const shouldRetry = retryable && job.attempts < retryStrategy.getMaxAttempts()
+    const supabase = db()
 
     if (shouldRetry) {
       const delayMs = retryStrategy.getDelayMs(job.attempts)
@@ -200,17 +214,21 @@ export class JobExecutor {
       })
 
       try {
-        await db.backgroundJob.update({
-          where: { id: job.id },
-          data: {
-            status: BackgroundJobStatus.PENDING,
-            lastError: errorMessage,
-            runAt,
-            lockedAt: null,
-            lockedBy: null,
-            updatedAt: new Date(),
-          },
-        })
+        const { error } = await supabase
+          .from('background_jobs')
+          .update({
+            status: JobStatus.PENDING,
+            last_error: errorMessage,
+            run_at: runAt.toISOString(),
+            locked_at: null,
+            locked_by: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', job.id)
+
+        if (error) {
+          throw error
+        }
       } catch (error) {
         this.logger.error('Failed to schedule job retry', {
           jobId: job.id,
@@ -230,6 +248,8 @@ export class JobExecutor {
     errorMessage: string,
     retryable: boolean,
   ): Promise<void> {
+    const supabase = db()
+
     this.logger.error('Job permanently failed', {
       jobId,
       errorMessage,
@@ -237,17 +257,21 @@ export class JobExecutor {
     })
 
     try {
-      await db.backgroundJob.update({
-        where: { id: jobId },
-        data: {
-          status: BackgroundJobStatus.FAILED,
-          lastError: errorMessage,
-          processedAt: new Date(),
-          lockedAt: null,
-          lockedBy: null,
-          updatedAt: new Date(),
-        },
-      })
+      const { error } = await supabase
+        .from('background_jobs')
+        .update({
+          status: JobStatus.FAILED,
+          last_error: errorMessage,
+          processed_at: new Date().toISOString(),
+          locked_at: null,
+          locked_by: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', jobId)
+
+      if (error) {
+        throw error
+      }
     } catch (error) {
       this.logger.error('Failed to mark job as failed', {
         jobId,

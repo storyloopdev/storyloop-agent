@@ -1,5 +1,3 @@
-'use client'
-
 interface SimpleProgressIndicatorProps {
   currentStep: number
   totalSteps: number

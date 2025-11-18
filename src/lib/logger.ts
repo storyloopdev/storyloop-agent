@@ -125,11 +125,13 @@ export function sanitizeForLog(data: LogMetadata): LogMetadata {
     if (typeof value === 'string') {
       // Truncate email addresses
       if (key === 'email' && value.includes('@')) {
-        sanitized[key] = `${value.split('@')[0].substring(0, 3)}...@...`
+        const localPart = value.split('@')[0]
+        const truncatedLocal = localPart.substring(0, Math.min(3, localPart.length))
+        sanitized[key] = `${truncatedLocal}...@...`
       }
       // Truncate UUIDs and long IDs
       else if ((key.includes('Id') || key === 'id') && value.length > 10) {
-        sanitized[key] = `${value.substring(0, 8)}...`
+        sanitized[key] = `${value.substring(0, Math.min(8, value.length))}...`
       }
       else {
         sanitized[key] = value

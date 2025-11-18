@@ -1,12 +1,17 @@
 import { createSupabaseAdminClient } from '../supabase'
 import { createLogger } from '@/lib/logger'
+import {
+  InvitationStatus,
+  isHistoricalStatus,
+  INVITATION_EXPIRY_MS,
+} from '@/lib/types/invitation'
+import type { InvitationStatus as InvitationStatusType } from '@/lib/types/invitation'
 
 const logger = createLogger({ module: 'invitations' })
 
-// Invitation expiry period in milliseconds (7 days)
-export const INVITATION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000
-
-export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED'
+// Re-export for backward compatibility
+export { InvitationStatus, isHistoricalStatus, INVITATION_EXPIRY_MS }
+export type { InvitationStatusType }
 
 export interface Invitation {
   id: string
@@ -37,9 +42,12 @@ export async function createInvitation(
 ): Promise<Invitation> {
   const supabase = createSupabaseAdminClient()
 
+  // Normalize email to lowercase for consistency
+  const normalizedEmail = data.email.toLowerCase().trim()
+
   logger.debug('Creating invitation', {
     organizationId: data.organizationId,
-    email: data.email,
+    email: normalizedEmail,
     role: data.role
   })
 
@@ -47,10 +55,10 @@ export async function createInvitation(
     .from('invitations')
     .insert({
       organization_id: data.organizationId,
-      email: data.email,
+      email: normalizedEmail,
       role: data.role,
       invited_by: data.invitedBy,
-      status: 'PENDING',
+      status: InvitationStatus.PENDING,
       token: generateInvitationToken(),
       expires_at: new Date(Date.now() + INVITATION_EXPIRY_MS).toISOString(),
     })
@@ -108,7 +116,7 @@ export async function findPendingInvitationsByEmail(email: string): Promise<Invi
     .from('invitations')
     .select('*')
     .eq('email', email.toLowerCase())
-    .eq('status', 'PENDING')
+    .eq('status', InvitationStatus.PENDING)
     .gt('expires_at', new Date().toISOString())
     .order('created_at', { ascending: false })
 
@@ -168,12 +176,12 @@ export async function acceptInvitation(token: string, userId: string): Promise<I
   const { data: invitation, error } = await supabase
     .from('invitations')
     .update({
-      status: 'ACCEPTED',
+      status: InvitationStatus.ACCEPTED,
       accepted_at: new Date().toISOString(),
       accepted_by: userId,
     })
     .eq('token', token)
-    .eq('status', 'PENDING')
+    .eq('status', InvitationStatus.PENDING)
     .select()
     .single()
 
@@ -211,18 +219,35 @@ export async function revokeInvitation(invitationId: string, organizationId: str
 
 /**
  * Check if an invitation is valid (not expired, status is PENDING)
+ * This will automatically mark expired invitations as EXPIRED
  */
 export async function isInvitationValid(token: string): Promise<boolean> {
+  const supabase = createSupabaseAdminClient()
+
+  // First, mark any expired invitations with this token
+  const { error: updateError } = await supabase
+    .from('invitations')
+    .update({ status: InvitationStatus.EXPIRED, updated_at: new Date().toISOString() })
+    .eq('token', token)
+    .eq('status', InvitationStatus.PENDING)
+    .lt('expires_at', new Date().toISOString())
+
+  if (updateError) {
+    logger.warn('Failed to mark invitation as expired', { error: updateError.message })
+  }
+
+  // Now fetch the invitation
   const invitation = await findInvitationByToken(token)
 
   if (!invitation) {
     return false
   }
 
-  if (invitation.status !== 'PENDING') {
+  if (invitation.status !== InvitationStatus.PENDING) {
     return false
   }
 
+  // Double-check expiry (should already be marked as expired if past date)
   if (new Date(invitation.expires_at) < new Date()) {
     return false
   }
@@ -240,8 +265,8 @@ export async function markExpiredInvitations(): Promise<number> {
 
   const { data, error } = await supabase
     .from('invitations')
-    .update({ status: 'EXPIRED' })
-    .eq('status', 'PENDING')
+    .update({ status: InvitationStatus.EXPIRED })
+    .eq('status', InvitationStatus.PENDING)
     .lt('expires_at', new Date().toISOString())
     .select()
 

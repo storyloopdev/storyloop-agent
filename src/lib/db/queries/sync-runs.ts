@@ -1,4 +1,3 @@
-// @ts-nocheck - Supabase type inference issue with insert/update operations
 import { createSupabaseAdminClient } from '../supabase'
 import type { Database } from '../database.types'
 
@@ -6,19 +5,28 @@ type SyncRun = Database['public']['Tables']['sync_runs']['Row']
 type SyncRunInsert = Database['public']['Tables']['sync_runs']['Insert']
 type SyncRunUpdate = Database['public']['Tables']['sync_runs']['Update']
 
-export type SyncRunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+export type SyncRunStatus = 'RUNNING' | 'SUCCESS' | 'FAILED'
 
 /**
  * Create and start a new sync run (organization-scoped)
  */
-export async function startSyncRun(organizationId: string): Promise<SyncRun> {
+export async function startSyncRun(
+  organizationId: string,
+  configurationId: string,
+  scope: string
+): Promise<SyncRun> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('sync_runs')
     .insert({
       status: 'RUNNING',
-      items_synced: 0,
+      configuration_id: configurationId,
+      scope,
+      fetched: 0,
+      imported: 0,
+      updated: 0,
+      skipped: 0,
       started_at: new Date().toISOString(),
       organization_id: organizationId,
     })
@@ -35,15 +43,21 @@ export async function startSyncRun(organizationId: string): Promise<SyncRun> {
 /**
  * Mark sync run as completed
  */
-export async function completeSyncRun(id: string, itemsSynced: number): Promise<void> {
+export async function completeSyncRun(
+  id: string,
+  stats: { fetched: number; imported: number; updated: number; skipped: number }
+): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
     .from('sync_runs')
     .update({
-      status: 'COMPLETED',
-      items_synced: itemsSynced,
-      completed_at: new Date().toISOString(),
+      status: 'SUCCESS',
+      fetched: stats.fetched,
+      imported: stats.imported,
+      updated: stats.updated,
+      skipped: stats.skipped,
+      finished_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)

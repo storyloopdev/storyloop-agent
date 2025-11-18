@@ -1,4 +1,3 @@
-// @ts-nocheck - Supabase type inference issue with insert/update operations
 import { createSupabaseAdminClient } from '../supabase'
 import type { Database } from '../database.types'
 import { AGENT_DEFAULT_CONCURRENCY } from '@/lib/constants'
@@ -6,6 +5,7 @@ import { AGENT_DEFAULT_CONCURRENCY } from '@/lib/constants'
 type Agent = Database['public']['Tables']['agents']['Row']
 type AgentInsert = Database['public']['Tables']['agents']['Insert']
 type AgentUpdate = Database['public']['Tables']['agents']['Update']
+type Json = Database['public']['Tables']['agents']['Row']['metadata']
 
 export type AgentType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_EVALUATION'
 export type AgentStatus = 'IDLE' | 'PROCESSING' | 'OFFLINE'
@@ -16,7 +16,8 @@ export type AgentStatus = 'IDLE' | 'PROCESSING' | 'OFFLINE'
 export async function registerAgent(data: {
   workerId: string
   agentType: AgentType
-  metadata?: any
+  organizationId: string
+  metadata?: Json
 }): Promise<Agent> {
   const supabase = createSupabaseAdminClient()
 
@@ -54,6 +55,7 @@ export async function registerAgent(data: {
       .insert({
         worker_id: data.workerId,
         type: data.agentType,
+        organization_id: data.organizationId,
         status: 'IDLE' as const,
         metadata: data.metadata,
         last_heartbeat_at: new Date().toISOString(),
@@ -315,7 +317,7 @@ export async function getStatsByType(): Promise<Array<{
     }
 
     // Update last heartbeat to most recent
-    if (!stats.lastHeartbeatAt || agent.last_heartbeat_at > stats.lastHeartbeatAt) {
+    if (agent.last_heartbeat_at && (!stats.lastHeartbeatAt || agent.last_heartbeat_at > stats.lastHeartbeatAt)) {
       stats.lastHeartbeatAt = agent.last_heartbeat_at
     }
   }

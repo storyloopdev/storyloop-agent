@@ -20,9 +20,10 @@ interface Props {
       [key: string]: unknown
     }
   }
+  hasOrganization?: boolean
 }
 
-export function ProfileCompletionClient({ user }: Props) {
+export function ProfileCompletionClient({ user, hasOrganization = false }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string>()
@@ -71,8 +72,16 @@ export function ProfileCompletionClient({ user }: Props) {
           return
         }
 
-        // Success - redirect to organization setup
-        router.push('/setup/organization')
+        // Success - redirect based on whether user has organization
+        // Use the fresh hasOrganization value from the server response
+        // Invited users go directly to app, new users need to complete onboarding
+        const userHasOrganization = result.data?.hasOrganization ?? false
+
+        if (userHasOrganization) {
+          router.push('/review')
+        } else {
+          router.push('/onboarding')
+        }
       } catch (err) {
         const errorMessage = err instanceof Error
           ? err.message
@@ -86,20 +95,22 @@ export function ProfileCompletionClient({ user }: Props) {
 
   return (
     <div className="w-full max-w-lg">
-      {/* Progress indicator */}
-      <div className="mb-8 flex items-center justify-center gap-2" role="group" aria-label="Setup progress: Step 1 of 3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-sm font-medium text-white" aria-current="step" aria-label="Step 1: Complete profile (current)">
-          1
+      {/* Progress indicator - only show for new users going through onboarding */}
+      {!hasOrganization && (
+        <div className="mb-8 flex items-center justify-center gap-2" role="group" aria-label="Setup progress: Step 1 of 3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-sm font-medium text-white" aria-current="step" aria-label="Step 1: Complete profile (current)">
+            1
+          </div>
+          <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 2: Organization">
+            2
+          </div>
+          <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 3: Setup">
+            3
+          </div>
         </div>
-        <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
-        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 2: Organization">
-          2
-        </div>
-        <div className="h-px w-12 bg-neutral-200" aria-hidden="true" />
-        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-neutral-300 bg-white text-sm font-medium text-neutral-400" aria-label="Step 3: Setup">
-          3
-        </div>
-      </div>
+      )}
 
       {/* Main card */}
       <div className="rounded-xl border border-neutral-200 bg-white shadow-sm">
@@ -220,9 +231,11 @@ export function ProfileCompletionClient({ user }: Props) {
                   </>
                 )}
               </Button>
-              <p className="mt-3 text-center text-xs text-neutral-500">
-                Next: Set up your organization
-              </p>
+              {!hasOrganization && (
+                <p className="mt-3 text-center text-xs text-neutral-500">
+                  Next: Set up your organization
+                </p>
+              )}
             </div>
           </div>
         </form>

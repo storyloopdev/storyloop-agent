@@ -165,7 +165,7 @@ export async function processSuggestionJob(
     title: suggestionFields.title,
     description: suggestionFields.description,
     acceptance_criteria: suggestionFields.acceptanceCriteria,
-    metadata: candidate.metadata ?? undefined,
+    context: candidate.context ?? undefined,
     kind: 'AI_SUGGESTION',
     source_candidate_id: candidate.id,
     clarity_score: clarityReport.clarityScore,

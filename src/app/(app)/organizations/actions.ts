@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { authAction, authActionWithOrg, adminAction } from '@/lib/actions'
+import { publicAction, authAction, authActionWithOrg, adminAction } from '@/lib/actions'
 import {
   createOrganization,
   listUserOrganizations,
@@ -25,6 +25,7 @@ import {
   isInvitationValid,
   findPendingInvitationsByEmail,
 } from '@/lib/db/queries/invitations'
+import { InvitationStatus } from '@/lib/types/invitation'
 import { findUserByEmail } from '@/lib/db/queries/users'
 import { setCurrentOrganizationId } from '@/lib/organization/context'
 
@@ -332,7 +333,7 @@ export const inviteUser = adminAction
     try {
       const { emailService } = await import('@/shared/services/email')
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-      const inviteLink = `${appUrl}/auth/invitations/${invitation.token}`
+      const inviteLink = `${appUrl}/invitations/${invitation.token}`
 
       const { createLogger } = await import('@/lib/logger')
       const logger = createLogger({ module: 'invitations' })
@@ -387,27 +388,37 @@ export const inviteUser = adminAction
  * Admin-only action
  */
 const ListInvitationsSchema = z.object({
-  status: z.enum(['PENDING', 'ACCEPTED', 'EXPIRED']).optional(),
+  status: z.enum(['ALL', 'PENDING', 'ACCEPTED', 'EXPIRED', 'CANCELLED']).optional().default('PENDING'),
 })
 
 export const listInvitations = adminAction
   .schema(ListInvitationsSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    const invitations = await listInvitationsByOrganization(ctx.organizationId, {
-      status: data.status,
-      limit: 50,
-    })
+    const options = data.status === 'ALL'
+      ? { limit: 1000 }
+      : { status: data.status as any, limit: 100 }
 
-    return {
-      invitations: invitations.map((inv) => ({
+    const invitations = await listInvitationsByOrganization(ctx.organizationId, options)
+
+    // Mark expired invitations for better UI display
+    const now = new Date()
+    const invitationsWithExpiry = invitations.map((inv) => {
+      const isExpired = new Date(inv.expires_at) < now && inv.status === InvitationStatus.PENDING
+      return {
         id: inv.id,
         email: inv.email,
         role: inv.role,
-        status: inv.status,
+        status: isExpired ? InvitationStatus.EXPIRED : inv.status,
+        token: inv.status === InvitationStatus.PENDING && !isExpired ? inv.token : undefined,
         createdAt: inv.created_at,
         expiresAt: inv.expires_at,
         acceptedAt: inv.accepted_at,
-      })),
+        acceptedBy: inv.accepted_by,
+      }
+    })
+
+    return {
+      invitations: invitationsWithExpiry,
     }
   })
 
@@ -437,7 +448,7 @@ const GetInvitationSchema = z.object({
   token: z.string(),
 })
 
-export const getInvitation = authAction
+export const getInvitation = publicAction
   .schema(GetInvitationSchema)
   .action(async ({ parsedInput: data }) => {
     const valid = await isInvitationValid(data.token)
@@ -450,9 +461,28 @@ export const getInvitation = authAction
       throw new Error('Invitation not found')
     }
 
-    const organization = await findOrganizationById(invitation.organization_id)
-    if (!organization) {
+    // Use admin client to bypass RLS for public invitation preview
+    const { createSupabaseAdminClient } = await import('@/lib/supabase/server')
+    const adminSupabase = createSupabaseAdminClient()
+
+    const { data: organization, error } = await adminSupabase
+      .from('organizations')
+      .select('id, name, slug')
+      .eq('id', invitation.organization_id)
+      .single()
+
+    if (error || !organization) {
       throw new Error('Organization not found')
+    }
+
+    // Optionally check if current user is authenticated and already a member
+    const { createServerSupabaseClient } = await import('@/lib/supabase/server')
+    const supabase = await createServerSupabaseClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    let existingRole = null
+    if (user) {
+      existingRole = await getUserRoleInOrganization(user.id, invitation.organization_id)
     }
 
     return {
@@ -460,12 +490,78 @@ export const getInvitation = authAction
         email: invitation.email,
         role: invitation.role,
         expiresAt: invitation.expires_at,
+        status: invitation.status,
       },
       organization: {
         id: organization.id,
         name: organization.name,
         slug: organization.slug,
       },
+      currentUser: {
+        isAlreadyMember: !!existingRole,
+        currentRole: existingRole,
+      },
+    }
+  })
+
+/**
+ * Resend invitation email
+ * Admin action
+ */
+const ResendInvitationSchema = z.object({
+  invitationId: z.string(),
+})
+
+export const resendInvitation = adminAction
+  .schema(ResendInvitationSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Find the invitation
+    const invitation = await listInvitationsByOrganization(ctx.organizationId, { limit: 1000 })
+    const invitationToResend = invitation.find(inv => inv.id === data.invitationId)
+
+    if (!invitationToResend) {
+      throw new Error('Invitation not found')
+    }
+
+    if (invitationToResend.status !== InvitationStatus.PENDING) {
+      throw new Error('Can only resend pending invitations')
+    }
+
+    // Check if expired
+    if (new Date(invitationToResend.expires_at) < new Date()) {
+      throw new Error('Cannot resend expired invitation. Please revoke and create a new one.')
+    }
+
+    const organization = await findOrganizationById(ctx.organizationId)
+    if (!organization) {
+      throw new Error('Organization not found')
+    }
+
+    // Try to send email
+    let emailSent = false
+    let emailError: string | null = null
+
+    try {
+      const { emailService } = await import('@/shared/services/email')
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+      const inviteLink = `${appUrl}/invitations/${invitationToResend.token}`
+
+      await emailService.sendInvitationEmail({
+        to: invitationToResend.email,
+        name: invitationToResend.email.split('@')[0], // Fallback to email prefix
+        inviteLink,
+      })
+
+      emailSent = true
+    } catch (error) {
+      emailError = error instanceof Error ? error.message : 'Failed to send email'
+    }
+
+    return {
+      success: true,
+      emailSent,
+      emailError,
+      message: emailSent ? 'Invitation resent successfully' : 'Failed to resend invitation email',
     }
   })
 

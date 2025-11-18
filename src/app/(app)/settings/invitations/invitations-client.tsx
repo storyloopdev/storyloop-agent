@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
@@ -21,6 +21,9 @@ import {
   SelectValue,
 } from '@/components/select'
 import { Badge } from '@/components/badge'
+import { Loader2, Mail, X, Copy, Clock, Link2, Trash2, CheckCircle, XCircle, History, MoreVertical } from 'lucide-react'
+import { Notification, notify } from '@/components/shared/notification'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,12 +31,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/dropdown-menu'
-import { Loader2, Mail, X, Copy, Clock, MoreVertical } from 'lucide-react'
-import { Notification, notify } from '@/components/shared/notification'
 import {
   inviteUser,
-  revokeInvitationAction
+  revokeInvitationAction,
+  resendInvitation,
+  listInvitations
 } from '@/app/(app)/organizations/actions'
+import { isHistoricalStatus } from '@/lib/types/invitation'
 
 interface Invitation {
   id: string
@@ -43,6 +47,8 @@ interface Invitation {
   createdAt: string
   expiresAt: string
   token?: string
+  acceptedAt?: string | null
+  acceptedBy?: string | null
 }
 
 interface InvitationsClientProps {
@@ -50,9 +56,9 @@ interface InvitationsClientProps {
 }
 
 /**
- * Format relative time until expiry
+ * Format relative time until expiry with more accurate calculation
  */
-function formatExpiryTime(expiresAt: string): { text: string; variant: 'default' | 'secondary' | 'destructive' } {
+function formatExpiryTime(expiresAt: string): { text: string; variant: 'default' | 'secondary' | 'destructive'; isExpired: boolean } {
   const now = new Date()
   const expiry = new Date(expiresAt)
   const diffMs = expiry.getTime() - now.getTime()
@@ -61,22 +67,22 @@ function formatExpiryTime(expiresAt: string): { text: string; variant: 'default'
   const diffMinutes = Math.floor(diffMs / (1000 * 60))
 
   if (diffMs < 0) {
-    return { text: 'Expired', variant: 'destructive' }
+    return { text: 'Expired', variant: 'destructive', isExpired: true }
   }
 
   if (diffDays > 1) {
-    return { text: `Expires in ${diffDays} days`, variant: 'default' }
+    return { text: `${diffDays} days`, variant: 'default', isExpired: false }
   }
   if (diffDays === 1) {
-    return { text: 'Expires tomorrow', variant: 'secondary' }
+    return { text: 'Tomorrow', variant: 'secondary', isExpired: false }
   }
   if (diffHours > 1) {
-    return { text: `Expires in ${diffHours} hours`, variant: 'secondary' }
+    return { text: `${diffHours} hours`, variant: 'secondary', isExpired: false }
   }
   if (diffMinutes > 0) {
-    return { text: `Expires in ${diffMinutes} minutes`, variant: 'destructive' }
+    return { text: `${diffMinutes} min`, variant: 'destructive', isExpired: false }
   }
-  return { text: 'Expiring soon', variant: 'destructive' }
+  return { text: 'Soon', variant: 'destructive', isExpired: false }
 }
 
 /**
@@ -100,14 +106,36 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function InvitationsClient({ initialInvitations }: InvitationsClientProps) {
   const [invitations, setInvitations] = useState(initialInvitations)
+  const [invitationHistory, setInvitationHistory] = useState<Invitation[]>([])
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'MEMBER' | 'ADMIN'>('MEMBER')
   const [isPending, startTransition] = useTransition()
   const [formError, setFormError] = useState<string | null>(null)
+  const [justCreatedToken, setJustCreatedToken] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState('pending')
+  const [historyLoaded, setHistoryLoaded] = useState(false)
+
+  // Load invitation history when switching to history tab
+  useEffect(() => {
+    if (activeTab === 'history' && !historyLoaded) {
+      startTransition(async () => {
+        const result = await listInvitations({ status: 'ALL' })
+        if (result?.data) {
+          // History is everything except PENDING invitations
+          const history = result.data.invitations.filter(
+            inv => isHistoricalStatus(inv.status as any)
+          )
+          setInvitationHistory(history)
+          setHistoryLoaded(true)
+        }
+      })
+    }
+  }, [activeTab, historyLoaded])
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
+    setJustCreatedToken(null)
 
     // Client-side validation
     const trimmedEmail = inviteEmail.trim()
@@ -153,13 +181,18 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
           setInviteEmail('')
           setFormError(null)
 
+          // Show the invitation link immediately
+          if (result.data.invitation.token) {
+            setJustCreatedToken(result.data.invitation.token)
+          }
+
           // Show appropriate success message based on email status
           if (result.data.emailSent) {
-            notify.success(`Invitation email sent to ${trimmedEmail}`, 'toast')
+            notify.success(`Invitation sent to ${trimmedEmail}`, 'toast')
           } else if (result.data.emailError) {
-            notify.warning(`Invitation created but email failed to send: ${result.data.emailError}. Copy the link below to share manually.`, 'toast')
+            notify.warning(`Invitation created but email failed to send. Copy the link below to share manually.`, 'toast')
           } else {
-            notify.success(`Invitation created for ${trimmedEmail}. Copy the link below to share.`, 'toast')
+            notify.success(`Invitation created. Copy the link below to share with ${trimmedEmail}.`, 'toast')
           }
         }
       }
@@ -178,6 +211,25 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
       if (result?.data) {
         setInvitations(prev => prev.filter(inv => inv.id !== invitationId))
         notify.success(`Invitation for ${email} revoked`, 'toast')
+      }
+    })
+  }
+
+  const handleResendInvitation = async (invitationId: string, email: string) => {
+    startTransition(async () => {
+      const result = await resendInvitation({ invitationId })
+
+      if (result?.serverError) {
+        notify.error(result.serverError, 'toast')
+        return
+      }
+
+      if (result?.data) {
+        if (result.data.emailSent) {
+          notify.success(`Invitation resent to ${email}`, 'toast')
+        } else {
+          notify.warning(`Failed to send email to ${email}. ${result.data.emailError || 'Please try again.'}`, 'toast')
+        }
       }
     })
   }
@@ -269,10 +321,51 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
                 <Button type="submit" disabled={isPending} className="w-full h-9">
                   {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   <Mail className="mr-2 h-4 w-4" />
-                  Send invitation
+                  Create invitation
                 </Button>
               </div>
             </form>
+
+            {/* Show invitation link immediately after creation */}
+            {justCreatedToken && (
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                <div className="flex items-start gap-3">
+                  <Link2 className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-blue-900 mb-1">
+                      Invitation link ready
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <code className="text-xs bg-white px-2 py-1 rounded border border-blue-200 text-blue-800 truncate flex-1">
+                        {window.location.origin}/invitations/{justCreatedToken}
+                      </code>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleCopyLink(justCreatedToken, '')}
+                        className="flex-shrink-0 h-7 text-xs"
+                      >
+                        <Copy className="h-3 w-3 mr-1" />
+                        Copy
+                      </Button>
+                    </div>
+                    <p className="text-xs text-blue-700 mt-2">
+                      Share this link with the invitee. It expires in 7 days.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setJustCreatedToken(null)}
+                    className="flex-shrink-0 h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -304,14 +397,13 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
                       <TableHead className="h-11 font-semibold text-neutral-700">Role</TableHead>
                       <TableHead className="h-11 font-semibold text-neutral-700">Status</TableHead>
                       <TableHead className="h-11 font-semibold text-neutral-700">Expires</TableHead>
-                      <TableHead className="h-11 font-semibold text-neutral-700 w-[100px] text-right">Actions</TableHead>
+                      <TableHead className="h-11 font-semibold text-neutral-700 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {invitations.map((invitation) => {
                       const expiryInfo = formatExpiryTime(invitation.expiresAt)
-                      const isExpired = new Date(invitation.expiresAt) < new Date()
-                      
+
                       return (
                         <TableRow key={invitation.id} className="border-b border-neutral-100 hover:bg-neutral-50/50 transition-colors">
                           <TableCell className="py-3 font-medium text-neutral-900">{invitation.email}</TableCell>
@@ -321,69 +413,72 @@ export function InvitationsClient({ initialInvitations }: InvitationsClientProps
                             </Badge>
                           </TableCell>
                           <TableCell className="py-3">
-                            <Badge 
-                              variant={isExpired ? 'solid' : 'default'}
+                            <Badge
+                              variant={expiryInfo.isExpired ? 'solid' : 'default'}
                               className="capitalize font-normal"
                             >
-                              {isExpired ? 'Expired' : invitation.status.toLowerCase()}
+                              {expiryInfo.isExpired ? 'Expired' : invitation.status.toLowerCase()}
                             </Badge>
                           </TableCell>
                           <TableCell className="py-3">
                             <div className="flex items-center gap-1.5">
                               <Clock className="h-3.5 w-3.5 text-neutral-400" />
-                              <span className={`text-sm font-medium ${
-                                expiryInfo.variant === 'destructive' 
-                                  ? 'text-red-600' 
+                              <span className={`text-sm ${
+                                expiryInfo.variant === 'destructive'
+                                  ? 'text-red-600 font-medium'
                                   : expiryInfo.variant === 'secondary'
-                                  ? 'text-amber-600'
+                                  ? 'text-amber-600 font-medium'
                                   : 'text-neutral-600'
                               }`}>
                                 {expiryInfo.text}
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell className="py-3 text-right">
-                            <DropdownMenu modal={false}>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={isPending}
-                                  className="h-8 w-8 p-0 hover:bg-neutral-100"
-                                  aria-label={`Actions for ${invitation.email}`}
-                                >
-                                  <MoreVertical className="h-4 w-4 text-neutral-600" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent 
-                                align="end" 
-                                className="min-w-[180px]"
-                                sideOffset={4}
-                              >
-                                {invitation.token && (
-                                  <>
-                                    <DropdownMenuItem
-                                      onClick={() => handleCopyLink(invitation.token!, invitation.email)}
-                                      disabled={isPending}
-                                      className="cursor-pointer"
-                                    >
-                                      <Copy className="h-4 w-4 mr-2" />
-                                      Copy invitation link
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                  </>
-                                )}
-                                <DropdownMenuItem
-                                  variant="destructive"
-                                  onClick={() => handleRevokeInvitation(invitation.id, invitation.email)}
-                                  disabled={isPending}
-                                  className="cursor-pointer"
-                                >
-                                  <X className="h-4 w-4 mr-2" />
-                                  Revoke invitation
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                          <TableCell className="py-3">
+                            <div className="flex items-center justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={isPending}
+                                    className="h-8 w-8 p-0"
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                    <span className="sr-only">Open menu</span>
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48">
+                                  {invitation.token && !expiryInfo.isExpired && (
+                                    <>
+                                      <DropdownMenuItem
+                                        onClick={() => handleResendInvitation(invitation.id, invitation.email)}
+                                        disabled={isPending}
+                                      >
+                                        <Mail className="mr-2 h-4 w-4" />
+                                        Resend email
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        onClick={() => handleCopyLink(invitation.token!, invitation.email)}
+                                        disabled={isPending}
+                                      >
+                                        <Copy className="mr-2 h-4 w-4" />
+                                        Copy link
+                                      </DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                    </>
+                                  )}
+                                  <DropdownMenuItem
+                                    onClick={() => handleRevokeInvitation(invitation.id, invitation.email)}
+                                    disabled={isPending}
+                                    className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Revoke invitation
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </TableCell>
                         </TableRow>
                       )

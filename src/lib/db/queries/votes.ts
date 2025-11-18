@@ -1,4 +1,3 @@
-// @ts-nocheck - Supabase type inference issue with insert/update operations
 import { createSupabaseServerClient, createSupabaseAdminClient } from '../supabase'
 import type { Database } from '../database.types'
 

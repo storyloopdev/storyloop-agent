@@ -47,13 +47,13 @@ export class SyncService {
 
     try {
       const config = await getAdoConfiguration(organizationId)
-      if (!config) {
+      if (!config || !config.id) {
         return { success: false, error: 'Configuration not found' }
       }
 
       const patToken = decrypt(config.patToken)
 
-      const run = await startSyncRun(organizationId)
+      const run = await startSyncRun(organizationId, config.id, SYNC_SCOPE_DESCRIPTION)
       runId = run.id
 
       const workItems = await fetchWorkItemsFromADO({
@@ -131,7 +131,12 @@ export class SyncService {
       }
 
       if (runId) {
-        await completeSyncRun(runId, workItems.length)
+        await completeSyncRun(runId, {
+          fetched: workItems.length,
+          imported,
+          updated,
+          skipped: 0
+        })
       }
 
       return {
@@ -173,8 +178,8 @@ export class SyncService {
     const latest = await getLatestSyncRun(organizationId)
 
     return {
-      lastSyncAt: latest?.completed_at ?? config.lastSync ?? null,
-      lastSyncItemCount: latest?.items_synced ?? config.itemCount ?? 0,
+      lastSyncAt: latest?.finished_at ?? config.lastSync ?? null,
+      lastSyncItemCount: latest?.fetched ?? config.itemCount ?? 0,
       scope: SYNC_SCOPE_DESCRIPTION,
       status: latest?.status ?? null,
     }
@@ -192,16 +197,14 @@ export class SyncService {
       id: run.id,
       status: run.status,
       scope: SYNC_SCOPE_DESCRIPTION,
-      fetched: run.items_synced,
-      imported: 0, // Not tracked in simplified schema
-      updated: 0, // Not tracked in simplified schema
-      skipped: 0, // Not tracked in simplified schema
+      fetched: run.fetched,
+      imported: run.imported,
+      updated: run.updated,
+      skipped: run.skipped,
       error: run.error,
-      startedAt: run.started_at ?? run.created_at,
-      finishedAt: run.completed_at,
-      durationMs: run.started_at && run.completed_at
-        ? new Date(run.completed_at).getTime() - new Date(run.started_at).getTime()
-        : null,
+      startedAt: run.started_at,
+      finishedAt: run.finished_at,
+      durationMs: run.duration_ms,
     }))
   }
 }

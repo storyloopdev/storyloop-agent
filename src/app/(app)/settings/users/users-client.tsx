@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, useOptimistic } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
 import { Button } from '@/components/button'
@@ -19,9 +19,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/select'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/dropdown-menu'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/sheet'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/dialog'
 import { Badge } from '@/components/badge'
-import { Alert, AlertDescription } from '@/components/alert'
-import { AlertCircle, UserX } from 'lucide-react'
+import { MoreVertical, UserX, User as UserIcon, AlertTriangle } from 'lucide-react'
+import { notify } from '@/components/shared/notification'
 import {
   updateMemberRoleAction,
   removeMemberAction,
@@ -43,42 +66,78 @@ interface UsersClientProps {
 }
 
 export function UsersClient({ initialMembers, currentUserId, currentUserRole }: UsersClientProps) {
-  const [members, setMembers] = useState(initialMembers)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [selectedMember, setSelectedMember] = useState<Member | null>(null)
+  const [memberToDelete, setMemberToDelete] = useState<Member | null>(null)
+  const [selectedRole, setSelectedRole] = useState<'MEMBER' | 'ADMIN'>('MEMBER')
   const router = useRouter()
 
-  const handleUpdateRole = async (userId: string, newRole: 'MEMBER' | 'ADMIN') => {
-    setError(null)
-    setSuccess(null)
+  // Use useOptimistic for automatic optimistic updates
+  const [optimisticMembers, updateOptimisticMembers] = useOptimistic(
+    initialMembers,
+    (state, { userId, role }: { userId: string; role: 'MEMBER' | 'ADMIN' }) => {
+      return state.map(m => m.userId === userId ? { ...m, role } : m)
+    }
+  )
+
+  const handleOpenRoleSheet = (member: Member) => {
+    setSelectedMember(member)
+    setSelectedRole(member.role === 'OWNER' ? 'ADMIN' : member.role as 'MEMBER' | 'ADMIN')
+    setSheetOpen(true)
+  }
+
+  const handleSaveRole = async () => {
+    if (!selectedMember) return
 
     startTransition(async () => {
       try {
-        await updateMemberRoleAction({ userId, role: newRole })
-        setSuccess('Member role updated')
+        // Optimistically update UI
+        updateOptimisticMembers({ userId: selectedMember.userId, role: selectedRole })
+
+        const result = await updateMemberRoleAction({
+          userId: selectedMember.userId,
+          role: selectedRole
+        })
+
+        if (result?.serverError) {
+          notify.error(result.serverError)
+          return
+        }
+
+        notify.success(`${selectedMember.name}'s role updated to ${selectedRole === 'ADMIN' ? 'Admin' : 'Member'}`)
+        setSheetOpen(false)
         router.refresh()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update role')
+        notify.error(err instanceof Error ? err.message : 'Failed to update role')
       }
     })
   }
 
-  const handleRemoveMember = async (userId: string) => {
-    if (!confirm('Are you sure you want to remove this member?')) {
-      return
-    }
+  const handleOpenDeleteDialog = (member: Member) => {
+    setMemberToDelete(member)
+    setDeleteDialogOpen(true)
+  }
 
-    setError(null)
-    setSuccess(null)
+  const handleConfirmDelete = async () => {
+    if (!memberToDelete) return
 
     startTransition(async () => {
       try {
-        await removeMemberAction({ userId })
-        setSuccess('Member removed')
+        const result = await removeMemberAction({ userId: memberToDelete.userId })
+
+        if (result?.serverError) {
+          notify.error(result.serverError)
+          return
+        }
+
+        notify.success(`${memberToDelete.name} removed from organization`)
+        setDeleteDialogOpen(false)
+        setMemberToDelete(null)
         router.refresh()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to remove member')
+        notify.error(err instanceof Error ? err.message : 'Failed to remove member')
       }
     })
   }
@@ -91,19 +150,6 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
           Manage organization members and their roles
         </p>
       </div>
-
-      {error && (
-        <Alert variant="destructive" role="alert" aria-live="polite">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert role="status" aria-live="polite">
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
 
       <Card>
         <CardHeader>
@@ -120,97 +166,192 @@ export function UsersClient({ initialMembers, currentUserId, currentUserRole }: 
                 <TableHead scope="col">Email</TableHead>
                 <TableHead scope="col">Role</TableHead>
                 <TableHead scope="col">Joined</TableHead>
-                <TableHead scope="col" className="w-[100px]">Actions</TableHead>
+                <TableHead scope="col" className="w-[50px]">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.map((member) => (
-                <TableRow key={member.userId}>
-                  <TableCell className="font-medium">{member.name}</TableCell>
-                  <TableCell>{member.email}</TableCell>
-                  <TableCell>
-                    {(() => {
-                      const isCurrentUser = member.userId === currentUserId
-                      const canChangeRole = 
-                        !isCurrentUser && // Can't change your own role
-                        !OrgPermissions.isOwner(member.role) && // Can't change owner roles
-                        (
-                          OrgPermissions.isOwner(currentUserRole) || // Owner can change ADMIN and MEMBER
-                          (OrgPermissions.isAdmin(currentUserRole) && member.role === 'MEMBER') // Admin can change MEMBER
-                        )
+              {optimisticMembers.map((member) => {
+                const isCurrentUser = member.userId === currentUserId
+                const isOwner = OrgPermissions.isOwner(member.role)
+                const canChangeRole =
+                  !isCurrentUser &&
+                  !isOwner &&
+                  (
+                    OrgPermissions.isOwner(currentUserRole) ||
+                    (OrgPermissions.isAdmin(currentUserRole) && member.role === 'MEMBER')
+                  )
+                const canRemove =
+                  !isCurrentUser &&
+                  !isOwner &&
+                  (
+                    OrgPermissions.isOwner(currentUserRole) ||
+                    (OrgPermissions.isAdmin(currentUserRole) && member.role === 'MEMBER')
+                  )
 
-                      if (!canChangeRole) {
-                        return (
-                          <Badge variant={OrgPermissions.isOwner(member.role) ? 'default' : 'outline'}>
-                            {OrgPermissions.isOwner(member.role) ? 'Owner' : 
-                             member.role === 'ADMIN' ? 'Admin' : 'Member'}
-                          </Badge>
-                        )
-                      }
-
-                      return (
-                        <Select
-                          value={member.role}
-                          onValueChange={(value) =>
-                            handleUpdateRole(member.userId, value as 'MEMBER' | 'ADMIN')
-                          }
-                          disabled={isPending}
-                          aria-label={`Role for ${member.name}`}
-                        >
-                          <SelectTrigger className="w-[120px]" aria-label={`Change role for ${member.name}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="MEMBER">Member</SelectItem>
-                            {OrgPermissions.isOwner(currentUserRole) && (
-                              <SelectItem value="ADMIN">Admin</SelectItem>
+                return (
+                  <TableRow key={member.userId}>
+                    <TableCell className="font-medium">{member.name}</TableCell>
+                    <TableCell>{member.email}</TableCell>
+                    <TableCell>
+                      <Badge variant={isOwner ? 'default' : 'outline'}>
+                        {isOwner ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {new Date(member.joinedAt).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                    </TableCell>
+                    <TableCell>
+                      {(canChangeRole || canRemove) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={isPending}
+                              className="h-8 w-8 p-0"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                              <span className="sr-only">Open menu for {member.name}</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-56">
+                            {canChangeRole && (
+                              <DropdownMenuItem
+                                onClick={() => handleOpenRoleSheet(member)}
+                                disabled={isPending}
+                              >
+                                <UserIcon className="h-4 w-4" />
+                                Change access level
+                              </DropdownMenuItem>
                             )}
-                          </SelectContent>
-                        </Select>
-                      )
-                    })()}
-                  </TableCell>
-                  <TableCell>
-                    {new Date(member.joinedAt).toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </TableCell>
-                  <TableCell>
-                    {(() => {
-                      const isCurrentUser = member.userId === currentUserId
-                      const canRemove = 
-                        !isCurrentUser && // Can't remove yourself
-                        !OrgPermissions.isOwner(member.role) && // Can't remove owners
-                        (
-                          OrgPermissions.isOwner(currentUserRole) || // Owner can remove ADMIN and MEMBER
-                          (OrgPermissions.isAdmin(currentUserRole) && member.role === 'MEMBER') // Admin can remove MEMBER
-                        )
-
-                      if (!canRemove) {
-                        return null
-                      }
-
-                      return (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveMember(member.userId)}
-                          disabled={isPending}
-                          aria-label={`Remove ${member.name} from organization`}
-                        >
-                          <UserX className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      )
-                    })()}
-                  </TableCell>
-                </TableRow>
-              ))}
+                            {canRemove && (
+                              <>
+                                {canChangeRole && <DropdownMenuSeparator />}
+                                <DropdownMenuItem
+                                  onClick={() => handleOpenDeleteDialog(member)}
+                                  disabled={isPending}
+                                >
+                                  <UserX className="h-4 w-4" />
+                                  Remove from organization
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      {/* Change Access Level Sheet */}
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Change access level</SheetTitle>
+            <SheetDescription>
+              Update the role for this member
+            </SheetDescription>
+          </SheetHeader>
+
+          {selectedMember && (
+            <div className="flex-1 space-y-6 py-6">
+              {/* User Info */}
+              <div className="space-y-1">
+                <div className="text-sm font-medium text-neutral-900">
+                  {selectedMember.name}
+                </div>
+                <div className="text-sm text-neutral-500">
+                  {selectedMember.email}
+                </div>
+              </div>
+
+              {/* Role Selection */}
+              <div className="space-y-3">
+                <label htmlFor="role-select" className="text-sm font-medium text-neutral-900">
+                  Access level
+                </label>
+                <Select value={selectedRole} onValueChange={(value) => setSelectedRole(value as 'MEMBER' | 'ADMIN')}>
+                  <SelectTrigger id="role-select" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MEMBER">Member</SelectItem>
+                    {OrgPermissions.isOwner(currentUserRole) && (
+                      <SelectItem value="ADMIN">Admin</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-neutral-500">
+                  {selectedRole === 'ADMIN'
+                    ? 'Admins can manage members, invitations, and organization settings.'
+                    : 'Members have basic access to the organization.'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <SheetFooter>
+            <Button
+              variant="outline"
+              onClick={() => setSheetOpen(false)}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveRole}
+              disabled={isPending || !selectedMember}
+            >
+              {isPending ? 'Saving...' : 'Save changes'}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                <AlertTriangle className="h-5 w-5 text-red-600" />
+              </div>
+              <DialogTitle>Remove member</DialogTitle>
+            </div>
+            <DialogDescription className="pt-3">
+              Are you sure you want to remove <strong>{memberToDelete?.name}</strong> from this organization?
+              They will lose access to all organization resources immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={isPending}
+            >
+              {isPending ? 'Removing...' : 'Remove member'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -116,11 +116,15 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html {
-    scrollbar-gutter: stable;
-  }
   body {
     @apply bg-background text-foreground antialiased;
+    min-height: 100vh;
+  }
+  /* Prevent Radix UI from manipulating body overflow and padding */
+  body[data-scroll-locked] {
+    overflow: visible !important;
+    padding-right: 0 !important;
+    margin-right: 0 !important;
   }
   /* Ensure all links and buttons show pointer cursor */
   a, button {

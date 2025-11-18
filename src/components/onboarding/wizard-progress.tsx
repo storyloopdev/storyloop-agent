@@ -1,5 +1,3 @@
-'use client'
-
 import { Check } from 'lucide-react'
 import { cn } from '@shared/utils'
 import type { SetupStep } from '@/lib/onboarding/types'

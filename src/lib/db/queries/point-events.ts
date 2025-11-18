@@ -1,11 +1,11 @@
-// @ts-nocheck - Supabase type inference issue with insert/update operations
 import { createSupabaseServerClient, createSupabaseAdminClient } from '../supabase'
 import type { Database} from '../database.types'
 
 type PointEvent = Database['public']['Tables']['point_events']['Row']
 type PointEventInsert = Database['public']['Tables']['point_events']['Insert']
+type Json = Database['public']['Tables']['point_events']['Row']['metadata']
 
-export type PointEventType = 'VOTE' | 'QUALITY_VOTE' | 'CONSENSUS' | 'STREAK'
+export type PointEventType = 'CLARITY_VOTE' | 'SUGGESTION_APPROVED' | 'FIRST_APPROVAL'
 
 /**
  * Award points to a user (organization-scoped)
@@ -16,7 +16,7 @@ export async function awardPoints(
     pointValue: number
     eventType: PointEventType
     sourceCandidateId?: string
-    metadata?: any
+    metadata?: Json
   },
   organizationId: string
 ): Promise<PointEvent> {

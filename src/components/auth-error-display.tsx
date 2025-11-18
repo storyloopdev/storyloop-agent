@@ -78,6 +78,16 @@ const ERROR_CONFIG: Record<string, ErrorConfig> = {
     textColor: 'text-neutral-900',
     iconColor: 'text-red-700',
   },
+  oauth_config_error: {
+    title: 'OAuth configuration error',
+    description: 'There is a configuration issue with the OAuth provider. Please contact the administrator or try a different sign-in method.',
+    variant: 'error',
+    icon: <AlertTriangle className="h-4 w-4" />,
+    bgColor: 'bg-red-50/50',
+    borderColor: 'border-red-200',
+    textColor: 'text-neutral-900',
+    iconColor: 'text-red-700',
+  },
 }
 
 export function AuthErrorDisplay() {

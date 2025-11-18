@@ -14,8 +14,13 @@
     "worker:dev": "tsx src/worker/job-worker.ts",
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --project-id ycvmakzkilfroayphxqf --schema public > src/lib/db/database.types.ts",
+    "db:types:local": "supabase gen types typescript --local --schema public > src/lib/db/database.types.ts",
     "lint": "eslint",
-    "test": "vitest"
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest --watch"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",
@@ -48,12 +53,17 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5.1.1",
     "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.0.1",
+    "jsdom": "^27.2.0",
     "pg": "^8.16.3",
     "supabase": "^2.58.5",
     "tailwindcss": "^4",

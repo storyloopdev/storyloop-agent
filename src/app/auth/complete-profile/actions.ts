@@ -43,6 +43,14 @@ export const completeProfile = authAction
       throw new Error(`Failed to update profile: ${error.message}`)
     }
 
-    return { success: true }
+    // Check if user has organization memberships (for redirect logic)
+    const { listUserOrganizations } = await import('@/lib/db/queries/organizations')
+    const userOrgs = await listUserOrganizations(ctx.userId)
+    const hasOrganization = userOrgs.length > 0
+
+    return {
+      success: true,
+      hasOrganization,
+    }
   })
 
