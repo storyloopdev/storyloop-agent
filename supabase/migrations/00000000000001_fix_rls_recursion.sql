@@ -86,6 +86,84 @@ COMMENT ON FUNCTION is_workspace_owner(TEXT) IS
 'Returns true if the current authenticated user is an OWNER of the specified workspace. Uses SECURITY DEFINER with postgres owner to bypass RLS.';
 
 -- ============================================================================
+-- FIX TRIGGER FUNCTION FOR WORKSPACE CREATION
+-- ============================================================================
+-- The create_workspace_for_first_user trigger also needs to bypass RLS
+-- when inserting into workspace_members
+
+DROP FUNCTION IF EXISTS create_workspace_for_first_user() CASCADE;
+
+CREATE OR REPLACE FUNCTION create_workspace_for_first_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  workspace_count INTEGER;
+  new_workspace_id TEXT;
+  user_name TEXT;
+BEGIN
+  -- Check if this is the first user overall
+  SELECT COUNT(*) INTO workspace_count FROM workspaces;
+
+  IF workspace_count = 0 THEN
+    -- Extract name from user metadata
+    user_name := COALESCE(
+      NEW.raw_user_meta_data->>'name',
+      NEW.raw_user_meta_data->>'full_name',
+      split_part(NEW.email, '@', 1)
+    );
+
+    -- Create workspace
+    INSERT INTO workspaces (
+      name,
+      slug,
+      created_by
+    ) VALUES (
+      user_name || '''s Workspace',
+      'default',
+      NEW.id
+    ) RETURNING id INTO new_workspace_id;
+
+    -- Add user as owner
+    INSERT INTO workspace_members (
+      workspace_id,
+      user_id,
+      role
+    ) VALUES (
+      new_workspace_id,
+      NEW.id,
+      'OWNER'
+    );
+
+    -- Update user metadata with ADMIN role and current workspace
+    UPDATE auth.users
+    SET raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object(
+      'role', 'ADMIN',
+      'current_workspace_id', new_workspace_id
+    )
+    WHERE id = NEW.id;
+
+    RAISE NOTICE 'Auto-created workspace % for first user %', new_workspace_id, NEW.email;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+ALTER FUNCTION create_workspace_for_first_user() OWNER TO postgres;
+
+-- Recreate the trigger
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION create_workspace_for_first_user();
+
+COMMENT ON FUNCTION create_workspace_for_first_user() IS
+'Automatically creates a workspace and makes the user an owner if they are the first user in the system. Uses SECURITY DEFINER with postgres owner to bypass RLS.';
+
+-- ============================================================================
 -- RECREATE RLS POLICIES (dropped by CASCADE)
 -- ============================================================================
 
