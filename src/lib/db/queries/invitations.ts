@@ -52,7 +52,7 @@ export async function createInvitation(
   })
 
   const { data: invitation, error } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .insert({
       workspace_id: data.workspaceId,
       email: normalizedEmail,
@@ -81,7 +81,7 @@ export async function findInvitationByToken(token: string): Promise<Invitation |
   logger.debug('Finding invitation by token', { token: token.substring(0, 8) + '...' })
 
   const { data, error } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .select('*')
     .eq('token', token)
     .single()
@@ -113,7 +113,7 @@ export async function findPendingInvitationsByEmail(email: string): Promise<Invi
   logger.debug('Finding pending invitations by email', { email })
 
   const { data, error } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .select('*')
     .eq('email', email.toLowerCase())
     .eq('status', InvitationStatus.PENDING)
@@ -143,7 +143,7 @@ export async function listInvitationsByWorkspace(
   const supabase = createSupabaseAdminClient()
 
   let query = supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .select('*')
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
@@ -174,7 +174,7 @@ export async function acceptInvitation(token: string, userId: string): Promise<I
   logger.debug('Accepting invitation', { token: token.substring(0, 8) + '...', userId: userId.substring(0, 8) + '...' })
 
   const { data: invitation, error } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .update({
       status: InvitationStatus.ACCEPTED,
       accepted_at: new Date().toISOString(),
@@ -204,7 +204,7 @@ export async function revokeInvitation(invitationId: string, workspaceId: string
   logger.debug('Revoking invitation', { invitationId, workspaceId })
 
   const { error } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .delete()
     .eq('id', invitationId)
     .eq('workspace_id', workspaceId)
@@ -226,7 +226,7 @@ export async function isInvitationValid(token: string): Promise<boolean> {
 
   // First, mark any expired invitations with this token
   const { error: updateError } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .update({ status: InvitationStatus.EXPIRED, updated_at: new Date().toISOString() })
     .eq('token', token)
     .eq('status', InvitationStatus.PENDING)
@@ -264,7 +264,7 @@ export async function markExpiredInvitations(): Promise<number> {
   logger.debug('Marking expired invitations')
 
   const { data, error } = await supabase
-    .from('invitations')
+    .from('workspace_invitations')
     .update({ status: InvitationStatus.EXPIRED })
     .eq('status', InvitationStatus.PENDING)
     .lt('expires_at', new Date().toISOString())

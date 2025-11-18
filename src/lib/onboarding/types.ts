@@ -29,12 +29,6 @@ export interface SetupStep {
   skippable?: boolean
   /** Layout variant for this step (defaults to 'wide') */
   layout?: StepLayout
-  /**
-   * Whether this step should be included in setup completion validation
-   * Set to false for UI-only steps (e.g., completion/success pages) that don't represent actual configuration
-   * Defaults to true
-   */
-  includeInSetupValidation?: boolean
 }
 
 /**

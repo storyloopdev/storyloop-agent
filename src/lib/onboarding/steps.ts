@@ -12,7 +12,6 @@ import type { SetupStep } from './types'
 import { ADOConnectionStep } from '@/components/onboarding/steps/ado-connection-step'
 import { MetadataStep } from '@/components/onboarding/steps/metadata-step'
 import { ClarityStep } from '@/components/onboarding/steps/clarity-step'
-import { CompletionStep } from '@/components/onboarding/steps/completion-step'
 
 // Import validation functions
 import { setupService } from '@shared/services/setup.service'
@@ -69,13 +68,6 @@ async function validateClarity(workspaceId: string): Promise<boolean> {
   return await setupService.hasClarityConfiguration(workspaceId)
 }
 
-/**
- * Validate completion step (always returns false - never "pre-completed")
- * This ensures the completion step always shows when dependencies are met
- */
-async function validateCompletion(_workspaceId: string): Promise<boolean> {
-  return false
-}
 
 /**
  * Register all default steps
@@ -141,21 +133,12 @@ export function registerDefaultSteps(): void {
     skippable: true,
   })
 
-  // Step 6: Completion (required for wizard flow, but excluded from isSetupComplete check)
-  registerStep({
-    id: 'completion',
-    title: 'Complete',
-    description: 'Setup complete',
-    required: true, // Required in wizard flow to always show this step
-    component: CompletionStep,
-    validate: validateCompletion, // Always returns false so it's never "pre-completed"
-    dependencies: ['profile', 'workspace', 'ado-connection'], // Only required steps as dependencies
-    includeInSetupValidation: false, // UI-only step - not a configuration requirement
-  })
+  // Note: Completion is NOT a step - it's a terminal UI state shown by the wizard
+  // When getNextStepId() returns null, the wizard renders the CompletionStep component
 
   logger.debug('Setup steps registered', {
-    stepCount: 6,
-    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'clarity', 'completion']
+    stepCount: 5,
+    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'clarity']
   })
 }
 

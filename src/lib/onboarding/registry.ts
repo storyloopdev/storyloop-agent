@@ -96,17 +96,8 @@ class SetupStepRegistry {
     const orderedSteps = this.getOrderedSteps()
     const completedSet = new Set(completedStepIds)
 
-    // CRITICAL FIX: Special handling for completion step
-    // The completion step should ONLY be shown after all other steps are complete or skipped
-    // This ensures optional steps (metadata, clarity) are offered before completion
-
-    // Find first incomplete step (excluding completion)
+    // Find first incomplete step with satisfied dependencies
     for (const step of orderedSteps) {
-      // Skip the completion step in this pass
-      if (step.id === 'completion') {
-        continue
-      }
-
       if (!completedSet.has(step.id)) {
         // Check if dependencies are met
         if (!step.dependencies || step.dependencies.every((depId) => completedSet.has(depId))) {
@@ -115,16 +106,7 @@ class SetupStepRegistry {
       }
     }
 
-    // All non-completion steps are complete or skipped
-    // Now check if completion step should be shown
-    const completionStep = this.get('completion')
-    if (completionStep && !completedSet.has('completion')) {
-      // Check if its dependencies are met (required steps)
-      if (!completionStep.dependencies || completionStep.dependencies.every((depId) => completedSet.has(depId))) {
-        return 'completion'
-      }
-    }
-
+    // All steps complete - return null to signal completion
     return null
   }
 

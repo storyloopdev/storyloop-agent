@@ -31,7 +31,7 @@ export type Database = {
           type: Database["public"]["Enums"]["agent_type"]
           updated_at: string
           worker_id: string
-          workspace_id: string
+          workspace_id: string | null
         }
         Insert: {
           avg_processing_ms?: number | null
@@ -49,7 +49,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["agent_type"]
           updated_at?: string
           worker_id: string
-          workspace_id: string
+          workspace_id?: string | null
         }
         Update: {
           avg_processing_ms?: number | null
@@ -67,7 +67,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["agent_type"]
           updated_at?: string
           worker_id?: string
-          workspace_id?: string
+          workspace_id?: string | null
         }
         Relationships: [
           {
@@ -95,7 +95,7 @@ export type Database = {
           type: Database["public"]["Enums"]["background_job_type"]
           unique_key: string | null
           updated_at: string
-          workspace_id: string
+          workspace_id: string | null
         }
         Insert: {
           attempts?: number
@@ -112,7 +112,7 @@ export type Database = {
           type: Database["public"]["Enums"]["background_job_type"]
           unique_key?: string | null
           updated_at?: string
-          workspace_id: string
+          workspace_id?: string | null
         }
         Update: {
           attempts?: number
@@ -129,7 +129,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["background_job_type"]
           unique_key?: string | null
           updated_at?: string
-          workspace_id?: string
+          workspace_id?: string | null
         }
         Relationships: [
           {
@@ -154,7 +154,7 @@ export type Database = {
           context: Json | null
           created_at: string
           description: string
-          field: Database["public"]["Enums"]["field"]
+          field: Database["public"]["Enums"]["field_type"]
           id: string
           kind: Database["public"]["Enums"]["candidate_kind"]
           slug: string
@@ -176,7 +176,7 @@ export type Database = {
           context?: Json | null
           created_at?: string
           description: string
-          field: Database["public"]["Enums"]["field"]
+          field: Database["public"]["Enums"]["field_type"]
           id?: string
           kind?: Database["public"]["Enums"]["candidate_kind"]
           slug: string
@@ -198,7 +198,7 @@ export type Database = {
           context?: Json | null
           created_at?: string
           description?: string
-          field?: Database["public"]["Enums"]["field"]
+          field?: Database["public"]["Enums"]["field_type"]
           id?: string
           kind?: Database["public"]["Enums"]["candidate_kind"]
           slug?: string
@@ -218,62 +218,6 @@ export type Database = {
           },
           {
             foreignKeyName: "candidates_workspace_id_fkey"
-            columns: ["workspace_id"]
-            isOneToOne: false
-            referencedRelation: "workspaces"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      invitations: {
-        Row: {
-          accepted_at: string | null
-          accepted_by: string | null
-          created_at: string
-          email: string
-          expires_at: string
-          id: string
-          invited_at: string
-          invited_by: string
-          role: Database["public"]["Enums"]["workspace_role"]
-          status: Database["public"]["Enums"]["invitation_status"]
-          token: string
-          updated_at: string
-          workspace_id: string
-        }
-        Insert: {
-          accepted_at?: string | null
-          accepted_by?: string | null
-          created_at?: string
-          email: string
-          expires_at: string
-          id?: string
-          invited_at?: string
-          invited_by: string
-          role?: Database["public"]["Enums"]["workspace_role"]
-          status?: Database["public"]["Enums"]["invitation_status"]
-          token: string
-          updated_at?: string
-          workspace_id: string
-        }
-        Update: {
-          accepted_at?: string | null
-          accepted_by?: string | null
-          created_at?: string
-          email?: string
-          expires_at?: string
-          id?: string
-          invited_at?: string
-          invited_by?: string
-          role?: Database["public"]["Enums"]["workspace_role"]
-          status?: Database["public"]["Enums"]["invitation_status"]
-          token?: string
-          updated_at?: string
-          workspace_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invitations_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -379,7 +323,6 @@ export type Database = {
       }
       sync_runs: {
         Row: {
-          configuration_id: string
           details: Json | null
           duration_ms: number | null
           error: string | null
@@ -395,7 +338,6 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
-          configuration_id: string
           details?: Json | null
           duration_ms?: number | null
           error?: string | null
@@ -411,7 +353,6 @@ export type Database = {
           workspace_id: string
         }
         Update: {
-          configuration_id?: string
           details?: Json | null
           duration_ms?: number | null
           error?: string | null
@@ -471,6 +412,62 @@ export type Database = {
           },
           {
             foreignKeyName: "votes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_at: string
+          invited_by: string
+          role: Database["public"]["Enums"]["workspace_role"]
+          status: Database["public"]["Enums"]["invitation_status"]
+          token: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          invited_at?: string
+          invited_by: string
+          role?: Database["public"]["Enums"]["workspace_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_at?: string
+          invited_by?: string
+          role?: Database["public"]["Enums"]["workspace_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_invitations_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -606,15 +603,11 @@ export type Database = {
     }
     Functions: {
       cleanup_expired_invitations: { Args: never; Returns: number }
-      get_user_org_ids: {
+      get_user_workspace_ids: {
         Args: never
         Returns: {
-          organization_id: string
+          workspace_id: string
         }[]
-      }
-      get_user_workspace_role: {
-        Args: { p_user_id: string; p_workspace_id: string }
-        Returns: Database["public"]["Enums"]["workspace_role"]
       }
       get_valid_invitation: {
         Args: { token_param: string }
@@ -627,22 +620,16 @@ export type Database = {
           id: string
           invited_at: string
           invited_by: string
-          organization_id: string
           role: Database["public"]["Enums"]["workspace_role"]
           status: Database["public"]["Enums"]["invitation_status"]
           token: string
           updated_at: string
+          workspace_id: string
         }[]
       }
       is_admin: { Args: never; Returns: boolean }
-      is_org_admin: { Args: { org_id: string }; Returns: boolean }
-      is_org_owner: { Args: { org_id: string }; Returns: boolean }
-      is_workspace_member: {
-        Args: { p_user_id: string; p_workspace_id: string }
-        Returns: boolean
-      }
-      mark_expired_invitations: { Args: never; Returns: undefined }
-      user_organizations: { Args: never; Returns: string[] }
+      is_workspace_admin: { Args: { ws_id: string }; Returns: boolean }
+      is_workspace_owner: { Args: { ws_id: string }; Returns: boolean }
     }
     Enums: {
       agent_status: "IDLE" | "PROCESSING" | "OFFLINE"
@@ -654,7 +641,7 @@ export type Database = {
         | "CONSENSUS_EVALUATION"
       candidate_kind: "ADO_WORK_ITEM" | "AI_SUGGESTION" | "APPROVED_SUGGESTION"
       candidate_status: "PENDING" | "ACCEPTED" | "NEEDS_REVISION"
-      field: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
+      field_type: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
       invitation_status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"
       point_event_type:
         | "CLARITY_VOTE"
@@ -801,7 +788,7 @@ export const Constants = {
       ],
       candidate_kind: ["ADO_WORK_ITEM", "AI_SUGGESTION", "APPROVED_SUGGESTION"],
       candidate_status: ["PENDING", "ACCEPTED", "NEEDS_REVISION"],
-      field: ["TITLE", "DESCRIPTION", "ACCEPTANCE_CRITERIA"],
+      field_type: ["TITLE", "DESCRIPTION", "ACCEPTANCE_CRITERIA"],
       invitation_status: ["PENDING", "ACCEPTED", "EXPIRED", "CANCELLED"],
       point_event_type: [
         "CLARITY_VOTE",

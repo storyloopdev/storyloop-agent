@@ -50,13 +50,9 @@ export async function getSetupStatus(workspaceId: string): Promise<SetupStatus> 
  *
  * Uses the step registry to validate all required steps.
  * This ensures we follow the DRY principle and respect step dependencies.
- *
- * Only validates steps where includeInSetupValidation !== false.
- * This excludes UI-only steps (e.g., completion page) that don't represent actual configuration.
  */
 export async function isSetupComplete(workspaceId: string): Promise<boolean> {
   const requiredSteps = setupStepRegistry.getRequiredSteps()
-    .filter(step => step.includeInSetupValidation !== false)
 
   logger.debug('Checking setup completion', {
     workspaceId: workspaceId.substring(0, 8) + '...',

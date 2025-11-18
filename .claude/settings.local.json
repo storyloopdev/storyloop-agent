@@ -29,7 +29,8 @@
       "Bash(file:*)",
       "Bash(git rev-parse:*)",
       "Bash(npm run type-check:*)",
-      "Bash(node scripts/apply-rls-fix.js:*)"
+      "Bash(node scripts/apply-rls-fix.js:*)",
+      "Bash(npm run db:types:*)"
     ],
     "deny": [],
     "ask": []

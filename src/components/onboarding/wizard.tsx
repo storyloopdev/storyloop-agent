@@ -206,6 +206,23 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
     }
   }
 
+  // If currentStepId is null, all steps are complete - show completion UI
+  if (currentStepId === null) {
+    const { CompletionStep } = require('@/components/onboarding/steps/completion-step')
+    return (
+      <div className="w-full max-w-lg mx-auto">
+        {/* Simple progress indicator showing 100% */}
+        <SimpleProgressIndicator
+          currentStep={steps.length + 1}
+          totalSteps={steps.length + 1}
+          stepLabels={[...steps.map((s) => s.title), 'Complete']}
+        />
+        <CompletionStep onComplete={onComplete} />
+      </div>
+    )
+  }
+
+  // If currentStep doesn't exist (shouldn't happen), show loading
   if (!currentStep) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">

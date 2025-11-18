@@ -14,7 +14,6 @@ import { WorkspaceStep } from '@/components/onboarding/steps/workspace-step'
 import { ADOConnectionStep } from '@/components/onboarding/steps/ado-connection-step'
 import { MetadataStep } from '@/components/onboarding/steps/metadata-step'
 import { ClarityStep } from '@/components/onboarding/steps/clarity-step'
-import { CompletionStep } from '@/components/onboarding/steps/completion-step'
 
 /**
  * Stub validation function
@@ -88,15 +87,6 @@ export function registerDefaultStepsClient(): void {
     layout: 'narrow',
   })
 
-  // Step 6: Completion (required - acts as final step)
-  registerStep({
-    id: 'completion',
-    title: 'Complete',
-    description: 'Setup complete',
-    required: true,
-    component: CompletionStep,
-    validate: noValidation,
-    dependencies: ['profile', 'workspace', 'ado-connection'], // Only required steps as dependencies
-    layout: 'narrow',
-  })
+  // Note: Completion is NOT a step - it's a terminal UI state shown by the wizard
+  // When getNextStepId() returns null, the wizard renders the CompletionStep component
 }
