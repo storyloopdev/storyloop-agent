@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '../supabase'
+import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
 import type { ClarityReport } from '@shared/types'
 

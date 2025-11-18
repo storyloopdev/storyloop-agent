@@ -1,5 +1,5 @@
 import { findCandidateById, updateCandidate, createCandidate } from '@/lib/db/queries/candidates'
-import { createSupabaseAdminClient } from '@/lib/db/supabase'
+import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import { buildSuggestionFields, buildSuggestionSlug } from '@shared/suggestions/suggestion-builder'
 import { fetchWorkItemById } from '@shared/ado/fetch-by-id'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'

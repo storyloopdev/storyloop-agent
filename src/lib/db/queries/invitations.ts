@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient } from '../supabase'
+import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import { createLogger } from '@/lib/logger'
 import {
   InvitationStatus,

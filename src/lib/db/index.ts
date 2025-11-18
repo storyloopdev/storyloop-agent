@@ -4,7 +4,7 @@
  */
 
 // Client creators
-export { createSupabaseServerClient, createSupabaseAdminClient } from './supabase'
+export { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 
 // Database types
 export type { Database } from './database.types'

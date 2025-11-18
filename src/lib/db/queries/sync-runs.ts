@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient } from '../supabase'
+import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 
 type SyncRun = Database['public']['Tables']['sync_runs']['Row']

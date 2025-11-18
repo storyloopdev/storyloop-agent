@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient } from '../supabase'
+import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 import { AGENT_DEFAULT_CONCURRENCY } from '@/lib/constants'
 

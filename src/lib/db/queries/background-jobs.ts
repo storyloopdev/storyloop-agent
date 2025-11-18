@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient} from '../supabase'
+import { createSupabaseAdminClient} from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
 import type { SuggestionJobPayload } from '@shared/jobs/suggestion.service'
 import type { AdoSyncJobPayload } from '@shared/jobs/ado-sync.service'

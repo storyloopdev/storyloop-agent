@@ -20,6 +20,12 @@ import {
   updateHeartbeat,
   getAgentConfig,
 } from '@/lib/db/queries/agents'
+import {
+  claimNextJob,
+  completeJob,
+  failJob,
+  releaseStaleJobs as releaseStaleJobsQuery,
+} from '@/lib/db/queries/background-jobs'
 
 import { OpenAIRateLimiter } from './rate-limiter'
 
@@ -327,18 +333,7 @@ export async function processJob(job: ClaimedJob, context: JobContext) {
 
   try {
     await handler(job, context)
-
-    // TODO: Convert to Supabase query
-    // await db.backgroundJob.update({
-    //   where: { id: job.id },
-    //   data: {
-    //     status: BackgroundJobStatus.COMPLETED,
-    //     processedAt: new Date(),
-    //     lockedAt: null,
-    //     lockedBy: null,
-    //     updatedAt: new Date(),
-    //   },
-    // })
+    await completeJob(job.id)
 
     const durationMs = Date.now() - startedAt
     context.logger('info', `Job completed`, { durationMs })
@@ -406,113 +401,60 @@ function createConsensusHandler(): JobHandler {
 }
 
 export async function claimJobs(count: number): Promise<ClaimedJob[]> {
-  // TODO: Convert to Supabase query - for now return empty to get build working
-  return []
+  const claimed: ClaimedJob[] = []
 
-  // const now = new Date()
-  // try {
-  //   // Use parameterized ANY() for type filtering (safer than string concatenation)
-  //   const jobs = await db.$queryRaw<ClaimedJob[]>`
-  //     WITH candidates AS (
-  //       SELECT id FROM "BackgroundJob"
-  //       WHERE status = ${BackgroundJobStatus.PENDING}::"BackgroundJobStatus"
-  //         AND "runAt" <= ${now}
-  //         AND type = ANY(${WORKER_TYPES}::"BackgroundJobType"[])
-  //         AND attempts < "maxAttempts"
-  //       ORDER BY "runAt" ASC
-  //       LIMIT ${count}
-  //       FOR UPDATE SKIP LOCKED
-  //     )
-  //     UPDATE "BackgroundJob"
-  //     SET
-  //       status = ${BackgroundJobStatus.RUNNING}::"BackgroundJobStatus",
-  //       "lockedAt" = ${now},
-  //       "lockedBy" = ${WORKER_ID},
-  //       attempts = attempts + 1,
-  //       "updatedAt" = ${now}
-  //     WHERE id IN (SELECT id FROM candidates)
-  //     RETURNING id, type, payload, attempts, "maxAttempts", "lastError"
-  //   `
-  //   return jobs
-  // } catch (error) {
-  //   baseLogger('error', 'Failed to claim jobs', { error: serializeError(error) })
-  //   return []
-  // }
+  try {
+    // Claim jobs one at a time (Supabase doesn't support FOR UPDATE SKIP LOCKED in bulk)
+    for (let i = 0; i < count; i++) {
+      const job = await claimNextJob(WORKER_ID, WORKER_TYPES)
+      if (!job) break // No more jobs available
+
+      claimed.push({
+        id: job.id,
+        type: job.type,
+        payload: job.payload,
+        attempts: job.attempts,
+        maxAttempts: job.max_attempts,
+        lastError: job.last_error,
+      })
+    }
+    return claimed
+  } catch (error) {
+    baseLogger('error', 'Failed to claim jobs', { error: serializeError(error) })
+    return claimed // Return whatever we managed to claim
+  }
 }
 
 async function releaseStaleJobs() {
-  // TODO: Convert to Supabase query
-  return
-
-  // const lockTimeout = Number(LOCK_TIMEOUT_MS)
-  // const staleThreshold = new Date(Date.now() - lockTimeout)
-  // try {
-  //   const released = await db.backgroundJob.updateMany({
-  //     where: {
-  //       status: BackgroundJobStatus.RUNNING,
-  //       lockedAt: { lt: staleThreshold },
-  //     },
-  //     data: {
-  //       status: BackgroundJobStatus.PENDING,
-  //       lockedAt: null,
-  //       lockedBy: null,
-  //       lastError: 'Job lock expired (worker may have crashed)',
-  //       updatedAt: new Date(),
-  //     },
-  //   })
-  //   if (released.count > 0) {
-  //     baseLogger('warn', `Released ${released.count} stale job(s)`)
-  //   }
-  // } catch (error) {
-  //   baseLogger('error', 'Failed to release stale jobs', { error: serializeError(error) })
-  // }
+  try {
+    const released = await releaseStaleJobsQuery(Number(LOCK_TIMEOUT_MS))
+    if (released > 0) {
+      baseLogger('warn', `Released ${released} stale job(s)`)
+    }
+  } catch (error) {
+    baseLogger('error', 'Failed to release stale jobs', { error: serializeError(error) })
+  }
 }
 
 export async function handleJobError(job: ClaimedJob, error: unknown, context: JobContext) {
   const errorMessage = error instanceof Error ? error.message : 'Unknown error'
   context.logger('error', `Job failed`, { error: errorMessage })
 
-  // TODO: Convert to Supabase queries
-  // const maxAttempts = job.maxAttempts || MAX_RETRIES
-  // const shouldRetry = job.attempts < maxAttempts
-  // if (shouldRetry) {
-  //   // Exponential backoff with jitter to reduce thundering herd
-  //   const base = 1000
-  //   const cap = 60_000
-  //   const pow = Math.min(cap, base * Math.pow(2, job.attempts - 1))
-  //   const jitter = Math.floor(Math.random() * 0.2 * pow)
-  //   const delayMs = pow + jitter
-  //   const retryAt = new Date(Date.now() + delayMs)
-  //   await db.backgroundJob.update({
-  //     where: { id: job.id },
-  //     data: {
-  //       status: BackgroundJobStatus.PENDING,
-  //       lastError: errorMessage,
-  //       runAt: retryAt,
-  //       lockedAt: null,
-  //       lockedBy: null,
-  //       updatedAt: new Date(),
-  //     },
-  //   })
-  //   context.logger('info', 'Job scheduled for retry', {
-  //     attempts: job.attempts + 1,
-  //     maxAttempts,
-  //     retryAt: retryAt.toISOString(),
-  //   })
-  // } else {
-  //   await db.backgroundJob.update({
-  //     where: { id: job.id },
-  //     data: {
-  //       status: BackgroundJobStatus.FAILED,
-  //       lastError: errorMessage,
-  //       processedAt: new Date(),
-  //       lockedAt: null,
-  //       lockedBy: null,
-  //       updatedAt: new Date(),
-  //     },
-  //   })
-  //   context.logger('error', 'Job permanently failed', { attempts: job.attempts })
-  // }
+  const maxAttempts = job.maxAttempts || MAX_RETRIES
+  const shouldRetry = job.attempts < maxAttempts
+
+  if (shouldRetry) {
+    // Note: Retry logic with exponential backoff is handled by failJob() query helper
+    context.logger('info', 'Job scheduled for retry', {
+      attempts: job.attempts + 1,
+      maxAttempts,
+    })
+  } else {
+    context.logger('error', 'Job permanently failed', { attempts: job.attempts })
+  }
+
+  // failJob handles both retry and permanent failure cases
+  await failJob(job.id, errorMessage)
 }
 
 function setupGracefulShutdown(
@@ -547,8 +489,7 @@ function setupGracefulShutdown(
       baseLogger('info', 'Health check server closed')
     })
 
-    // TODO: No disconnect needed for Supabase
-    // await db.$disconnect()
+    // No disconnect needed for Supabase (handles connection pooling automatically)
     process.exit(0)
   }
 

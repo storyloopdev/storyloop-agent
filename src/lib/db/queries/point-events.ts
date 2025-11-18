@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '../supabase'
+import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database} from '../database.types'
 
 type PointEvent = Database['public']['Tables']['point_events']['Row']

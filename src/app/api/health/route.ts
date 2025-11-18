@@ -7,7 +7,7 @@
 
 import { NextResponse } from 'next/server'
 import { validateStartupConfiguration } from '@/lib/startup-validation'
-import { createSupabaseAdminClient } from '@/lib/db/supabase'
+import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import { sharedEnv } from '@shared/env'
 
 export const dynamic = 'force-dynamic'
