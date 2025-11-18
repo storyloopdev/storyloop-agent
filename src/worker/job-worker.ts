@@ -82,6 +82,7 @@ const AGENT_TYPE = (WORKER_TYPES[0] === 'ADO_SYNC'
 let isShuttingDown = false
 let isProcessing = false
 let isEnabled = true
+let desiredConcurrency = 1 // Dynamic concurrency controlled by admin UI
 
 const rateLimiter = new OpenAIRateLimiter({
   maxTokensPerMinute: OPENAI_MAX_TOKENS_PER_MINUTE,
@@ -197,7 +198,7 @@ async function sendHeartbeat() {
 }
 
 /**
- * Poll for configuration changes (enabled status)
+ * Poll for configuration changes (enabled status and concurrency)
  */
 async function pollConfig() {
   try {
@@ -207,12 +208,23 @@ async function pollConfig() {
       return
     }
 
+    // Check for enabled status changes
     if (agent.enabled !== isEnabled) {
       const previousState = isEnabled
       isEnabled = agent.enabled
       baseLogger('info', `Agent ${isEnabled ? 'enabled' : 'disabled'}`, {
         previous: previousState,
         current: isEnabled,
+      })
+    }
+
+    // Check for concurrency changes
+    if (agent.desiredConcurrency !== desiredConcurrency) {
+      const previousConcurrency = desiredConcurrency
+      desiredConcurrency = agent.desiredConcurrency
+      baseLogger('info', `Concurrency updated`, {
+        previous: previousConcurrency,
+        current: desiredConcurrency,
       })
     }
   } catch (error) {
@@ -292,13 +304,14 @@ async function processNextBatch() {
     return
   }
 
-  const jobs = await claimJobs(1)
+  const jobs = await claimJobs(desiredConcurrency)
   if (jobs.length === 0) {
     return
   }
 
-  const job = jobs[0]
-  baseLogger('info', `Claimed job ${job.id}`)
+  baseLogger('info', `Claimed ${jobs.length} job(s)`, {
+    jobIds: jobs.map(j => j.id),
+  })
 
   const context: JobContext = {
     workerId: WORKER_ID,
@@ -306,12 +319,27 @@ async function processNextBatch() {
     logger: baseLogger,
   }
 
-  const jobLogger: SuggestionJobLogger = (level, message, meta) =>
-    context.logger(level, message, { ...(meta ?? {}), jobId: job.id })
-
   isProcessing = true
   try {
-    await processJob(job, { ...context, logger: jobLogger })
+    // Process jobs in parallel using Promise.allSettled
+    // This ensures all jobs complete even if one fails
+    const results = await Promise.allSettled(
+      jobs.map(async (job) => {
+        const jobLogger: SuggestionJobLogger = (level, message, meta) =>
+          context.logger(level, message, { ...(meta ?? {}), jobId: job.id })
+
+        await processJob(job, { ...context, logger: jobLogger })
+      })
+    )
+
+    // Log any rejected promises
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        baseLogger('error', `Job ${jobs[index].id} failed during parallel execution`, {
+          error: result.reason,
+        })
+      }
+    })
   } catch (error) {
     throw error
   } finally {
