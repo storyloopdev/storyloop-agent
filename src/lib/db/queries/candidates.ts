@@ -59,6 +59,35 @@ export async function findCandidateByAdoId(
 }
 
 /**
+ * Find candidate by ADO work item ID and field type (workspace-scoped)
+ * Used for metadata-only sync where we create one candidate per field
+ */
+export async function findCandidateByAdoIdAndField(
+  adoWorkItemId: string | number,
+  field: FieldType,
+  workspaceId: string
+): Promise<Candidate | null> {
+  const supabase = createSupabaseAdminClient()
+
+  const adoIdString = typeof adoWorkItemId === 'number' ? String(adoWorkItemId) : adoWorkItemId
+
+  const { data, error } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('ado_work_item_id', adoIdString)
+    .eq('field', field)
+    .eq('workspace_id', workspaceId)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // Not found
+    throw new Error(`Failed to find candidate by ADO ID and field: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
  * Create a new candidate (workspace-scoped)
  */
 export async function createCandidate(

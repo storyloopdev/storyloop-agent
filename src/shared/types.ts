@@ -30,9 +30,10 @@ export interface Candidate {
   id: string
   slug: string
   field: Field
-  title: string
-  description: string
-  acceptanceCriteria: string
+  // Text fields are optional for ADO_WORK_ITEM (fetched on-demand), required for AI_SUGGESTION
+  title: string | null
+  description: string | null
+  acceptanceCriteria: string | null
   context?: CandidateContext
   clarityScore?: number
   clarityHash?: string | null
@@ -41,6 +42,10 @@ export interface Candidate {
   kind: CandidateKind
   sourceCandidateId?: string | null
   approvalCount?: number
+  // ADO change tracking fields (populated for ADO_WORK_ITEM kind)
+  adoWorkItemId?: string | null
+  adoChangedDate?: string | null
+  adoCreatedDate?: string | null
 }
 
 export interface ReviewCandidate extends Candidate {
