@@ -10,6 +10,15 @@ export interface AgentTask {
   priority: number
 }
 
+export interface VersionInfo {
+  recommended_version: string
+  download_url: string
+  checksum_sha256: string
+  release_notes: string | null
+  is_required: boolean
+  should_update: boolean
+}
+
 export interface AgentConfigResponse {
   poll_interval_ms: number
   heartbeat_interval_ms: number
@@ -21,6 +30,7 @@ export interface AgentConfigResponse {
     max_openai_tokens_per_hour: number
   }
   version: string
+  version_info?: VersionInfo | null
 }
 
 export interface SignalPayload {

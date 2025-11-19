@@ -2,6 +2,7 @@ import type { AgentConfig } from '../config'
 import { BackendApiClient, type AgentTask, type AgentConfigResponse } from '../api/BackendApiClient'
 import { TaskExecutor } from './TaskExecutor'
 import { HealthCheckServer } from './HealthCheckServer'
+import { VersionChecker } from '../version/VersionChecker'
 import { logger } from '../utils/logger'
 
 /**
@@ -12,6 +13,7 @@ export class AgentRuntime {
   private apiClient: BackendApiClient
   private taskExecutor: TaskExecutor
   private healthCheckServer: HealthCheckServer
+  private versionChecker: VersionChecker
 
   private isRunning: boolean = false
   private isShuttingDown: boolean = false
@@ -28,6 +30,7 @@ export class AgentRuntime {
     this.apiClient = new BackendApiClient(config)
     this.taskExecutor = new TaskExecutor(config, this.apiClient)
     this.healthCheckServer = new HealthCheckServer(config)
+    this.versionChecker = new VersionChecker(config)
   }
 
   /**
@@ -148,6 +151,9 @@ export class AgentRuntime {
       maxConcurrentTasks: config.max_concurrent_tasks,
     })
 
+    // Check for version updates
+    this.versionChecker.checkVersion(config.version_info)
+
     // Update local intervals if changed
     this.updateIntervals(config)
   }
@@ -222,6 +228,7 @@ export class AgentRuntime {
       await this.apiClient.sendSignal({
         type: 'heartbeat',
         payload: {
+          version: this.versionChecker.getCurrentVersion(),
           activeTasks: this.activeTasks.size,
           maxConcurrentTasks: this.config.maxConcurrentTasks,
           uptime: process.uptime(),

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateAgent } from '@/lib/db/queries/agent-keys'
 import { recordAgentSignals } from '@/lib/db/queries/agent-signals'
+import { updateAgentVersion } from '@/lib/db/queries/agent-versions'
 import type { SignalRequest } from '@/lib/db/types/agent.types'
 
 /**
@@ -83,6 +84,12 @@ export async function POST(request: NextRequest) {
       authResult.agent_id,
       body.signals
     )
+
+    // Update agent version if provided in heartbeat payload
+    const heartbeatSignal = body.signals.find(s => s.type === 'heartbeat')
+    if (heartbeatSignal?.payload?.version) {
+      await updateAgentVersion(authResult.agent_id, heartbeatSignal.payload.version)
+    }
 
     return NextResponse.json({
       success: true,
