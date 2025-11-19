@@ -1,26 +1,31 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
-import { agentManagementService } from '@shared/services/agent-management.service'
-
-import AgentsTab from './agents-tab'
+import { getCurrentWorkspaceId } from '@/lib/workspace/context'
+import { agentManagementService } from '@/lib/services/agent-management.service'
+import AgentDashboard from './AgentDashboard'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AgentsSettingsPage() {
+export default async function AgentsPage() {
   await requireWorkspaceAdmin()
+  const workspaceId = await getCurrentWorkspaceId()
 
-  const stats = await agentManagementService.getDashboardStats()
+  if (!workspaceId) {
+    throw new Error('No workspace selected')
+  }
+
+  const dashboard = await agentManagementService.getAgentDashboard(workspaceId)
 
   return (
     <section>
       <div className="w-full space-y-8">
         <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
+          <h1 className="text-xl font-semibold text-neutral-900">Workspace Agent</h1>
           <p className="text-sm text-neutral-500">
-            Monitor and control background worker agents that process queued jobs.
+            Manage your workspace&apos;s background agent for Azure DevOps synchronization and AI-powered suggestions.
           </p>
         </header>
 
-        <AgentsTab stats={stats} />
+        <AgentDashboard initialData={dashboard} />
       </div>
     </section>
   )
