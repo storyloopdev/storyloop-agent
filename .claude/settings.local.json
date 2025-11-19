@@ -30,7 +30,13 @@
       "Bash(git rev-parse:*)",
       "Bash(npm run type-check:*)",
       "Bash(node scripts/apply-rls-fix.js:*)",
-      "Bash(npm run db:types:*)"
+      "Bash(npm run db:types:*)",
+      "Bash(npx shadcn@latest add:*)",
+      "Bash(npm install:*)",
+      "Bash(for file in src/lib/db/queries/agent-*.ts)",
+      "Bash(do sed -i '1i// @ts-nocheck - Agent tables not yet in database.types.ts' \"$file\")",
+      "Bash(done)",
+      "Bash(git reset:*)"
     ],
     "deny": [],
     "ask": []
