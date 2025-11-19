@@ -49,6 +49,10 @@ interface AgentDashboardProps {
       last_activity: string | null
     }
     recentTasks: any[]
+    versionInfo: {
+      currentVersion: string | null
+      recommendedVersion: any | null
+    }
   }
 }
 
@@ -218,7 +222,21 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-5">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Version</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-medium font-mono">
+                  {initialData.versionInfo.currentVersion || 'Unknown'}
+                </p>
+                {initialData.versionInfo.recommendedVersion &&
+                  initialData.versionInfo.currentVersion !== initialData.versionInfo.recommendedVersion.version && (
+                    <Badge variant="secondary" className="text-xs">
+                      v{initialData.versionInfo.recommendedVersion.version} available
+                    </Badge>
+                  )}
+              </div>
+            </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Last Heartbeat</p>
               <p className="text-sm font-medium">

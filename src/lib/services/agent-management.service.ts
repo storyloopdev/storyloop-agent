@@ -36,6 +36,11 @@ import {
   createConsensusEvaluationTask,
 } from '@/lib/db/queries/agent-tasks'
 
+import {
+  getRecommendedVersion,
+  type VersionWithRollout,
+} from '@/lib/db/queries/agent-versions'
+
 import type {
   AgentKey,
   AgentTaskType,
@@ -138,17 +143,23 @@ export class AgentManagementService {
       last_activity: string | null
     }
     recentTasks: any[]
+    versionInfo: {
+      currentVersion: string | null
+      recommendedVersion: VersionWithRollout | null
+    }
   }> {
     const [
       agentStatus,
       taskStats,
       activitySummary,
       recentTasks,
+      recommendedVersion,
     ] = await Promise.all([
       this.getAgentStatus(workspaceId),
       getTaskStatistics(workspaceId),
       getAgentActivitySummary(workspaceId, 24),
       getRecentTasks(workspaceId, 10),
+      getRecommendedVersion(),
     ])
 
     return {
@@ -158,6 +169,10 @@ export class AgentManagementService {
       taskStats,
       activitySummary,
       recentTasks,
+      versionInfo: {
+        currentVersion: agentStatus.agent?.current_version || null,
+        recommendedVersion,
+      },
     }
   }
 
