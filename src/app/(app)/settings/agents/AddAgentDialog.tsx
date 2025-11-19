@@ -96,14 +96,6 @@ export default function AddAgentDialog({ open, onOpenChange }: AddAgentDialogPro
             </DialogHeader>
 
             <div className="space-y-4 py-4">
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Development Setup</AlertTitle>
-                <AlertDescription className="text-xs">
-                  Agent binaries are not yet published. You'll need to build and run the agent manually from the <code>agent/</code> directory.
-                </AlertDescription>
-              </Alert>
-
               <div className="space-y-2">
                 <Label htmlFor="name">Agent Name (optional)</Label>
                 <Input

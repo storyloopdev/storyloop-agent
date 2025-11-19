@@ -377,52 +377,48 @@ export class AgentManagementService {
     manual: string
   } {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+    const version = '1.0.0' // TODO: Get from database when version management is implemented
+    const repoOwner = 'r-wa' // TODO: Make this configurable
+    const repoName = 'adno'
 
     return {
-      shell: `# Agent installation coming soon
-# For now, agents must be built and run manually from the agent/ directory
-# See AGENT_DEPLOYMENT.md for details
+      shell: `# Download and install adno-agent for Linux/macOS
+# (Coming soon - Windows binary available now)
 
-API_KEY=${apiKey}
-API_URL=${apiUrl}`,
+wget https://github.com/${repoOwner}/${repoName}/releases/download/agent-v${version}/adno-agent-windows-x64.exe
+chmod +x adno-agent-windows-x64.exe
 
-      powershell: `# Agent installation coming soon
-# For now, agents must be built and run manually from the agent/ directory
-# See AGENT_DEPLOYMENT.md for details
+# Create .env file with your configuration
+# See Manual tab for full .env template`,
 
-$env:ADNO_API_KEY="${apiKey}"
-$env:ADNO_API_URL="${apiUrl}"`,
+      powershell: `# Download and install adno-agent for Windows
 
-      docker: `# Agent not yet published to container registry
-# Build and run manually:
-cd agent
-npm install
-npm run build
+# Download the agent binary
+Invoke-WebRequest -Uri "https://github.com/${repoOwner}/${repoName}/releases/download/agent-v${version}/adno-agent-windows-x64.exe" -OutFile "adno-agent.exe"
 
-# Then run with:
-docker build -t adno-agent .
-docker run -d \\
-  --name adno-agent \\
-  --restart unless-stopped \\
-  -e ADNO_API_KEY=${apiKey} \\
-  -e ADNO_API_URL=${apiUrl} \\
-  -e ADO_ORGANIZATION=\${ADO_ORGANIZATION} \\
-  -e ADO_PROJECT=\${ADO_PROJECT} \\
-  -e ADO_PAT_TOKEN=\${ADO_PAT_TOKEN} \\
-  -e AZURE_OPENAI_ENDPOINT=\${AZURE_OPENAI_ENDPOINT} \\
-  -e AZURE_OPENAI_API_KEY=\${AZURE_OPENAI_API_KEY} \\
-  -e AZURE_OPENAI_DEPLOYMENT=\${AZURE_OPENAI_DEPLOYMENT} \\
-  adno-agent`,
+# Verify checksum (optional but recommended)
+$expectedHash = (Invoke-WebRequest -Uri "https://github.com/${repoOwner}/${repoName}/releases/download/agent-v${version}/adno-agent-windows-x64.exe.sha256").Content.Split()[0]
+$actualHash = (Get-FileHash adno-agent.exe -Algorithm SHA256).Hash.ToLower()
+if ($actualHash -eq $expectedHash) {
+  Write-Host "✓ Checksum verified" -ForegroundColor Green
+} else {
+  Write-Host "✗ Checksum mismatch!" -ForegroundColor Red
+  exit 1
+}
 
-      manual: `# Manual Agent Setup (Development)
+# Create .env file (see Manual tab for full template)
+# Then run: .\\adno-agent.exe`,
 
-# 1. Build the agent
-cd agent
-npm install
-npm run build
+      docker: `# Docker support coming soon
+# For now, download the Windows binary from:
+# https://github.com/${repoOwner}/${repoName}/releases/tag/agent-v${version}`,
 
-# 2. Create .env file
-cat > .env <<'EOF'
+      manual: `# Windows Installation
+
+# 1. Download the agent binary
+# https://github.com/${repoOwner}/${repoName}/releases/download/agent-v${version}/adno-agent-windows-x64.exe
+
+# 2. Create a .env file in the same directory as the executable:
 ADNO_API_KEY=${apiKey}
 ADNO_API_URL=${apiUrl}
 
@@ -443,16 +439,17 @@ HEARTBEAT_INTERVAL_MS=60000
 MAX_CONCURRENT_TASKS=3
 LOG_LEVEL=info
 HEALTH_PORT=3001
-EOF
 
-# 3. Run the agent
-npm run start
+# 3. Run the agent:
+.\\adno-agent-windows-x64.exe
 
 # The agent will:
 # - Connect to ${apiUrl}
 # - Poll for tasks every 30 seconds
 # - Send heartbeats every 60 seconds
-# - Process ADO sync and clarity suggestion tasks`,
+# - Process ADO sync and clarity suggestion tasks
+
+# View releases: https://github.com/${repoOwner}/${repoName}/releases`,
     }
   }
 }
