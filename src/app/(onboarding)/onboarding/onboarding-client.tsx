@@ -24,8 +24,8 @@ export function OnboardingClient({ initialStepId, workspaceId, initialConfig }: 
   const handleComplete = () => {
     console.log('[OnboardingClient] handleComplete CALLED - redirecting to /review')
     // All onboarding steps complete - redirect to review
-    router.push('/review')
-    router.refresh()
+    // Use window.location for hard redirect to ensure page loads
+    window.location.href = '/review'
   }
 
   return (

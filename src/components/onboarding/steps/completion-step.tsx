@@ -11,9 +11,17 @@ export function CompletionStep({ onComplete }: SetupStepProps) {
 
   // Stabilize callback to prevent timer reset
   const handleComplete = useCallback(() => {
+    console.log('[CompletionStep] handleComplete called', {
+      isMounted: isMountedRef.current,
+      timestamp: new Date().toISOString(),
+    })
+
     // Only call onComplete if component is still mounted
     if (isMountedRef.current) {
+      console.log('[CompletionStep] Calling onComplete()')
       onComplete()
+    } else {
+      console.warn('[CompletionStep] Component unmounted, skipping onComplete()')
     }
   }, [onComplete])
 

@@ -108,25 +108,7 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
       return
     }
 
-    // CRITICAL FIX: Special handling for completion step
-    // When completion step calls onComplete, we're done with onboarding
-    if (currentStepId === 'completion') {
-      console.log('[Wizard] Completion step finished - clearing DB and redirecting')
-
-      // Clear onboarding step in database before redirect
-      try {
-        await updateOnboardingStep({ workspaceId, stepId: null })
-        console.log('[Wizard] Onboarding step cleared from DB')
-      } catch (error) {
-        console.error('[Wizard] Failed to clear onboarding step:', error)
-      }
-
-      // Call the parent onComplete to redirect to /review
-      onComplete()
-      return
-    }
-
-    // All other steps: mark as complete and move to next
+    // Mark current step as complete and move to next
     const newCompleted = completedStepIds.includes(currentStepId)
       ? completedStepIds
       : [...completedStepIds, currentStepId]
@@ -153,17 +135,22 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
         // TODO: Show error toast to user
       }
     } else {
-      // This shouldn't happen with our new navigation logic
-      // But if it does, complete onboarding
-      console.warn('[Wizard] Unexpected: No next step found after non-completion step')
+      // All steps complete - show completion UI
+      console.log('[Wizard] All steps complete - transitioning to completion UI')
 
+      // Try to clear DB state, but show completion UI regardless
+      // (User has genuinely completed all steps, DB is just for resume-ability)
       try {
         await updateOnboardingStep({ workspaceId, stepId: null })
+        console.log('[Wizard] Cleared onboarding step in DB')
       } catch (error) {
         console.error('[Wizard] Failed to clear onboarding step:', error)
+        // Non-critical: user can still proceed to completion
       }
 
-      onComplete()
+      // Always show completion UI when all steps are done
+      console.log('[Wizard] Setting currentStepId to null to show completion UI')
+      setCurrentStepId(null)
     }
   }
 
