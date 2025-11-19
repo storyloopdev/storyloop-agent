@@ -376,29 +376,83 @@ export class AgentManagementService {
     docker: string
     manual: string
   } {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+
     return {
-      shell: `curl -fsSL https://adno.dev/install.sh | bash -s -- --api-key ${apiKey}`,
-      powershell: `iwr https://adno.dev/install.ps1 -useb | iex -ApiKey ${apiKey}`,
-      docker: `docker run -d \\
+      shell: `# Agent installation coming soon
+# For now, agents must be built and run manually from the agent/ directory
+# See AGENT_DEPLOYMENT.md for details
+
+API_KEY=${apiKey}
+API_URL=${apiUrl}`,
+
+      powershell: `# Agent installation coming soon
+# For now, agents must be built and run manually from the agent/ directory
+# See AGENT_DEPLOYMENT.md for details
+
+$env:ADNO_API_KEY="${apiKey}"
+$env:ADNO_API_URL="${apiUrl}"`,
+
+      docker: `# Agent not yet published to container registry
+# Build and run manually:
+cd agent
+npm install
+npm run build
+
+# Then run with:
+docker build -t adno-agent .
+docker run -d \\
   --name adno-agent \\
   --restart unless-stopped \\
   -e ADNO_API_KEY=${apiKey} \\
-  -e ADNO_API_URL=https://app.adno.dev \\
+  -e ADNO_API_URL=${apiUrl} \\
+  -e ADO_ORGANIZATION=\${ADO_ORGANIZATION} \\
+  -e ADO_PROJECT=\${ADO_PROJECT} \\
   -e ADO_PAT_TOKEN=\${ADO_PAT_TOKEN} \\
-  -e CLARITY_API_KEY=\${CLARITY_API_KEY} \\
-  ghcr.io/adno/agent:latest`,
-      manual: `# Download agent binary
-curl -L https://github.com/adno/agent/releases/latest/download/adno-agent-linux-amd64 -o adno-agent
-chmod +x adno-agent
+  -e AZURE_OPENAI_ENDPOINT=\${AZURE_OPENAI_ENDPOINT} \\
+  -e AZURE_OPENAI_API_KEY=\${AZURE_OPENAI_API_KEY} \\
+  -e AZURE_OPENAI_DEPLOYMENT=\${AZURE_OPENAI_DEPLOYMENT} \\
+  adno-agent`,
 
-# Configure environment
-export ADNO_API_KEY=${apiKey}
-export ADNO_API_URL=https://app.adno.dev
-export ADO_PAT_TOKEN=your-ado-pat
-export CLARITY_API_KEY=your-azure-openai-key
+      manual: `# Manual Agent Setup (Development)
 
-# Run agent
-./adno-agent`,
+# 1. Build the agent
+cd agent
+npm install
+npm run build
+
+# 2. Create .env file
+cat > .env <<'EOF'
+ADNO_API_KEY=${apiKey}
+ADNO_API_URL=${apiUrl}
+
+# Azure DevOps Configuration
+ADO_ORGANIZATION=your-org
+ADO_PROJECT=YourProject
+ADO_PAT_TOKEN=your-ado-pat
+
+# Azure OpenAI Configuration
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+AZURE_OPENAI_API_KEY=your-openai-key
+AZURE_OPENAI_DEPLOYMENT=gpt-4
+AZURE_OPENAI_API_VERSION=2024-02-15-preview
+
+# Optional: Override defaults
+POLL_INTERVAL_MS=30000
+HEARTBEAT_INTERVAL_MS=60000
+MAX_CONCURRENT_TASKS=3
+LOG_LEVEL=info
+HEALTH_PORT=3001
+EOF
+
+# 3. Run the agent
+npm run start
+
+# The agent will:
+# - Connect to ${apiUrl}
+# - Poll for tasks every 30 seconds
+# - Send heartbeats every 60 seconds
+# - Process ADO sync and clarity suggestion tasks`,
     }
   }
 }

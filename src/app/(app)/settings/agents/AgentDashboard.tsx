@@ -138,26 +138,46 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
   if (initialData.status === 'not_installed') {
     return (
       <div className="space-y-6">
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>No Agent Installed</AlertTitle>
-          <AlertDescription>
-            Install an agent to enable background synchronization with Azure DevOps and AI-powered suggestions.
-          </AlertDescription>
-        </Alert>
-
         <Card>
           <CardHeader>
-            <CardTitle>Get Started</CardTitle>
-            <CardDescription>
-              Install an agent in your infrastructure to process background tasks
-            </CardDescription>
+            <div className="flex items-start justify-between">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2">
+                  <Circle className="h-5 w-5 text-muted-foreground" />
+                  No Agent Installed
+                </CardTitle>
+                <CardDescription className="max-w-2xl">
+                  Agents run in your infrastructure and handle background tasks like Azure DevOps synchronization and AI-powered clarity suggestions.
+                  They poll this backend every 30 seconds for work, keeping your credentials secure in your environment.
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent>
-            <Button onClick={() => setIsAddDialogOpen(true)}>
-              <Download className="mr-2 h-4 w-4" />
-              Install Agent
-            </Button>
+          <CardContent className="space-y-4">
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+              <h4 className="font-medium text-sm">What agents do:</h4>
+              <ul className="text-sm text-muted-foreground space-y-1.5 ml-4">
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                  <span>Sync work items from Azure DevOps (metadata only)</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                  <span>Generate AI clarity suggestions using your Azure OpenAI deployment</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                  <span>Calculate consensus on votes to determine next actions</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-2">
+              <Button onClick={() => setIsAddDialogOpen(true)} size="lg">
+                <Download className="mr-2 h-4 w-4" />
+                Set Up Agent
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

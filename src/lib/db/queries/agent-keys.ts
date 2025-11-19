@@ -82,14 +82,21 @@ export async function registerAgent(
   }
 
   // Create default config for the workspace if it doesn't exist
-  await supabase
+  // Check if config already exists
+  const { data: existingConfig } = await supabase
     .from('agent_configs' as any)
-    .insert({
-      workspace_id: request.workspace_id,
-      updated_by: userId,
-    })
-    .onConflict('workspace_id')
-    .ignore()
+    .select('id')
+    .eq('workspace_id', request.workspace_id)
+    .single()
+
+  if (!existingConfig) {
+    await supabase
+      .from('agent_configs' as any)
+      .insert({
+        workspace_id: request.workspace_id,
+        updated_by: userId,
+      })
+  }
 
   // Generate installation command
   const installCommand = `curl -fsSL https://adno.dev/install.sh | bash -s -- --api-key ${apiKey}`
