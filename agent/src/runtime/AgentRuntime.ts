@@ -51,7 +51,7 @@ export class AgentRuntime {
         type: 'agent_starting',
         message: 'Agent starting up',
         payload: {
-          version: '1.0.0',
+          version: process.env.npm_package_version || '1.0.0',
           nodeVersion: process.version,
           platform: process.platform,
         },

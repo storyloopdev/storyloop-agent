@@ -120,7 +120,7 @@ export class HealthCheckServer {
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({
       name: 'adno-agent',
-      version: '1.0.0',
+      version: process.env.npm_package_version || '1.0.0',
       endpoints: {
         health: '/health',
       },

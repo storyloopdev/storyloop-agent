@@ -12,6 +12,10 @@
     "dev": "tsx src/index.ts",
     "type-check": "tsc --noEmit"
   },
+  "pkg": {
+    "targets": ["node20-linux-x64", "node20-linux-arm64", "node20-macos-x64", "node20-macos-arm64", "node20-win-x64"],
+    "outputPath": "dist"
+  },
   "keywords": ["adno", "agent", "background-worker"],
   "author": "adno",
   "license": "MIT",
