@@ -41,7 +41,7 @@ jobs:
 
       - name: Package with pkg
         working-directory: ./agent
-        run: pkg . --targets node20-win-x64 --output adno-agent-windows-x64.exe
+        run: pkg . --targets node18-win-x64 --output adno-agent-windows-x64.exe
 
       - name: Generate checksum
         working-directory: ./agent
