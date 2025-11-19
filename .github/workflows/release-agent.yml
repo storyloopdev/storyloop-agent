@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'agent-v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., 1.0.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -110,9 +116,14 @@ jobs:
       - name: List binaries
         run: ls -R ./binaries
 
-      - name: Extract version from tag
+      - name: Extract version from tag or input
         id: version
-        run: echo "version=${GITHUB_REF#refs/tags/agent-v}" >> $GITHUB_OUTPUT
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "version=${GITHUB_REF#refs/tags/agent-v}" >> $GITHUB_OUTPUT
+          fi
 
       - name: Create Release Notes
         id: release_notes
