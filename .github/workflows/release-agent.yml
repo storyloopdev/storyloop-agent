@@ -16,26 +16,8 @@ permissions:
 
 jobs:
   build:
-    name: Build Agent Binaries
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - os: linux
-            arch: x64
-            target: node20-linux-x64
-          - os: linux
-            arch: arm64
-            target: node20-linux-arm64
-          - os: darwin
-            arch: x64
-            target: node20-macos-x64
-          - os: darwin
-            arch: arm64
-            target: node20-macos-arm64
-          - os: win
-            arch: x64
-            target: node20-win-x64
+    name: Build Windows Agent Binary
+    runs-on: windows-latest
 
     steps:
       - name: Checkout
@@ -45,8 +27,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: agent/package-lock.json
 
       - name: Install dependencies
         working-directory: ./agent
@@ -61,42 +41,21 @@ jobs:
 
       - name: Package with pkg
         working-directory: ./agent
-        run: |
-          pkg . --targets ${{ matrix.target }} --output adno-agent-${{ matrix.os }}-${{ matrix.arch }}
+        run: pkg . --targets node20-win-x64 --output adno-agent-windows-x64.exe
 
-      - name: Rename Windows binary
-        if: matrix.os == 'win'
-        working-directory: ./agent
-        run: mv adno-agent-win-${{ matrix.arch }} adno-agent-windows-${{ matrix.arch }}.exe
-
-      - name: Rename macOS binary
-        if: matrix.os == 'darwin'
-        working-directory: ./agent
-        run: mv adno-agent-darwin-${{ matrix.arch }} adno-agent-macos-${{ matrix.arch }}
-
-      - name: Rename Linux binary
-        if: matrix.os == 'linux'
-        working-directory: ./agent
-        run: mv adno-agent-linux-${{ matrix.arch }} adno-agent-linux-${{ matrix.arch }}
-
-      - name: Generate checksums
+      - name: Generate checksum
         working-directory: ./agent
         run: |
-          if [ "${{ matrix.os }}" = "win" ]; then
-            sha256sum adno-agent-windows-${{ matrix.arch }}.exe > adno-agent-windows-${{ matrix.arch }}.exe.sha256
-          elif [ "${{ matrix.os }}" = "darwin" ]; then
-            sha256sum adno-agent-macos-${{ matrix.arch }} > adno-agent-macos-${{ matrix.arch }}.sha256
-          else
-            sha256sum adno-agent-linux-${{ matrix.arch }} > adno-agent-linux-${{ matrix.arch }}.sha256
-          fi
+          $hash = (Get-FileHash -Path adno-agent-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  adno-agent-windows-x64.exe" | Out-File -FilePath adno-agent-windows-x64.exe.sha256 -Encoding ASCII
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: adno-agent-${{ matrix.os }}-${{ matrix.arch }}
+          name: adno-agent-windows-x64
           path: |
-            agent/adno-agent-*
-            agent/*.sha256
+            agent/adno-agent-windows-x64.exe
+            agent/adno-agent-windows-x64.exe.sha256
 
   release:
     name: Create GitHub Release
@@ -107,14 +66,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download all artifacts
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
+          name: adno-agent-windows-x64
           path: ./binaries
-          merge-multiple: true
 
       - name: List binaries
-        run: ls -R ./binaries
+        run: ls -lh ./binaries
 
       - name: Extract version from tag or input
         id: version
@@ -128,32 +87,39 @@ jobs:
       - name: Create Release Notes
         id: release_notes
         run: |
-          echo "## Agent Release v${{ steps.version.outputs.version }}" > release_notes.md
-          echo "" >> release_notes.md
-          echo "### Installation" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "**Docker:**" >> release_notes.md
-          echo "\`\`\`bash" >> release_notes.md
-          echo "docker run -d \\" >> release_notes.md
-          echo "  --name adno-agent \\" >> release_notes.md
-          echo "  --restart unless-stopped \\" >> release_notes.md
-          echo "  -e ADNO_API_KEY=your_key_here \\" >> release_notes.md
-          echo "  -e ADNO_API_URL=https://app.adno.dev \\" >> release_notes.md
-          echo "  ghcr.io/adno/agent:v${{ steps.version.outputs.version }}" >> release_notes.md
-          echo "\`\`\`" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "**Linux/macOS:**" >> release_notes.md
-          echo "\`\`\`bash" >> release_notes.md
-          echo "curl -fsSL https://adno.dev/install.sh | sudo bash -s -- --api-key your_key --version v${{ steps.version.outputs.version }}" >> release_notes.md
-          echo "\`\`\`" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "**Windows:**" >> release_notes.md
-          echo "\`\`\`powershell" >> release_notes.md
-          echo "iwr https://adno.dev/install.ps1 -useb | iex -ApiKey your_key -Version v${{ steps.version.outputs.version }}" >> release_notes.md
-          echo "\`\`\`" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "### Changes" >> release_notes.md
-          echo "See commit history for details." >> release_notes.md
+          cat > release_notes.md <<'EOF'
+          ## Agent Release v${{ steps.version.outputs.version }}
+
+          ### Windows Installation
+
+          1. Download `adno-agent-windows-x64.exe`
+          2. Verify checksum (optional):
+          ```powershell
+          Get-FileHash adno-agent-windows-x64.exe -Algorithm SHA256
+          ```
+          3. Run the agent:
+          ```powershell
+          .\adno-agent-windows-x64.exe
+          ```
+
+          ### Configuration
+
+          Create a `.env` file in the same directory:
+          ```
+          ADNO_API_KEY=your_key_here
+          ADNO_API_URL=https://app.adno.dev
+          ADO_ORGANIZATION=your-org
+          ADO_PROJECT=YourProject
+          ADO_PAT_TOKEN=your-ado-pat
+          AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+          AZURE_OPENAI_API_KEY=your-openai-key
+          AZURE_OPENAI_DEPLOYMENT=gpt-4
+          ```
+
+          ### Changes
+
+          See commit history for details.
+          EOF
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
@@ -161,8 +127,8 @@ jobs:
           name: Agent v${{ steps.version.outputs.version }}
           body_path: release_notes.md
           files: |
-            binaries/adno-agent-*
-            binaries/*.sha256
+            binaries/adno-agent-windows-x64.exe
+            binaries/adno-agent-windows-x64.exe.sha256
           draft: false
           prerelease: false
         env:
