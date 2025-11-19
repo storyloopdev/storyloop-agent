@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateAgent } from '@/lib/db/queries/agent-keys'
 import { getAgentConfigForApi } from '@/lib/db/queries/agent-configs'
+import { getRecommendedVersion, shouldAgentUpdate } from '@/lib/db/queries/agent-versions'
 import type { GetAgentConfigResponse } from '@/lib/db/types/agent.types'
 
 /**
@@ -40,6 +41,22 @@ export async function GET(request: NextRequest) {
     // Get configuration for the workspace
     const config = await getAgentConfigForApi(authResult.workspace_id)
 
+    // Get recommended version info
+    const recommendedVersion = await getRecommendedVersion()
+    const versionInfo = recommendedVersion
+      ? {
+          recommended_version: recommendedVersion.version,
+          download_url: recommendedVersion.binary_url,
+          checksum_sha256: recommendedVersion.checksum_sha256,
+          release_notes: recommendedVersion.release_notes,
+          is_required: recommendedVersion.rollout?.is_required || false,
+          should_update: shouldAgentUpdate(
+            authResult.agent_id,
+            recommendedVersion.rollout?.rollout_percentage || 0
+          ),
+        }
+      : null
+
     if (!config) {
       // Return default config if none exists
       const defaultConfig: GetAgentConfigResponse = {
@@ -53,11 +70,16 @@ export async function GET(request: NextRequest) {
           max_openai_tokens_per_hour: 100000,
         },
         version: 'v1',
+        version_info: versionInfo,
       }
       return NextResponse.json(defaultConfig)
     }
 
-    return NextResponse.json(config)
+    // Add version info to config response
+    return NextResponse.json({
+      ...config,
+      version_info: versionInfo,
+    })
   } catch (error) {
     console.error('Agent config error:', error)
     return NextResponse.json(
