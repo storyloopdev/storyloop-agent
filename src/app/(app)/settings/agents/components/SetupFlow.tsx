@@ -73,8 +73,8 @@ export function SetupFlow({
 
   // Simple one-line install command using install.ps1
   const installCommand = generatedApiKey
-    ? `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 | iex; .\\install.ps1 -ApiKey "${generatedApiKey}" -ApiUrl "${apiUrl}"`
-    : `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 | iex; .\\install.ps1 -ApiKey "ROTATE_KEY_FIRST" -ApiUrl "${apiUrl}"`
+    ? `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 -OutFile install.ps1; .\\install.ps1 -ApiKey "${generatedApiKey}" -ApiUrl "${apiUrl}"`
+    : `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 -OutFile install.ps1; .\\install.ps1 -ApiKey "ROTATE_KEY_FIRST" -ApiUrl "${apiUrl}"`
 
   // Advanced self-elevating installer (for those who want to see what it does)
   const advancedInstallCommand = generatedApiKey
