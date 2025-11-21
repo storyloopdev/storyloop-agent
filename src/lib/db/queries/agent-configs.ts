@@ -44,13 +44,19 @@ export async function upsertAgentConfig(
 
   const { data, error } = await supabase
     .from('agent_configs' as any)
-    .upsert({
-      workspace_id: workspaceId,
-      ...config,
-      config_version: newVersion,
-      updated_at: new Date().toISOString(),
-      updated_by: userId,
-    })
+    .upsert(
+      {
+        workspace_id: workspaceId,
+        ...config,
+        config_version: newVersion,
+        updated_at: new Date().toISOString(),
+        updated_by: userId,
+      },
+      {
+        onConflict: 'workspace_id', // Specify which column to use for conflict resolution
+        ignoreDuplicates: false, // Update on conflict instead of ignoring
+      }
+    )
     .select()
     .single()
 
