@@ -14,12 +14,12 @@ interface HeartbeatLineProps {
 }
 
 export function HeartbeatLine({ status, className, asDivider = false }: HeartbeatLineProps) {
-  // Full-width pattern for divider mode (repeating pattern)
+  // Full-width pattern for divider mode (repeating pattern with visible peaks)
   const dividerPathData = {
-    online: 'M0,1 L20,1 L22,0.4 L24,1.6 L26,0.2 L28,1 L48,1 L50,1 L52,0.4 L54,1.6 L56,0.2 L58,1 L78,1 L80,1 L82,0.4 L84,1.6 L86,0.2 L88,1 L108,1 L110,1 L112,0.4 L114,1.6 L116,0.2 L118,1 L138,1 L140,1 L142,0.4 L144,1.6 L146,0.2 L148,1 L168,1 L170,1 L172,0.4 L174,1.6 L176,0.2 L178,1 L198,1 L200,1 L202,0.4 L204,1.6 L206,0.2 L208,1 L228,1 L230,1 L232,0.4 L234,1.6 L236,0.2 L238,1 L258,1 L260,1 L262,0.4 L264,1.6 L266,0.2 L268,1 L288,1 L290,1 L292,0.4 L294,1.6 L296,0.2 L298,1 L318,1 L320,1 L322,0.4 L324,1.6 L326,0.2 L328,1 L348,1 L350,1 L352,0.4 L354,1.6 L356,0.2 L358,1 L378,1 L380,1 L382,0.4 L384,1.6 L386,0.2 L388,1 L400,1',
-    warning: 'M0,1 L30,1 L32,0.6 L34,1.4 L36,1 L66,1 L96,1 L98,0.6 L100,1.4 L102,1 L132,1 L162,1 L164,0.6 L166,1.4 L168,1 L198,1 L228,1 L230,0.6 L232,1.4 L234,1 L264,1 L294,1 L296,0.6 L298,1.4 L300,1 L330,1 L360,1 L362,0.6 L364,1.4 L366,1 L400,1',
-    offline: 'M0,1 L400,1',
-    not_installed: 'M0,1 L400,1'
+    online: 'M0,10 L35,10 L38,2 L40,18 L42,0 L44,10 L79,10 L82,2 L84,18 L86,0 L88,10 L123,10 L126,2 L128,18 L130,0 L132,10 L167,10 L170,2 L172,18 L174,0 L176,10 L211,10 L214,2 L216,18 L218,0 L220,10 L255,10 L258,2 L260,18 L262,0 L264,10 L299,10 L302,2 L304,18 L306,0 L308,10 L343,10 L346,2 L348,18 L350,0 L352,10 L387,10 L390,2 L392,18 L394,0 L396,10 L400,10',
+    warning: 'M0,10 L55,10 L58,4 L60,16 L62,10 L117,10 L120,4 L122,16 L124,10 L179,10 L182,4 L184,16 L186,10 L241,10 L244,4 L246,16 L248,10 L303,10 L306,4 L308,16 L310,10 L365,10 L368,4 L370,16 L372,10 L400,10',
+    offline: 'M0,10 L400,10',
+    not_installed: 'M0,10 L400,10'
   }
 
   // Compact pattern for icon mode
@@ -48,9 +48,9 @@ export function HeartbeatLine({ status, className, asDivider = false }: Heartbea
 
   if (asDivider) {
     return (
-      <div className={cn('w-full h-[2px] my-2', className)}>
+      <div className={cn('w-full h-5 my-2', className)}>
         <svg
-          viewBox="0 0 400 2"
+          viewBox="0 0 400 20"
           className="w-full h-full"
           preserveAspectRatio="none"
         >
@@ -58,7 +58,7 @@ export function HeartbeatLine({ status, className, asDivider = false }: Heartbea
             d={dividerPathData[status]}
             fill="none"
             stroke="currentColor"
-            strokeWidth="0.4"
+            strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
             className={cn(
