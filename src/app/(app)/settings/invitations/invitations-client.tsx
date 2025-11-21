@@ -22,7 +22,7 @@ import {
 } from '@/components/select'
 import { Badge } from '@/components/badge'
 import { Loader2, Mail, X, Copy, Clock, Link2, Trash2, CheckCircle, XCircle, History, MoreVertical } from 'lucide-react'
-import { Notification, notify } from '@/components/shared/notification'
+import { Notification, notify } from '@/components/notification'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import {
   DropdownMenu,

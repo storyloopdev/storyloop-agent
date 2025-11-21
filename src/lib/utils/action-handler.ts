@@ -3,8 +3,8 @@
  * Provides consistent error handling and notification patterns
  */
 
-import { notify } from '@/components/shared/notification'
-import type { NotificationMode } from '@/components/shared/notification'
+import { notify } from '@/components/notification'
+import type { NotificationMode } from '@/components/notification'
 
 /**
  * Type representing a next-safe-action result

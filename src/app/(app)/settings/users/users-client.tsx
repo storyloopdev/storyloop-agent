@@ -44,7 +44,7 @@ import {
 } from '@/components/dialog'
 import { Badge } from '@/components/badge'
 import { MoreVertical, UserX, User as UserIcon, AlertTriangle } from 'lucide-react'
-import { notify } from '@/components/shared/notification'
+import { notify } from '@/components/notification'
 import {
   updateMemberRoleAction,
   removeMemberAction,
