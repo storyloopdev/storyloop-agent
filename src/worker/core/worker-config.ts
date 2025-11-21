@@ -5,7 +5,7 @@ import { workerEnv } from '@shared/env'
 type AgentType = Database['public']['Enums']['agent_type']
 type BackgroundJobType = Database['public']['Enums']['background_job_type']
 
-const VALID_JOB_TYPES: BackgroundJobType[] = ['CLARITY_SUGGESTION', 'ADO_SYNC', 'CONSENSUS_EVALUATION']
+const VALID_JOB_TYPES: BackgroundJobType[] = ['SUGGESTION', 'FETCHER', 'APPLY']
 
 /**
  * Worker configuration with validated environment variables
@@ -52,7 +52,7 @@ export class WorkerConfig {
     this.workerId = env.WORKER_ID || `worker-${randomUUID().slice(0, 8)}`
 
     // Parse worker types from comma-separated list
-    const workerTypesEnv = process.env.WORKER_TYPES || 'CLARITY_SUGGESTION'
+    const workerTypesEnv = process.env.WORKER_TYPES || 'SUGGESTION'
     this.workerTypes = workerTypesEnv
       .split(',')
       .map(t => t.trim())
@@ -64,9 +64,9 @@ export class WorkerConfig {
     }
 
     // Determine primary agent type (first in list)
-    this.agentType = this.workerTypes[0] === 'ADO_SYNC'
-      ? 'ADO_SYNC' as AgentType
-      : 'CLARITY_SUGGESTION' as AgentType
+    this.agentType = this.workerTypes[0] === 'FETCHER'
+      ? 'FETCHER' as AgentType
+      : 'SUGGESTION' as AgentType
 
     // Polling and concurrency
     this.pollIntervalMs = env.POLL_INTERVAL_MS

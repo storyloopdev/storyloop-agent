@@ -29,7 +29,7 @@ const WORKERS = [
   {
     value: 'suggestion',
     label: 'Suggestions',
-    description: 'Generate AI-powered improvement suggestions'
+    description: 'Generate improvement suggestions'
   },
   {
     value: 'apply',

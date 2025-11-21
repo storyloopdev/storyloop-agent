@@ -172,7 +172,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
           <div>
             <h1 className="text-lg font-semibold">Workspace Agent</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Run background tasks for ADO sync and AI suggestions
+              Run background tasks for work item fetching and suggestions
             </p>
           </div>
           <SuccessScreen taskStats={initialData.taskStats} />
@@ -185,7 +185,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
         <div>
           <h1 className="text-lg font-semibold">Workspace Agent</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Run background tasks for ADO sync and AI suggestions
+            Run background tasks for work item fetching and suggestions
           </p>
         </div>
 
@@ -217,7 +217,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
       <div>
         <h1 className="text-lg font-semibold">Workspace Agent</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Run background tasks for ADO sync and AI suggestions
+          Run background tasks for work item fetching and suggestions
         </p>
       </div>
 

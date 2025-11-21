@@ -59,11 +59,11 @@ interface AgentsTabProps {
 
 const formatAgentType = (type: AgentType): string => {
   switch (type) {
-    case 'CLARITY_SUGGESTION':
+    case 'SUGGESTION':
       return 'AI Writing Assistant'
-    case 'ADO_SYNC':
+    case 'FETCHER':
       return 'Work Item Importer'
-    case 'CONSENSUS_EVALUATION':
+    case 'APPLY':
       return 'Approval Tracker'
     default:
       return type
@@ -72,12 +72,12 @@ const formatAgentType = (type: AgentType): string => {
 
 const getAgentDescription = (type: AgentType): string => {
   switch (type) {
-    case 'CLARITY_SUGGESTION':
-      return 'Analyzes work items with low clarity scores and generates AI-powered improvements for titles, descriptions, and acceptance criteria.'
-    case 'ADO_SYNC':
+    case 'SUGGESTION':
+      return 'Analyzes work items with low clarity scores and generates improvements for titles, descriptions, and acceptance criteria.'
+    case 'FETCHER':
       return 'Synchronizes work items from your Azure DevOps project to the local database, keeping your review queue up-to-date.'
-    case 'CONSENSUS_EVALUATION':
-      return 'Monitors voting activity on AI suggestions, tracks consensus thresholds, and awards points to reviewers for approved suggestions.'
+    case 'APPLY':
+      return 'Monitors voting activity on suggestions, tracks consensus thresholds, and awards points to reviewers for approved suggestions.'
     default:
       return 'No description available'
   }

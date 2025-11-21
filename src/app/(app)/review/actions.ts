@@ -154,10 +154,10 @@ export const voteNo = authActionWithWorkspace
     }, ctx.workspaceId)
 
     if (clarityReport) {
-      // Enqueue background job for AI suggestion generation
+      // Enqueue background job for suggestion generation
       // Worker process will poll and process this job
       await enqueueJob({
-        jobType: 'CLARITY_SUGGESTION',
+        jobType: 'SUGGESTION',
         payload: {
           candidateId: candidate.id,
           triggeredBy: ctx.userId,

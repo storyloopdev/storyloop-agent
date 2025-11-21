@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
       const defaultConfig: GetAgentConfigResponse = {
         poll_interval_ms: 30000,
         heartbeat_interval_ms: 60000,
-        enabled_task_types: ['ado_sync', 'clarity_suggestion', 'consensus_evaluation'],
+        enabled_task_types: ['fetcher', 'suggestion', 'apply'],
         max_concurrent_tasks: 1,
         limits: {
           max_ado_syncs_per_hour: 12,

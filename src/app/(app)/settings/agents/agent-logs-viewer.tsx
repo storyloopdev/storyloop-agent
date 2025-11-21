@@ -89,11 +89,11 @@ export default function AgentLogsViewer({ workspaceId }: AgentLogsViewerProps) {
   const getSeverityBadge = (severity: string | null) => {
     if (!severity) return null
 
-    const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    const variants: Record<string, 'solid' | 'soft' | 'outline' | 'default' | 'secondary'> = {
       debug: 'outline',
       info: 'default',
       warn: 'secondary',
-      error: 'destructive',
+      error: 'solid',
     }
 
     return (

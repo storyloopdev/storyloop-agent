@@ -20,7 +20,7 @@ export async function processPendingClaritySuggestionJobs(
   logger?: SuggestionJobLogger
 ): Promise<void> {
   for (let processed = 0; processed < MAX_JOBS_PER_TICK; processed += 1) {
-    const job = await claimNextJob('manual-runner', ['CLARITY_SUGGESTION'])
+    const job = await claimNextJob('manual-runner', ['SUGGESTION'])
     if (!job) {
       break
     }
