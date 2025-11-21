@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
@@ -53,12 +52,25 @@ export default function AgentLogsViewer({ workspaceId }: AgentLogsViewerProps) {
       }
 
       const response = await fetch(`/api/admin/agents/${workspaceId}/logs?${params}`)
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          // API endpoint not implemented yet
+          setLogs([])
+          setTotalPages(1)
+          return
+        }
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
       const data = await response.json()
 
       setLogs(data.logs || [])
       setTotalPages(Math.ceil((data.total || 0) / 20))
     } catch (error) {
       console.error('Error fetching logs:', error)
+      setLogs([])
+      setTotalPages(1)
     } finally {
       setIsLoading(false)
     }
@@ -92,12 +104,7 @@ export default function AgentLogsViewer({ workspaceId }: AgentLogsViewerProps) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Agent Logs</CardTitle>
-        <CardDescription>View logs and signals from your agent</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <div className="space-y-4">
         {/* Filters */}
         <div className="flex gap-2">
           <form onSubmit={handleSearch} className="flex-1 flex gap-2">
@@ -135,60 +142,61 @@ export default function AgentLogsViewer({ workspaceId }: AgentLogsViewerProps) {
           </Button>
         </div>
 
-        {/* Log entries */}
-        <div className="space-y-2 font-mono text-xs">
-          {logs.length === 0 ? (
-            <p className="text-muted-foreground">No logs found</p>
-          ) : (
-            logs.map((log) => (
-              <div
-                key={log.id}
-                className="flex items-start gap-2 rounded-lg border bg-muted/50 p-2"
-              >
-                <span className="text-muted-foreground">
-                  {formatDistanceToNow(new Date(log.received_at), { addSuffix: true })}
-                </span>
-                {getSeverityBadge(log.severity)}
-                <span className="text-primary">{log.signal_type}</span>
-                {log.message && <span className="flex-1">{log.message}</span>}
-                {log.payload && Object.keys(log.payload).length > 0 && (
-                  <details className="cursor-pointer">
-                    <summary className="text-muted-foreground">payload</summary>
-                    <pre className="mt-1 text-xs">
-                      {JSON.stringify(log.payload, null, 2)}
-                    </pre>
-                  </details>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              disabled={page === 1}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
-            >
-              Next
-            </Button>
+      {/* Log entries */}
+      <div className="space-y-2 font-mono text-xs min-h-[60px]">
+        {logs.length === 0 ? (
+          <div className="flex items-center justify-center py-4 text-neutral-400 text-xs">
+            No logs found
           </div>
+        ) : (
+          logs.map((log) => (
+            <div
+              key={log.id}
+              className="flex items-start gap-2 rounded-md border bg-neutral-50 p-2"
+            >
+              <span className="text-neutral-500">
+                {formatDistanceToNow(new Date(log.received_at), { addSuffix: true })}
+              </span>
+              {getSeverityBadge(log.severity)}
+              <span className="text-neutral-900">{log.signal_type}</span>
+              {log.message && <span className="flex-1">{log.message}</span>}
+              {log.payload && Object.keys(log.payload).length > 0 && (
+                <details className="cursor-pointer">
+                  <summary className="text-neutral-500">payload</summary>
+                  <pre className="mt-1 text-xs">
+                    {JSON.stringify(log.payload, null, 2)}
+                  </pre>
+                </details>
+              )}
+            </div>
+          ))
         )}
-      </CardContent>
-    </Card>
+      </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            disabled={page === 1}
+          >
+            Previous
+          </Button>
+          <span className="text-sm text-neutral-600">
+            Page {page} of {totalPages}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }

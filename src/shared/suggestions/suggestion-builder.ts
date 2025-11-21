@@ -17,25 +17,25 @@ export function buildSuggestionFields(candidate: any, clarityReport: ClarityRepo
       if (!title) return null
       return {
         title,
-        description: candidate.description,
-        acceptanceCriteria: candidate.acceptanceCriteria,
+        description: candidate.description || '',
+        acceptanceCriteria: candidate.acceptance_criteria || '',
       }
     }
     case 'DESCRIPTION': {
       const description = normalizeSuggestion(improvements.description)
       if (!description) return null
       return {
-        title: candidate.title,
+        title: candidate.title || '',
         description,
-        acceptanceCriteria: candidate.acceptanceCriteria,
+        acceptanceCriteria: candidate.acceptance_criteria || '',
       }
     }
     case 'ACCEPTANCE_CRITERIA': {
       const acceptanceCriteria = buildAcceptanceCriteria(improvements.acceptanceCriteria)
       if (!acceptanceCriteria) return null
       return {
-        title: candidate.title,
-        description: candidate.description,
+        title: candidate.title || '',
+        description: candidate.description || '',
         acceptanceCriteria,
       }
     }

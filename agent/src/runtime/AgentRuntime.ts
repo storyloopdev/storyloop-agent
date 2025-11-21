@@ -1,5 +1,5 @@
 import type { AgentConfig } from '../config'
-import { BackendApiClient, type AgentTask, type AgentConfigResponse } from '../api/BackendApiClient'
+import { BackendApiClient, type AgentTask, type AgentConfigResponse, type WorkspaceConfigResponse } from '../api/BackendApiClient'
 import { TaskExecutor } from './TaskExecutor'
 import { HealthCheckServer } from './HealthCheckServer'
 import { VersionChecker } from '../version/VersionChecker'
@@ -23,6 +23,7 @@ export class AgentRuntime {
   private taskPollInterval: NodeJS.Timeout | null = null
 
   private backendConfig: AgentConfigResponse | null = null
+  private workspaceConfig: WorkspaceConfigResponse | null = null
   private activeTasks: Set<string> = new Set()
 
   constructor(config: AgentConfig) {
@@ -46,10 +47,13 @@ export class AgentRuntime {
         throw new Error('Failed to authenticate with backend')
       }
 
-      // 2. Load initial configuration
+      // 2. Load workspace configuration (ADO/OpenAI credentials)
+      await this.loadWorkspaceConfig()
+
+      // 3. Load agent configuration
       await this.loadConfig()
 
-      // 3. Send agent_starting signal
+      // 4. Send agent_starting signal
       await this.apiClient.sendSignal({
         type: 'agent_starting',
         message: 'Agent starting up',
@@ -60,10 +64,10 @@ export class AgentRuntime {
         },
       })
 
-      // 4. Start health check server
+      // 5. Start health check server
       await this.healthCheckServer.start(this.getHealthStatus.bind(this))
 
-      // 5. Start periodic tasks
+      // 6. Start periodic tasks
       this.isRunning = true
       this.startHeartbeat()
       this.startConfigPolling()
@@ -127,6 +131,37 @@ export class AgentRuntime {
     await this.healthCheckServer.stop()
 
     logger.info('Agent runtime stopped')
+  }
+
+  /**
+   * Load workspace configuration (ADO/OpenAI credentials) from backend
+   */
+  private async loadWorkspaceConfig(): Promise<void> {
+    logger.info('Loading workspace configuration from backend...')
+
+    const config = await this.apiClient.getWorkspaceConfig()
+    if (!config) {
+      logger.warn('Failed to load workspace config from backend')
+      throw new Error('Workspace configuration is required but could not be loaded')
+    }
+
+    this.workspaceConfig = config
+
+    // Pass workspace config to task executor
+    this.taskExecutor.setWorkspaceConfig(config)
+
+    logger.info('Workspace configuration loaded', {
+      ado_configured: config.config_status.ado_configured,
+      openai_configured: config.config_status.openai_configured,
+    })
+
+    // Validate required configuration
+    if (!config.config_status.ado_configured) {
+      logger.warn('Azure DevOps is not configured in workspace settings')
+    }
+    if (!config.config_status.openai_configured) {
+      logger.warn('OpenAI is not configured in workspace settings')
+    }
   }
 
   /**

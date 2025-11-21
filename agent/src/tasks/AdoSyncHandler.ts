@@ -70,8 +70,19 @@ export class AdoSyncHandler implements TaskHandler {
 
   /**
    * Get ADO configuration from context
+   * Prioritizes workspace config (from backend) over agent config (from .env)
    */
   private getAdoConfig(context: TaskContext) {
+    // Prefer workspace config from backend (supports admin portal changes)
+    if (context.workspaceConfig) {
+      return {
+        organization: context.workspaceConfig.ado_organization,
+        project: context.workspaceConfig.ado_project,
+        patToken: context.workspaceConfig.ado_pat_token,
+      }
+    }
+
+    // Fallback to agent config from .env (for backward compatibility)
     return {
       organization: context.config.adoOrganization,
       project: context.config.adoProject,

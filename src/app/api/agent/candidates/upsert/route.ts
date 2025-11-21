@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateAgent } from '@/lib/db/queries/agent-keys'
-import { findCandidateByAdoId, createCandidate, updateCandidate } from '@/lib/db/queries/candidates'
+import { findCandidateByAdoId, findCandidateByAdoIdAndField, createCandidate, updateCandidate } from '@/lib/db/queries/candidates'
 import type { UpsertCandidatesRequest } from '@/lib/db/types/agent.types'
 import type { Json } from '@/lib/db/database.types'
 

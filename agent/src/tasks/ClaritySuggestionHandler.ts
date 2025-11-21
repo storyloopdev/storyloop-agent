@@ -82,8 +82,20 @@ export class ClaritySuggestionHandler implements TaskHandler {
 
   /**
    * Get Azure OpenAI configuration
+   * Prioritizes workspace config (from backend) over agent config (from .env)
    */
   private getOpenAiConfig(context: TaskContext) {
+    // Prefer workspace config from backend (supports admin portal changes)
+    if (context.workspaceConfig) {
+      return {
+        endpoint: context.workspaceConfig.azure_openai_endpoint,
+        apiKey: context.workspaceConfig.azure_openai_api_key,
+        deployment: context.workspaceConfig.azure_openai_deployment || 'gpt-4',
+        apiVersion: context.workspaceConfig.azure_openai_api_version || '2024-02-15-preview',
+      }
+    }
+
+    // Fallback to agent config from .env (for backward compatibility)
     return {
       endpoint: context.config.azureOpenAiEndpoint,
       apiKey: context.config.azureOpenAiApiKey,

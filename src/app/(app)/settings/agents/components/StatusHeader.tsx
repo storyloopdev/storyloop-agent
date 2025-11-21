@@ -65,18 +65,18 @@ export function StatusHeader({ status, lastHeartbeat, agentVersion, recommendedV
 
       {/* Status */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <HeartbeatLine status={status} />
-          <span className={`text-sm font-medium ${config.text}`}>{config.label}</span>
-        </div>
+        <span className={`text-sm font-medium ${config.text}`}>{config.label}</span>
         <span className={`text-xs ${lastHeartbeat ? 'text-neutral-500' : 'text-neutral-600 font-medium'}`}>
           {lastHeartbeat ? formatHeartbeat(lastHeartbeat) : 'No heartbeat'}
         </span>
       </div>
 
+      {/* Heartbeat divider (only show if version info exists) */}
+      {hasVersionInfo && <HeartbeatLine status={status} asDivider />}
+
       {/* Version (if exists) */}
       {hasVersionInfo && (
-        <div className="flex items-center gap-2 text-xs text-neutral-600 mt-2 pt-2 border-t">
+        <div className="flex items-center gap-2 text-xs text-neutral-600">
           {agentVersion && recommendedVersion && recommendedVersion !== agentVersion ? (
             // Update available
             <>

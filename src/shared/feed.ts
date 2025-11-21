@@ -49,9 +49,9 @@ export async function mapCandidateToReview(candidate: Candidate, workspaceId: st
     }
   } else {
     // For AI suggestions, use stored data
-    title = candidate.title
-    description = candidate.description
-    acceptanceCriteria = candidate.acceptance_criteria
+    title = candidate.title || ''
+    description = candidate.description || ''
+    acceptanceCriteria = candidate.acceptance_criteria || ''
     context = candidate.context as CandidateContext | undefined
   }
 

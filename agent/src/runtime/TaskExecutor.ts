@@ -1,5 +1,5 @@
 import type { AgentConfig } from '../config'
-import type { BackendApiClient, AgentTask } from '../api/BackendApiClient'
+import type { BackendApiClient, AgentTask, WorkspaceConfigResponse } from '../api/BackendApiClient'
 import { logger } from '../utils/logger'
 
 // Task handlers will be imported here
@@ -16,6 +16,7 @@ export interface TaskContext {
   apiClient: BackendApiClient
   workspaceId: string
   agentId: string
+  workspaceConfig: WorkspaceConfigResponse | null
 }
 
 /**
@@ -24,6 +25,7 @@ export interface TaskContext {
 export class TaskExecutor {
   private config: AgentConfig
   private apiClient: BackendApiClient
+  private workspaceConfig: WorkspaceConfigResponse | null = null
   private handlers: Map<string, TaskHandler>
 
   constructor(config: AgentConfig, apiClient: BackendApiClient) {
@@ -36,6 +38,17 @@ export class TaskExecutor {
       ['clarity_suggestion', new ClaritySuggestionHandler()],
       ['consensus_evaluation', new ConsensusEvaluationHandler()],
     ])
+  }
+
+  /**
+   * Set workspace configuration (ADO/OpenAI credentials)
+   */
+  setWorkspaceConfig(config: WorkspaceConfigResponse): void {
+    this.workspaceConfig = config
+    logger.info('Workspace configuration set in TaskExecutor', {
+      ado_configured: config.config_status.ado_configured,
+      openai_configured: config.config_status.openai_configured,
+    })
   }
 
   /**
@@ -79,6 +92,7 @@ export class TaskExecutor {
       apiClient: this.apiClient,
       workspaceId: workspaceContext.workspaceId!,
       agentId: workspaceContext.agentId!,
+      workspaceConfig: this.workspaceConfig,
     }
   }
 

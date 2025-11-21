@@ -215,9 +215,9 @@ export class ClarityService {
       acceptanceCriteria = adoData.acceptanceCriteria
     } else {
       // For AI suggestions, data is stored locally
-      title = candidate.title
-      description = candidate.description
-      acceptanceCriteria = candidate.acceptance_criteria
+      title = candidate.title || ''
+      description = candidate.description || ''
+      acceptanceCriteria = candidate.acceptance_criteria || ''
     }
 
     // Step 3: Compute hash and check for staleness

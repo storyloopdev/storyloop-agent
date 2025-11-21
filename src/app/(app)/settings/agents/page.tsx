@@ -13,20 +13,12 @@ export default async function AgentsPage() {
     throw new Error('No workspace selected')
   }
 
+  // Get agent dashboard data
   const dashboard = await agentManagementService.getAgentDashboard(workspaceId)
 
   return (
-    <section>
-      <div className="w-full space-y-8">
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-neutral-900">Workspace Agent</h1>
-          <p className="text-sm text-neutral-500">
-            Manage your workspace&apos;s background agent for Azure DevOps synchronization and AI-powered suggestions.
-          </p>
-        </header>
-
-        <AgentDashboard initialData={dashboard} />
-      </div>
-    </section>
+    <div className="w-full">
+      <AgentDashboard initialData={dashboard} />
+    </div>
   )
 }

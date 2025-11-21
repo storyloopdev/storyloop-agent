@@ -33,6 +33,21 @@ export interface AgentConfigResponse {
   version_info?: VersionInfo | null
 }
 
+export interface WorkspaceConfigResponse {
+  ado_organization: string | null
+  ado_project: string | null
+  ado_team: string | null
+  ado_pat_token: string | null
+  azure_openai_endpoint: string | null
+  azure_openai_deployment: string | null
+  azure_openai_api_key: string | null
+  azure_openai_api_version: string
+  config_status: {
+    ado_configured: boolean
+    openai_configured: boolean
+  }
+}
+
 export interface SignalPayload {
   type: 'heartbeat' | 'task_started' | 'task_completed' | 'task_failed' | 'log' | 'agent_starting' | 'agent_stopping' | 'error'
   payload?: Record<string, any>
@@ -136,6 +151,23 @@ export class BackendApiClient {
       return response.data
     } catch (error: any) {
       logger.error('Failed to get config', { error: error.message })
+      return null
+    }
+  }
+
+  /**
+   * Get workspace configuration (ADO and OpenAI credentials)
+   */
+  async getWorkspaceConfig(): Promise<WorkspaceConfigResponse | null> {
+    try {
+      const response = await this.client.get('/api/agent/workspace-config')
+      logger.info('[BackendApiClient] Fetched workspace configuration', {
+        ado_configured: response.data.config_status?.ado_configured,
+        openai_configured: response.data.config_status?.openai_configured,
+      })
+      return response.data
+    } catch (error: any) {
+      logger.error('[BackendApiClient] Failed to get workspace config', { error: error.message })
       return null
     }
   }

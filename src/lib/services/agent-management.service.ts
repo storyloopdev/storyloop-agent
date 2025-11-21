@@ -170,7 +170,7 @@ export class AgentManagementService {
       activitySummary,
       recentTasks,
       versionInfo: {
-        currentVersion: agentStatus.agent?.current_version || null,
+        currentVersion: null, // TODO: Query agents table for current_version
         recommendedVersion,
       },
     }

@@ -14,16 +14,330 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_configs: {
+        Row: {
+          config_version: string
+          enabled_task_types: string[]
+          heartbeat_interval_ms: number
+          id: string
+          max_ado_syncs_per_hour: number
+          max_clarity_requests_per_hour: number
+          max_concurrent_tasks: number
+          max_openai_tokens_per_hour: number
+          poll_interval_ms: number
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        Insert: {
+          config_version?: string
+          enabled_task_types?: string[]
+          heartbeat_interval_ms?: number
+          id?: string
+          max_ado_syncs_per_hour?: number
+          max_clarity_requests_per_hour?: number
+          max_concurrent_tasks?: number
+          max_openai_tokens_per_hour?: number
+          poll_interval_ms?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          config_version?: string
+          enabled_task_types?: string[]
+          heartbeat_interval_ms?: number
+          id?: string
+          max_ado_syncs_per_hour?: number
+          max_clarity_requests_per_hour?: number
+          max_concurrent_tasks?: number
+          max_openai_tokens_per_hour?: number
+          poll_interval_ms?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_configs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_keys: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          expires_at: string | null
+          id: string
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          expires_at?: string | null
+          id?: string
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          expires_at?: string | null
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_keys_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_signals: {
+        Row: {
+          agent_key_id: string
+          id: string
+          message: string | null
+          payload: Json | null
+          received_at: string
+          severity: string | null
+          signal_type: string
+          workspace_id: string
+        }
+        Insert: {
+          agent_key_id: string
+          id?: string
+          message?: string | null
+          payload?: Json | null
+          received_at?: string
+          severity?: string | null
+          signal_type: string
+          workspace_id: string
+        }
+        Update: {
+          agent_key_id?: string
+          id?: string
+          message?: string | null
+          payload?: Json | null
+          received_at?: string
+          severity?: string | null
+          signal_type?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_signals_agent_key_id_fkey"
+            columns: ["agent_key_id"]
+            isOneToOne: false
+            referencedRelation: "agent_keys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_signals_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_tasks: {
+        Row: {
+          agent_key_id: string | null
+          attempts: number
+          claimed_at: string | null
+          claimed_by: string | null
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          id: string
+          max_attempts: number
+          payload: Json | null
+          priority: number
+          result: Json | null
+          scheduled_at: string
+          started_at: string | null
+          status: string
+          task_type: string
+          unique_key: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          agent_key_id?: string | null
+          attempts?: number
+          claimed_at?: string | null
+          claimed_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          max_attempts?: number
+          payload?: Json | null
+          priority?: number
+          result?: Json | null
+          scheduled_at?: string
+          started_at?: string | null
+          status?: string
+          task_type: string
+          unique_key?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          agent_key_id?: string | null
+          attempts?: number
+          claimed_at?: string | null
+          claimed_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          max_attempts?: number
+          payload?: Json | null
+          priority?: number
+          result?: Json | null
+          scheduled_at?: string
+          started_at?: string | null
+          status?: string
+          task_type?: string
+          unique_key?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_tasks_agent_key_id_fkey"
+            columns: ["agent_key_id"]
+            isOneToOne: false
+            referencedRelation: "agent_keys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_tasks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_version_rollouts: {
+        Row: {
+          created_at: string
+          id: string
+          is_recommended: boolean
+          is_required: boolean
+          rollout_percentage: number
+          updated_at: string
+          version_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_recommended?: boolean
+          is_required?: boolean
+          rollout_percentage?: number
+          updated_at?: string
+          version_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_recommended?: boolean
+          is_required?: boolean
+          rollout_percentage?: number
+          updated_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_version_rollouts_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: true
+            referencedRelation: "agent_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_versions: {
+        Row: {
+          binary_url: string
+          checksum_sha256: string
+          created_at: string
+          id: string
+          is_stable: boolean
+          min_compatible_version: string | null
+          published_at: string
+          release_notes: string | null
+          release_tag: string
+          version: string
+        }
+        Insert: {
+          binary_url: string
+          checksum_sha256: string
+          created_at?: string
+          id?: string
+          is_stable?: boolean
+          min_compatible_version?: string | null
+          published_at?: string
+          release_notes?: string | null
+          release_tag: string
+          version: string
+        }
+        Update: {
+          binary_url?: string
+          checksum_sha256?: string
+          created_at?: string
+          id?: string
+          is_stable?: boolean
+          min_compatible_version?: string | null
+          published_at?: string
+          release_notes?: string | null
+          release_tag?: string
+          version?: string
+        }
+        Relationships: []
+      }
       agents: {
         Row: {
           avg_processing_ms: number | null
           created_at: string
+          current_version: string | null
           enabled: boolean
           id: string
           jobs_failed: number
           jobs_processed: number
           jobs_succeeded: number
           last_heartbeat_at: string | null
+          last_version_check_at: string | null
           metadata: Json | null
           name: string | null
           started_at: string
@@ -36,12 +350,14 @@ export type Database = {
         Insert: {
           avg_processing_ms?: number | null
           created_at?: string
+          current_version?: string | null
           enabled?: boolean
           id?: string
           jobs_failed?: number
           jobs_processed?: number
           jobs_succeeded?: number
           last_heartbeat_at?: string | null
+          last_version_check_at?: string | null
           metadata?: Json | null
           name?: string | null
           started_at?: string
@@ -54,12 +370,14 @@ export type Database = {
         Update: {
           avg_processing_ms?: number | null
           created_at?: string
+          current_version?: string | null
           enabled?: boolean
           id?: string
           jobs_failed?: number
           jobs_processed?: number
           jobs_succeeded?: number
           last_heartbeat_at?: string | null
+          last_version_check_at?: string | null
           metadata?: Json | null
           name?: string | null
           started_at?: string
@@ -143,7 +461,9 @@ export type Database = {
       }
       candidates: {
         Row: {
-          acceptance_criteria: string
+          acceptance_criteria: string | null
+          ado_changed_date: string | null
+          ado_created_date: string | null
           ado_work_item_id: string | null
           approval_count: number
           approval_reached: boolean
@@ -153,19 +473,21 @@ export type Database = {
           clarity_updated_at: string | null
           context: Json | null
           created_at: string
-          description: string
+          description: string | null
           field: Database["public"]["Enums"]["field_type"]
           id: string
           kind: Database["public"]["Enums"]["candidate_kind"]
           slug: string
           source_candidate_id: string | null
           status: Database["public"]["Enums"]["candidate_status"]
-          title: string
+          title: string | null
           updated_at: string
           workspace_id: string
         }
         Insert: {
-          acceptance_criteria: string
+          acceptance_criteria?: string | null
+          ado_changed_date?: string | null
+          ado_created_date?: string | null
           ado_work_item_id?: string | null
           approval_count?: number
           approval_reached?: boolean
@@ -175,19 +497,21 @@ export type Database = {
           clarity_updated_at?: string | null
           context?: Json | null
           created_at?: string
-          description: string
+          description?: string | null
           field: Database["public"]["Enums"]["field_type"]
           id?: string
           kind?: Database["public"]["Enums"]["candidate_kind"]
           slug: string
           source_candidate_id?: string | null
           status?: Database["public"]["Enums"]["candidate_status"]
-          title: string
+          title?: string | null
           updated_at?: string
           workspace_id: string
         }
         Update: {
-          acceptance_criteria?: string
+          acceptance_criteria?: string | null
+          ado_changed_date?: string | null
+          ado_created_date?: string | null
           ado_work_item_id?: string | null
           approval_count?: number
           approval_reached?: boolean
@@ -197,14 +521,14 @@ export type Database = {
           clarity_updated_at?: string | null
           context?: Json | null
           created_at?: string
-          description?: string
+          description?: string | null
           field?: Database["public"]["Enums"]["field_type"]
           id?: string
           kind?: Database["public"]["Enums"]["candidate_kind"]
           slug?: string
           source_candidate_id?: string | null
           status?: Database["public"]["Enums"]["candidate_status"]
-          title?: string
+          title?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -528,6 +852,10 @@ export type Database = {
           ado_pat_token_encrypted: string | null
           ado_project: string | null
           ado_team: string | null
+          agent_installed_at: string | null
+          agent_last_heartbeat_at: string | null
+          agent_status: string | null
+          agent_version: string | null
           approval_threshold: number
           clarity_api_key_encrypted: string | null
           clarity_deployment: string | null
@@ -553,6 +881,10 @@ export type Database = {
           ado_pat_token_encrypted?: string | null
           ado_project?: string | null
           ado_team?: string | null
+          agent_installed_at?: string | null
+          agent_last_heartbeat_at?: string | null
+          agent_status?: string | null
+          agent_version?: string | null
           approval_threshold?: number
           clarity_api_key_encrypted?: string | null
           clarity_deployment?: string | null
@@ -578,6 +910,10 @@ export type Database = {
           ado_pat_token_encrypted?: string | null
           ado_project?: string | null
           ado_team?: string | null
+          agent_installed_at?: string | null
+          agent_last_heartbeat_at?: string | null
+          agent_status?: string | null
+          agent_version?: string | null
           approval_threshold?: number
           clarity_api_key_encrypted?: string | null
           clarity_deployment?: string | null
@@ -603,6 +939,11 @@ export type Database = {
     }
     Functions: {
       cleanup_expired_invitations: { Args: never; Returns: number }
+      generate_agent_key: { Args: never; Returns: string }
+      get_last_ado_sync_timestamp: {
+        Args: { p_workspace_id: string }
+        Returns: string
+      }
       get_user_workspace_ids: {
         Args: never
         Returns: {

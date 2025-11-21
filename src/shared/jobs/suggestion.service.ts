@@ -198,9 +198,9 @@ async function generateClarityReport(
 
   if (rateLimiter) {
     estimatedTokens = rateLimiter.estimateTokens(
-      candidate.title,
-      candidate.description,
-      candidate.acceptance_criteria
+      candidate.title || '',
+      candidate.description || '',
+      candidate.acceptance_criteria || ''
     )
 
     const waitMs = await rateLimiter.checkLimit(estimatedTokens)

@@ -141,6 +141,14 @@ export interface GetAgentConfigResponse {
     max_openai_tokens_per_hour: number
   }
   version: string
+  version_info?: {
+    recommended_version: string
+    download_url: string
+    checksum_sha256: string
+    release_notes: string | null
+    is_required: boolean
+    should_update: boolean
+  } | null
 }
 
 export interface SignalRequest {
@@ -205,9 +213,11 @@ export interface ConsensusEvaluationPayload {
 export interface UpsertCandidatesRequest {
   candidates: Array<{
     ado_work_item_id: string
-    title: string
-    description: string
-    acceptance_criteria: string
+    ado_changed_date: string
+    ado_created_date: string
+    title?: string  // Optional for metadata-only sync
+    description?: string  // Optional for metadata-only sync
+    acceptance_criteria?: string  // Optional for metadata-only sync
     context: Record<string, unknown>
   }>
   sync_run_id?: string

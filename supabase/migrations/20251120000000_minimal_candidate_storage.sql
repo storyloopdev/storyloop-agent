@@ -36,17 +36,24 @@ CREATE INDEX IF NOT EXISTS idx_candidates_ado_lookup
 
 -- Step 5: Add check constraint to ensure data integrity
 -- AI suggestions must have content, ADO work items should not
-ALTER TABLE candidates ADD CONSTRAINT chk_candidate_content_by_kind
-  CHECK (
-    -- AI suggestions must have title and description
-    (kind = 'AI_SUGGESTION' AND title IS NOT NULL AND description IS NOT NULL)
-    OR
-    -- ADO work items can have NULL content (fetched on-demand)
-    (kind = 'ADO_WORK_ITEM')
-    OR
-    -- Legacy candidates (before this migration) may have content
-    (kind IS NULL)
-  );
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'chk_candidate_content_by_kind'
+  ) THEN
+    ALTER TABLE candidates ADD CONSTRAINT chk_candidate_content_by_kind
+      CHECK (
+        -- AI suggestions must have title and description
+        (kind = 'AI_SUGGESTION' AND title IS NOT NULL AND description IS NOT NULL)
+        OR
+        -- ADO work items can have NULL content (fetched on-demand)
+        (kind = 'ADO_WORK_ITEM')
+        OR
+        -- Legacy candidates (before this migration) may have content
+        (kind IS NULL)
+      );
+  END IF;
+END $$;
 
 -- Step 6: Update existing ADO candidates to track their changed dates
 -- This helps establish a baseline for incremental sync

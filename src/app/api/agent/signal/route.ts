@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     // Update agent version if provided in heartbeat payload
     const heartbeatSignal = body.signals.find(s => s.type === 'heartbeat')
-    if (heartbeatSignal?.payload?.version) {
+    if (heartbeatSignal?.payload?.version && typeof heartbeatSignal.payload.version === 'string') {
       await updateAgentVersion(authResult.agent_id, heartbeatSignal.payload.version)
     }
 
