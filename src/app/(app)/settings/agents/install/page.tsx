@@ -1,10 +1,10 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { agentManagementService } from '@/lib/services/agent-management.service'
-import { Button } from './button'
+import { Button } from '@/components/button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import { SetupFlow } from '../components/setup-flow'
+import { SetupFlow } from '../setup-flow'
 
 export const dynamic = 'force-dynamic'
 

@@ -1,4 +1,4 @@
-﻿import FieldPill from '@/components/field-pill'
+﻿import FieldPill from './field-pill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 import { Badge } from '@/components/badge'
 import { Separator } from '@/components/separator'

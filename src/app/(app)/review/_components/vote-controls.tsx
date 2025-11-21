@@ -1,7 +1,7 @@
 ﻿import { X, Check } from 'lucide-react'
 
 import { Button } from '@/components/button'
-import { Kbd } from '@/components/kbd'
+import { Kbd } from './kbd'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'
 
 interface VoteControlsProps {
