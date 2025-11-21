@@ -63,7 +63,7 @@ export function ConfigurationTab({ workspaceId, currentConfig }: ConfigurationTa
   return (
     <div className="space-y-2">
       {/* Poll Interval */}
-      <div className="flex items-center justify-between px-3 py-2.5 border rounded-lg hover:bg-muted/20 transition-colors">
+      <div className="flex items-center justify-between px-3 py-2 border rounded-lg hover:bg-muted/20 transition-colors min-h-[60px]">
         <div className="flex-1">
           <Label className="text-sm font-medium">Poll Interval</Label>
           <p className="text-sm text-muted-foreground">How often the agent checks for new work</p>
@@ -77,7 +77,7 @@ export function ConfigurationTab({ workspaceId, currentConfig }: ConfigurationTa
       </div>
 
       {/* Health Check Interval */}
-      <div className="flex items-center justify-between px-3 py-2.5 border rounded-lg hover:bg-muted/20 transition-colors">
+      <div className="flex items-center justify-between px-3 py-2 border rounded-lg hover:bg-muted/20 transition-colors min-h-[60px]">
         <div className="flex-1">
           <Label className="text-sm font-medium">Health Check Interval</Label>
           <p className="text-sm text-muted-foreground">How often the agent reports its health status</p>
