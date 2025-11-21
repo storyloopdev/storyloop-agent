@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Button } from './button'
+import { Button } from '@/components/button'
 import { Loader2, Play } from 'lucide-react'
 import { triggerTaskAction } from '../actions'
 

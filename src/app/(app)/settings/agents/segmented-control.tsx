@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { Badge } from './badge'
+import { Badge } from '@/components/badge'
 
 interface Option {
   value: string

@@ -4,7 +4,7 @@ import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { isSetupComplete } from '@/lib/onboarding/status'
 import { getCurrentOnboardingStep } from '@/lib/db/queries/onboarding'
 import { WorkspacePermissions } from '@/lib/permissions'
-import { SetupHeader } from '@/components/setup-header'
+import { SetupHeader } from './_components/setup-header'
 
 /**
  * Onboarding Route Group Layout

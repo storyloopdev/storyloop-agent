@@ -195,7 +195,7 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
 
   // If currentStepId is null, all steps are complete - show completion UI
   if (currentStepId === null) {
-    const { CompletionStep } = require('@/components/onboarding/steps/completion-step')
+    const { CompletionStep } = require('./steps/completion-step')
     return (
       <div className="w-full max-w-lg mx-auto">
         {/* Simple progress indicator showing 100% */}

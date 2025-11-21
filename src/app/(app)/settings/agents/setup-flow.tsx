@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from './button'
+import { Button } from '@/components/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from './collapsible'
+} from '@/components/collapsible'
 import {
   CheckCircle,
   Copy,
@@ -18,7 +18,7 @@ import {
   Download,
   Terminal
 } from 'lucide-react'
-import { registerAgentAction } from '../actions'
+import { registerAgentAction } from './actions'
 
 interface SetupFlowProps {
   apiUrl: string

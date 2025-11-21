@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Button } from './button'
-import { Label } from './label'
+import { Button } from '@/components/button'
+import { Label } from '@/components/label'
 import { Loader2, Save } from 'lucide-react'
-import { SegmentedControl } from '../components/segmented-control'
+import { SegmentedControl } from '../segmented-control'
 import { updateAgentConfigAction } from '../actions'
 
 interface ConfigurationTabProps {

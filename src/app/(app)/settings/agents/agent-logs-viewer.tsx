@@ -1,16 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Input } from './input'
-import { Button } from './button'
+import { Input } from '@/components/input'
+import { Button } from '@/components/button'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from './select'
-import { Badge } from './badge'
+} from '@/components/select'
+import { Badge } from '@/components/badge'
 import { Search, RefreshCw } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 

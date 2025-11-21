@@ -27,7 +27,6 @@ import {
   MoreVertical,
   BookOpen,
 } from 'lucide-react'
-import { HeartbeatDivider } from '@/components/heartbeat'
 import type { AgentStatus } from '@/lib/db/types/agent.types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
@@ -337,7 +336,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
           {/* Version Info (if exists) */}
           {(initialData.versionInfo.currentVersion || hasUpdate) && (
             <>
-              <HeartbeatDivider status={initialData.status} />
+              <div className="h-px bg-border my-2" />
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 {initialData.versionInfo.currentVersion && hasUpdate ? (
                   <>
