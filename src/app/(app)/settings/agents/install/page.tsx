@@ -4,7 +4,7 @@ import { agentManagementService } from '@/lib/services/agent-management.service'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import { SetupFlow } from '../components/SetupFlow'
+import { SetupFlow } from '../components/setup-flow'
 
 export const dynamic = 'force-dynamic'
 

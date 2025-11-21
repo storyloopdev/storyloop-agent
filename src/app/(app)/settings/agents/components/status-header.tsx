@@ -1,7 +1,7 @@
 'use client'
 
 import type { AgentStatus } from '@/lib/db/types/agent.types'
-import { HeartbeatLine } from '@/components/ui/heartbeat-line'
+import { HeartbeatDivider } from '@/components/ui/heartbeat'
 
 interface StatusHeaderProps {
   status: AgentStatus
@@ -72,7 +72,7 @@ export function StatusHeader({ status, lastHeartbeat, agentVersion, recommendedV
       </div>
 
       {/* Heartbeat divider (only show if version info exists) */}
-      {hasVersionInfo && <HeartbeatLine status={status} asDivider />}
+      {hasVersionInfo && <HeartbeatDivider status={status} />}
 
       {/* Version (if exists) */}
       {hasVersionInfo && (

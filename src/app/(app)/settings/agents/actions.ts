@@ -38,6 +38,13 @@ const UpdateConfigSchema = z.object({
   maxConcurrentTasks: z.number().optional(),
 })
 
+const UpdateWorkerStateSchema = z.object({
+  workspaceId: z.string(),
+  workerType: z.string(),
+  enabled: z.boolean(),
+  currentEnabledWorkers: z.array(z.string()),
+})
+
 /**
  * Register a new agent for the workspace
  */
@@ -164,5 +171,44 @@ export const updateAgentConfigAction = adminAction
 
     return {
       success: true,
+    }
+  })
+
+/**
+ * Update individual worker state
+ */
+export const updateWorkerStateAction = adminAction
+  .schema(UpdateWorkerStateSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Start with the current list of enabled workers
+    let enabledWorkers = [...data.currentEnabledWorkers]
+
+    if (data.enabled) {
+      // Add the worker if not already in the list
+      if (!enabledWorkers.includes(data.workerType)) {
+        enabledWorkers.push(data.workerType)
+      }
+    } else {
+      // Remove the worker from the list
+      enabledWorkers = enabledWorkers.filter((w: string) => w !== data.workerType)
+    }
+
+    // Update configuration with the new list
+    await agentManagementService.updateAgentConfiguration(
+      data.workspaceId,
+      ctx.userId,
+      {
+        enabledTaskTypes: enabledWorkers as any,
+        pollIntervalMs: undefined,
+        heartbeatIntervalMs: undefined,
+        maxConcurrentTasks: undefined,
+      }
+    )
+
+    revalidatePath('/settings/agents')
+
+    return {
+      success: true,
+      enabledWorkers,
     }
   })

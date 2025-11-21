@@ -1,7 +1,7 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { agentManagementService } from '@/lib/services/agent-management.service'
-import AgentDashboard from './AgentDashboard'
+import AgentDashboard from './agent-dashboard'
 
 export const dynamic = 'force-dynamic'
 
