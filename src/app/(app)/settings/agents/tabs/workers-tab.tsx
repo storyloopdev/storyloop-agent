@@ -80,7 +80,7 @@ export function WorkersTab({ workspaceId, enabledWorkers: initialWorkers }: Work
           >
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium">{worker.name}</div>
-              <div className="text-xs text-muted-foreground">{worker.description}</div>
+              <div className="text-sm text-muted-foreground">{worker.description}</div>
             </div>
             <div className="ml-4 flex items-center flex-shrink-0">
               {isLoading && (

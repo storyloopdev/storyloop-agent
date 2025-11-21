@@ -57,7 +57,7 @@ export function ActionsTab({ workspaceId, agentEnabled, agentStatus }: ActionsTa
           >
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium">{action.name}</div>
-              <div className="text-xs text-muted-foreground">{action.description}</div>
+              <div className="text-sm text-muted-foreground">{action.description}</div>
             </div>
             <Button
               size="sm"
@@ -83,7 +83,7 @@ export function ActionsTab({ workspaceId, agentEnabled, agentStatus }: ActionsTa
       })}
 
       {isDisabled && (
-        <p className="text-xs text-muted-foreground px-3 py-2">
+        <p className="text-sm text-muted-foreground px-3 py-2">
           {agentStatus === 'offline' && 'Agent is offline'}
           {agentStatus === 'not_installed' && 'Agent is not installed'}
           {!agentEnabled && agentStatus === 'online' && 'Agent is disabled'}

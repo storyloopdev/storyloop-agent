@@ -61,12 +61,12 @@ export function ConfigurationTab({ workspaceId, currentConfig }: ConfigurationTa
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* Poll Interval */}
       <div className="flex items-center justify-between px-3 py-2.5 border rounded-lg hover:bg-muted/20 transition-colors">
         <div className="flex-1">
           <Label className="text-sm font-medium">Poll Interval</Label>
-          <p className="text-xs text-muted-foreground">How often the agent checks for new work</p>
+          <p className="text-sm text-muted-foreground">How often the agent checks for new work</p>
         </div>
         <SegmentedControl
           options={POLL_OPTIONS}
@@ -80,7 +80,7 @@ export function ConfigurationTab({ workspaceId, currentConfig }: ConfigurationTa
       <div className="flex items-center justify-between px-3 py-2.5 border rounded-lg hover:bg-muted/20 transition-colors">
         <div className="flex-1">
           <Label className="text-sm font-medium">Health Check Interval</Label>
-          <p className="text-xs text-muted-foreground">How often the agent reports its health status</p>
+          <p className="text-sm text-muted-foreground">How often the agent reports its health status</p>
         </div>
         <SegmentedControl
           options={HEALTH_OPTIONS}
@@ -90,28 +90,26 @@ export function ConfigurationTab({ workspaceId, currentConfig }: ConfigurationTa
         />
       </div>
 
-      {/* Save Button */}
-      {hasChanges() && (
-        <div className="flex justify-end pt-2">
-          <Button
-            size="sm"
-            onClick={handleSave}
-            disabled={isPending}
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="mr-2 h-3 w-3" />
-                Save Changes
-              </>
-            )}
-          </Button>
-        </div>
-      )}
+      {/* Save Button - Always visible, disabled when no changes */}
+      <div className="flex justify-end pt-2">
+        <Button
+          size="sm"
+          onClick={handleSave}
+          disabled={isPending || !hasChanges()}
+        >
+          {isPending ? (
+            <>
+              <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            <>
+              <Save className="mr-2 h-3 w-3" />
+              Save Changes
+            </>
+          )}
+        </Button>
+      </div>
     </div>
   )
 }
