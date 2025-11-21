@@ -7,7 +7,7 @@ type AgentInsert = Database['public']['Tables']['agents']['Insert']
 type AgentUpdate = Database['public']['Tables']['agents']['Update']
 type Json = Database['public']['Tables']['agents']['Row']['metadata']
 
-export type AgentType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_EVALUATION'
+export type AgentType = 'SUGGESTION' | 'FETCHER' | 'APPLY'
 export type AgentStatus = 'IDLE' | 'PROCESSING' | 'OFFLINE'
 
 /**

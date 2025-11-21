@@ -12,19 +12,19 @@ interface WorkersTabProps {
 
 const WORKERS = [
   {
-    value: 'ado_sync',
+    value: 'fetcher',
     name: 'Fetcher',
     description: 'Pull new work items from Azure DevOps'
   },
   {
-    value: 'clarity_suggestion',
-    name: 'Clarity Suggestions',
+    value: 'suggestion',
+    name: 'Suggestions',
     description: 'Generate AI-powered improvement suggestions'
   },
   {
-    value: 'consensus_evaluation',
-    name: 'Consensus Evaluation',
-    description: 'Evaluate voting patterns across reviewers'
+    value: 'apply',
+    name: 'Apply',
+    description: 'Apply approved suggestions to work items'
   }
 ]
 

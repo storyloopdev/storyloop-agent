@@ -187,19 +187,19 @@ export class AgentManagementService {
     let task
 
     switch (taskType) {
-      case 'ado_sync':
+      case 'fetcher':
         task = await createAdoSyncTask(workspaceId, {
           triggered_by: 'manual',
         })
         break
 
-      case 'clarity_suggestion':
+      case 'suggestion':
         // For manual trigger, we need to specify which candidate
-        throw new Error('Clarity suggestion requires a candidate_id')
+        throw new Error('Suggestion requires a candidate_id')
 
-      case 'consensus_evaluation':
+      case 'apply':
         // For manual trigger, check all candidates
-        task = await createAgentTask(workspaceId, 'consensus_evaluation', {
+        task = await createAgentTask(workspaceId, 'apply', {
           check_all: true,
           triggered_by: triggeredBy,
         })

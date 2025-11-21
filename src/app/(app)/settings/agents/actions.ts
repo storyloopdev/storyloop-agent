@@ -22,12 +22,12 @@ const ToggleAgentSchema = z.object({
 
 const TriggerTaskSchema = z.object({
   workspaceId: z.string(),
-  taskType: z.enum(['ado_sync', 'clarity_suggestion', 'consensus_evaluation']),
+  taskType: z.enum(['fetcher', 'suggestion', 'apply']),
 })
 
 const RetryFailedTasksSchema = z.object({
   workspaceId: z.string(),
-  taskType: z.enum(['ado_sync', 'clarity_suggestion', 'consensus_evaluation']).optional(),
+  taskType: z.enum(['fetcher', 'suggestion', 'apply']).optional(),
 })
 
 const UpdateConfigSchema = z.object({

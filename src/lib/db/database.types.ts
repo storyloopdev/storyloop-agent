@@ -974,12 +974,12 @@ export type Database = {
     }
     Enums: {
       agent_status: "IDLE" | "PROCESSING" | "OFFLINE"
-      agent_type: "CLARITY_SUGGESTION" | "ADO_SYNC" | "CONSENSUS_EVALUATION"
+      agent_type: "SUGGESTION" | "FETCHER" | "APPLY"
       background_job_status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED"
       background_job_type:
-        | "CLARITY_SUGGESTION"
-        | "ADO_SYNC"
-        | "CONSENSUS_EVALUATION"
+        | "SUGGESTION"
+        | "FETCHER"
+        | "APPLY"
       candidate_kind: "ADO_WORK_ITEM" | "AI_SUGGESTION" | "APPROVED_SUGGESTION"
       candidate_status: "PENDING" | "ACCEPTED" | "NEEDS_REVISION"
       field_type: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
@@ -1120,12 +1120,12 @@ export const Constants = {
   public: {
     Enums: {
       agent_status: ["IDLE", "PROCESSING", "OFFLINE"],
-      agent_type: ["CLARITY_SUGGESTION", "ADO_SYNC", "CONSENSUS_EVALUATION"],
+      agent_type: ["SUGGESTION", "FETCHER", "APPLY"],
       background_job_status: ["PENDING", "RUNNING", "COMPLETED", "FAILED"],
       background_job_type: [
-        "CLARITY_SUGGESTION",
-        "ADO_SYNC",
-        "CONSENSUS_EVALUATION",
+        "SUGGESTION",
+        "FETCHER",
+        "APPLY",
       ],
       candidate_kind: ["ADO_WORK_ITEM", "AI_SUGGESTION", "APPROVED_SUGGESTION"],
       candidate_status: ["PENDING", "ACCEPTED", "NEEDS_REVISION"],

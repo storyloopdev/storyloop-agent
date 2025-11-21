@@ -637,8 +637,9 @@ The system follows a **multi-process architecture** with three separate services
 
 Workers are organized by **logical agent type**, not by container or process. Each agent type handles specific job categories:
 
-- **CLARITY_SUGGESTION** - Generates AI-powered suggestions for candidates with low clarity scores
-- **ADO_SYNC** - Synchronizes work items from Azure DevOps in the background
+- **SUGGESTION** - Generates AI-powered suggestions for candidates with low clarity scores
+- **FETCHER** - Synchronizes work items from Azure DevOps in the background
+- **APPLY** - Applies approved suggestions back to Azure DevOps
 
 ### Worker Configuration
 
@@ -646,15 +647,15 @@ Workers are configured via environment variables:
 
 ```bash
 # Worker Identity
-WORKER_ID=worker-clarity-1                    # Unique worker identifier (auto-generated if not set)
-WORKER_TYPES=CLARITY_SUGGESTION               # Comma-separated list of job types to process
+WORKER_ID=worker-suggestion-1                 # Unique worker identifier (auto-generated if not set)
+WORKER_TYPES=SUGGESTION                       # Comma-separated list of job types to process
 
 # Polling & Concurrency
 POLL_INTERVAL_MS=5000                         # How often to check for new jobs (default: 5s)
 MAX_CONCURRENT_JOBS=3                         # Max jobs to process in parallel (default: 3)
 LOCK_TIMEOUT_MS=300000                        # Job lock timeout for crash recovery (default: 5 min)
 
-# OpenAI Rate Limiting (for CLARITY_SUGGESTION workers)
+# OpenAI Rate Limiting (for SUGGESTION workers)
 OPENAI_MAX_TOKENS_PER_MINUTE=90000
 OPENAI_MAX_REQUESTS_PER_MINUTE=60
 OPENAI_MAX_COST_PER_HOUR=5.0
@@ -666,10 +667,11 @@ HEALTH_PORT=3001                              # HTTP health check endpoint port
 
 ### Multi-Worker Deployment
 
-The `docker-compose.yml` includes two worker services by default:
+The `docker-compose.yml` includes three worker services by default:
 
-- **worker-clarity**: Handles `CLARITY_SUGGESTION` jobs (concurrency: 3)
-- **worker-sync**: Handles `ADO_SYNC` jobs (concurrency: 1, longer timeout)
+- **worker-suggestion**: Handles `SUGGESTION` jobs (concurrency: 3)
+- **worker-fetcher**: Handles `FETCHER` jobs (concurrency: 1, longer timeout)
+- **worker-apply**: Handles `APPLY` jobs (concurrency: 1)
 
 Workers can be scaled horizontally by running multiple instances with different `WORKER_ID` values.
 
@@ -732,9 +734,9 @@ Each worker exposes an HTTP health check endpoint at `http://localhost:3001/heal
 ```json
 {
   "status": "healthy",
-  "workerId": "worker-clarity-1",
-  "agentType": "CLARITY_SUGGESTION",
-  "workerTypes": ["CLARITY_SUGGESTION"],
+  "workerId": "worker-suggestion-1",
+  "agentType": "SUGGESTION",
+  "workerTypes": ["SUGGESTION"],
   "enabled": true,
   "activeJobs": 2,
   "concurrency": 3,
@@ -761,8 +763,9 @@ When an agent type is disabled via the admin UI:
   - `src/lib/db/queries/background-jobs.ts` - Job queue operations
 - **Services**:
   - `src/shared/services/agent-management.service.ts` - Admin operations (enable, disable, trigger, retry)
-  - `src/shared/jobs/ado-sync.service.ts` - ADO sync job handler
-  - `src/shared/jobs/suggestion.service.ts` - Clarity suggestion job handler
+  - `src/shared/jobs/ado-sync.service.ts` - Fetcher job handler
+  - `src/shared/jobs/suggestion.service.ts` - Suggestion job handler
+  - `src/shared/jobs/consensus.service.ts` - Apply job handler
 - **Worker**:
   - `src/worker/job-worker.ts` - Main worker loop, handler registry, health check server
   - `src/worker/rate-limiter.ts` - OpenAI token bucket rate limiter
@@ -794,9 +797,10 @@ To add a new agent type:
 3. **Register handler** in `src/worker/job-worker.ts`:
    ```typescript
    const jobHandlers = new Map<BackgroundJobType, JobHandler>([
-     [BackgroundJobType.CLARITY_SUGGESTION, createSuggestionHandler()],
-     [BackgroundJobType.ADO_SYNC, createAdoSyncHandler()],
-     [BackgroundJobType.MY_NEW_TYPE, createMyNewHandler()],  // Add here
+     ['SUGGESTION', createSuggestionHandler()],
+     ['FETCHER', createAdoSyncHandler()],
+     ['APPLY', createConsensusHandler()],
+     ['MY_NEW_TYPE', createMyNewHandler()],  // Add here
    ])
    ```
 

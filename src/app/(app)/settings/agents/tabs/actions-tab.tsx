@@ -13,10 +13,10 @@ interface ActionsTabProps {
 
 const MANUAL_ACTIONS = [
   {
-    id: 'ado_sync',
+    id: 'fetcher',
     name: 'Fetcher',
     description: 'Pull new work items from Azure DevOps',
-    taskType: 'ado_sync'
+    taskType: 'fetcher'
   }
 ]
 
@@ -31,7 +31,7 @@ export function ActionsTab({ workspaceId, agentEnabled, agentStatus }: ActionsTa
       try {
         const result = await triggerTaskAction({
           workspaceId,
-          taskType: taskType as 'ado_sync' | 'clarity_suggestion' | 'consensus_evaluation'
+          taskType: taskType as 'fetcher' | 'suggestion' | 'apply'
         })
 
         if (result?.serverError) {

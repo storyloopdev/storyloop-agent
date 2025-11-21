@@ -16,7 +16,7 @@ import type { ClarityReport } from '@shared/types'
 import type { Json } from '@/lib/db/database.types'
 
 type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
-type BackgroundJobType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_EVALUATION'
+type BackgroundJobType = 'SUGGESTION' | 'FETCHER' | 'APPLY'
 
 const VoteYesSchema = VoteSchema.omit({ resolution: true })
 const VoteNoSchema = VoteSchema.omit({ resolution: true })
@@ -81,9 +81,9 @@ export const voteYes = authActionWithWorkspace
         approval_count: currentCount + 1,
       }, ctx.workspaceId)
 
-      // Enqueue consensus evaluation job
+      // Enqueue apply job
       await enqueueJob({
-        jobType: 'CONSENSUS_EVALUATION',
+        jobType: 'APPLY',
         payload: { candidateId: payload.candidateId },
         workspaceId: ctx.workspaceId,
       })

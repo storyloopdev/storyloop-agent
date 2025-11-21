@@ -22,19 +22,19 @@ interface AgentConfigFormProps {
 // Worker definitions
 const WORKERS = [
   {
-    value: 'ado_sync',
+    value: 'fetcher',
     label: 'Fetcher',
     description: 'Pull new work items from Azure DevOps'
   },
   {
-    value: 'clarity_suggestion',
-    label: 'Clarity Suggestions',
+    value: 'suggestion',
+    label: 'Suggestions',
     description: 'Generate AI-powered improvement suggestions'
   },
   {
-    value: 'consensus_evaluation',
-    label: 'Consensus Evaluation',
-    description: 'Evaluate voting patterns'
+    value: 'apply',
+    label: 'Apply',
+    description: 'Apply approved suggestions to work items'
   },
 ]
 
@@ -73,7 +73,7 @@ export default function AgentConfigForm({ workspaceId, currentConfig }: AgentCon
 
   // Initialize state from current config
   const [enabledWorkers, setEnabledWorkers] = useState<string[]>(
-    currentConfig?.enabledTaskTypes ?? ['ado_sync', 'clarity_suggestion']
+    currentConfig?.enabledTaskTypes ?? ['fetcher', 'suggestion']
   )
 
   const [pollSpeed, setPollSpeed] = useState<keyof typeof POLL_SPEEDS>(
@@ -115,7 +115,7 @@ export default function AgentConfigForm({ workspaceId, currentConfig }: AgentCon
   }
 
   const hasChanges = () => {
-    const origEnabled = currentConfig?.enabledTaskTypes ?? ['ado_sync', 'clarity_suggestion']
+    const origEnabled = currentConfig?.enabledTaskTypes ?? ['fetcher', 'suggestion']
     const origPoll = currentConfig?.pollIntervalMs ?? 30000
     const origHealth = currentConfig?.heartbeatIntervalMs ?? 60000
 

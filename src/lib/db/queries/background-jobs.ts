@@ -8,7 +8,7 @@ type BackgroundJob = Database['public']['Tables']['background_jobs']['Row']
 type BackgroundJobInsert = Database['public']['Tables']['background_jobs']['Insert']
 type BackgroundJobUpdate = Database['public']['Tables']['background_jobs']['Update']
 
-export type BackgroundJobType = 'CLARITY_SUGGESTION' | 'ADO_SYNC' | 'CONSENSUS_EVALUATION'
+export type BackgroundJobType = 'SUGGESTION' | 'FETCHER' | 'APPLY'
 export type BackgroundJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 
 /**
@@ -16,28 +16,28 @@ export type BackgroundJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
  * Ensures type safety when enqueueing jobs
  */
 export type JobPayload =
-  | { jobType: 'CLARITY_SUGGESTION'; payload: SuggestionJobPayload }
-  | { jobType: 'ADO_SYNC'; payload: AdoSyncJobPayload }
-  | { jobType: 'CONSENSUS_EVALUATION'; payload: ConsensusJobPayload }
+  | { jobType: 'SUGGESTION'; payload: SuggestionJobPayload }
+  | { jobType: 'FETCHER'; payload: AdoSyncJobPayload }
+  | { jobType: 'APPLY'; payload: ConsensusJobPayload }
 
 /**
  * Enqueue a new background job (workspace-scoped)
  * Type-safe overloads for each job type
  */
 export async function enqueueJob(data: {
-  jobType: 'CLARITY_SUGGESTION'
+  jobType: 'SUGGESTION'
   payload: SuggestionJobPayload
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
-  jobType: 'ADO_SYNC'
+  jobType: 'FETCHER'
   payload: AdoSyncJobPayload
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
-  jobType: 'CONSENSUS_EVALUATION'
+  jobType: 'APPLY'
   payload: ConsensusJobPayload
   maxAttempts?: number
   workspaceId: string

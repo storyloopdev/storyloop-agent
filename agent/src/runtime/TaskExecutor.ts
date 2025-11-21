@@ -34,9 +34,9 @@ export class TaskExecutor {
 
     // Register task handlers
     this.handlers = new Map<string, TaskHandler>([
-      ['ado_sync', new AdoSyncHandler()],
-      ['clarity_suggestion', new ClaritySuggestionHandler()],
-      ['consensus_evaluation', new ConsensusEvaluationHandler()],
+      ['fetcher', new AdoSyncHandler()],
+      ['suggestion', new ClaritySuggestionHandler()],
+      ['apply', new ConsensusEvaluationHandler()],
     ])
   }
 

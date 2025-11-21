@@ -68,16 +68,16 @@ const MAX_RETRIES = 3
 const HEARTBEAT_INTERVAL_MS = 30_000 // Send heartbeat every 30 seconds
 const CONFIG_POLL_INTERVAL_MS = 30_000 // Check config changes every 30 seconds
 
-// Parse WORKER_TYPES from env (comma-separated) - defaults to CLARITY_SUGGESTION
-const WORKER_TYPES_ENV = process.env.WORKER_TYPES || 'CLARITY_SUGGESTION'
+// Parse WORKER_TYPES from env (comma-separated) - defaults to SUGGESTION
+const WORKER_TYPES_ENV = process.env.WORKER_TYPES || 'SUGGESTION'
 const WORKER_TYPES = WORKER_TYPES_ENV.split(',').map(
   (t) => t.trim() as BackgroundJobType,
 )
 
 // Determine primary agent type (first type in list)
-const AGENT_TYPE = (WORKER_TYPES[0] === 'ADO_SYNC'
-  ? 'ADO_SYNC'
-  : 'CLARITY_SUGGESTION') as AgentType
+const AGENT_TYPE = (WORKER_TYPES[0] === 'FETCHER'
+  ? 'FETCHER'
+  : 'SUGGESTION') as AgentType
 
 let isShuttingDown = false
 let isProcessing = false
@@ -114,9 +114,9 @@ const baseLogger: SuggestionJobLogger = (level, message, meta) => {
 }
 
 const jobHandlers = new Map<BackgroundJobType, JobHandler>([
-  ['CLARITY_SUGGESTION', createSuggestionHandler()],
-  ['ADO_SYNC', createAdoSyncHandler()],
-  ['CONSENSUS_EVALUATION', createConsensusHandler()],
+  ['SUGGESTION', createSuggestionHandler()],
+  ['FETCHER', createAdoSyncHandler()],
+  ['APPLY', createConsensusHandler()],
 ])
 
 /**

@@ -4,7 +4,7 @@ import { logger } from '../utils/logger'
 
 export interface AgentTask {
   id: string
-  type: 'ado_sync' | 'clarity_suggestion' | 'consensus_evaluation'
+  type: 'fetcher' | 'suggestion' | 'apply'
   payload: Record<string, any>
   scheduled_at: string
   priority: number

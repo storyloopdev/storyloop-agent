@@ -378,7 +378,7 @@ Get-EventLog -LogName Application -Source AdnoAgent -Newest 50
 
 2. **Task type not enabled**
    - Check Configuration tab → Verify task types are checked
-   - Enable required task types (ADO_SYNC, CLARITY_SUGGESTION, etc.)
+   - Enable required task types (FETCHER, SUGGESTION, APPLY)
 
 3. **Concurrency limit reached**
    - Check logs for active task count
@@ -386,7 +386,7 @@ Get-EventLog -LogName Application -Source AdnoAgent -Newest 50
 
 ### ADO Sync Failing
 
-**Symptoms**: ADO_SYNC tasks fail with errors
+**Symptoms**: FETCHER tasks fail with errors
 
 **Common Errors**:
 
@@ -402,9 +402,9 @@ Get-EventLog -LogName Application -Source AdnoAgent -Newest 50
    - Organization or project name is incorrect
    - Verify exact spelling (case-sensitive)
 
-### Clarity Suggestions Failing
+### Suggestions Failing
 
-**Symptoms**: CLARITY_SUGGESTION tasks fail
+**Symptoms**: SUGGESTION tasks fail
 
 **Common Errors**:
 

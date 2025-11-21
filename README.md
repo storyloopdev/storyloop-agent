@@ -108,19 +108,20 @@ Regular users can see high-level workspace status, but only administrators can c
 # Terminal 1: Start web app
 npm run dev
 
-# Terminal 2: Start clarity worker
+# Terminal 2: Start suggestion worker
 npm run worker:dev
 
-# Optional Terminal 3: Start sync worker
-WORKER_TYPES=ADO_SYNC npm run worker:dev
+# Optional Terminal 3: Start fetcher worker
+WORKER_TYPES=FETCHER npm run worker:dev
 ```
 
 The `worker:dev` script uses `tsx` to run TypeScript directly without compilation.
 
 #### Agent Types
 
-1. **CLARITY_SUGGESTION** - Generates AI-powered suggestions for work items with low clarity scores
-2. **ADO_SYNC** - Synchronizes Azure DevOps work items in the background (instead of blocking the UI)
+1. **SUGGESTION** - Generates AI-powered suggestions for work items with low clarity scores
+2. **FETCHER** - Synchronizes Azure DevOps work items in the background (instead of blocking the UI)
+3. **APPLY** - Applies approved suggestions back to Azure DevOps
 
 Each agent type can be enabled/disabled and configured independently from the admin UI at `/settings/agents`.
 
@@ -130,15 +131,15 @@ Workers are configured via environment variables:
 
 ```bash
 # Worker Identity
-WORKER_ID=worker-clarity-1                    # Unique worker identifier (auto-generated if not set)
-WORKER_TYPES=CLARITY_SUGGESTION               # Comma-separated list of job types to process
+WORKER_ID=worker-suggestion-1                 # Unique worker identifier (auto-generated if not set)
+WORKER_TYPES=SUGGESTION                       # Comma-separated list of job types to process
 
 # Polling & Concurrency
 POLL_INTERVAL_MS=5000                         # How often to check for new jobs (default: 5s)
 MAX_CONCURRENT_JOBS=3                         # Max jobs to process in parallel (default: 3)
 LOCK_TIMEOUT_MS=300000                        # Job lock timeout for crash recovery (default: 5 min)
 
-# OpenAI Rate Limiting (for CLARITY_SUGGESTION workers)
+# OpenAI Rate Limiting (for SUGGESTION workers)
 OPENAI_MAX_TOKENS_PER_MINUTE=90000
 OPENAI_MAX_REQUESTS_PER_MINUTE=60
 OPENAI_MAX_COST_PER_HOUR=5.0
@@ -171,8 +172,8 @@ Returns:
 ```json
 {
   "status": "healthy",
-  "workerId": "worker-clarity-1",
-  "agentType": "CLARITY_SUGGESTION",
+  "workerId": "worker-suggestion-1",
+  "agentType": "SUGGESTION",
   "enabled": true,
   "activeJobs": 2,
   "concurrency": 3,

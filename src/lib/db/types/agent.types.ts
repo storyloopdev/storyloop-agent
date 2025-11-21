@@ -56,9 +56,9 @@ export interface AgentSignal {
 }
 
 export type AgentTaskType =
-  | 'ado_sync'
-  | 'clarity_suggestion'
-  | 'consensus_evaluation'
+  | 'fetcher'
+  | 'suggestion'
+  | 'apply'
 
 export type AgentTaskStatus =
   | 'PENDING'
@@ -198,12 +198,12 @@ export interface AdoSyncPayload {
   triggered_by?: 'manual' | 'scheduled' | 'admin'
 }
 
-export interface ClaritySuggestionPayload {
+export interface SuggestionPayload {
   candidate_id: string
   triggered_by?: string
 }
 
-export interface ConsensusEvaluationPayload {
+export interface ApplyPayload {
   candidate_id: string
   check_all?: boolean
 }

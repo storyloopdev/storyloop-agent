@@ -31,7 +31,7 @@ ENCRYPTION_KEY="your-32-char-key"
 
 # Worker Configuration
 WORKER_ID="worker-1"                          # Auto-generated if not set
-WORKER_TYPES="CLARITY_SUGGESTION,ADO_SYNC"   # Comma-separated job types
+WORKER_TYPES="SUGGESTION,FETCHER"             # Comma-separated job types
 POLL_INTERVAL_MS="5000"                       # Check for jobs every 5s
 MAX_CONCURRENT_JOBS="3"                       # Process 3 jobs in parallel
 LOCK_TIMEOUT_MS="300000"                      # 5min timeout for stale jobs
@@ -77,9 +77,9 @@ HEALTH_PORT="3001"                            # HTTP health endpoint
 
 | Type | Handler | Purpose |
 |------|---------|---------|
-| `CLARITY_SUGGESTION` | `processSuggestionJob` | Generate AI suggestions for unclear work items |
-| `ADO_SYNC` | `processAdoSyncJob` | Sync work items from Azure DevOps |
-| `CONSENSUS_EVALUATION` | `processConsensusEvaluation` | Award points when suggestions reach approval threshold |
+| `SUGGESTION` | `processSuggestionJob` | Generate AI suggestions for unclear work items |
+| `FETCHER` | `processAdoSyncJob` | Sync work items from Azure DevOps |
+| `APPLY` | `processConsensusEvaluation` | Apply approved suggestions to Azure DevOps |
 
 ## Job Lifecycle
 
@@ -109,7 +109,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       WORKER_ID: worker-prod-1
-      WORKER_TYPES: CLARITY_SUGGESTION,ADO_SYNC
+      WORKER_TYPES: SUGGESTION,FETCHER
     restart: unless-stopped
 ```
 
@@ -138,7 +138,7 @@ Response:
 {
   "status": "healthy",
   "workerId": "worker-1",
-  "agentType": "CLARITY_SUGGESTION",
+  "agentType": "SUGGESTION",
   "enabled": true,
   "activeJobs": 2,
   "concurrency": 3
@@ -239,8 +239,9 @@ npm run worker:dev -- --inspect
 import { enqueueJob } from '@/lib/db/queries/background-jobs'
 
 await enqueueJob({
-  type: 'CLARITY_SUGGESTION',
-  payload: { candidateId: 'your-id' }
+  jobType: 'SUGGESTION',
+  payload: { candidateId: 'your-id' },
+  workspaceId: 'your-workspace-id'
 })
 ```
 
