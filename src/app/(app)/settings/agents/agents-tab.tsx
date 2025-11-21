@@ -13,17 +13,17 @@ import {
 } from 'lucide-react'
 import type { Database } from '@/lib/db/database.types'
 
-import { Button } from '@/components/button'
+import { Button } from './button'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/card'
-import { Badge } from '@/components/badge'
-import { Switch } from '@/components/switch'
-import { EmptyState } from '@/components/empty-state'
+} from './card'
+import { Badge } from './badge'
+import { Switch } from './switch'
+import { EmptyState } from './empty-state'
 
 import {
   toggleAgentEnabled,

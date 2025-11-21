@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthErrorDisplay } from '@/components/auth-error-display'
+import { AuthErrorDisplay } from './_components/auth-error-display'
 
 export function ErrorDisplayWrapper() {
   return (

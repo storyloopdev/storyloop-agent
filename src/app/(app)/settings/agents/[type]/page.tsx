@@ -4,10 +4,10 @@ import { ActivityIcon, AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon, BotIcon 
 import type { Database } from '@/lib/db/database.types'
 
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
-import { Badge } from '@/components/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
-import { Button } from '@/components/button'
-import { EmptyState } from '@/components/empty-state'
+import { Badge } from './badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './card'
+import { Button } from './button'
+import { EmptyState } from './empty-state'
 import { agentManagementService } from '@shared/services/agent-management.service'
 
 export const dynamic = 'force-dynamic'

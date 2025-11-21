@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Wizard } from '@/components/onboarding/wizard'
+import { Wizard } from './_components/wizard'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 interface OnboardingClientProps {

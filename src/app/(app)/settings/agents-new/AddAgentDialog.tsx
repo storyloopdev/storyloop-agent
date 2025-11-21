@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/button'
 import {
   Dialog,
   DialogContent,
@@ -10,11 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+} from '@/components/dialog'
+import { Input } from '@/components/input'
+import { Label } from '@/components/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
+import { Alert, AlertDescription, AlertTitle } from '@/components/alert'
 import { CheckCircle, Copy, Loader2, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

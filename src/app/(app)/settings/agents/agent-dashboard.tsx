@@ -2,8 +2,8 @@
 
 import { useState, useTransition, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Button } from './button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 import {
   Dialog,
   DialogContent,
@@ -11,14 +11,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from './dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from './dropdown-menu'
 import {
   Loader2,
   RotateCw,
@@ -27,13 +27,13 @@ import {
   MoreVertical,
   BookOpen,
 } from 'lucide-react'
-import { HeartbeatDivider } from '@/components/ui/heartbeat'
+import { HeartbeatDivider } from './heartbeat'
 import type { AgentStatus } from '@/lib/db/types/agent.types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
 // Import components
-import { StatusHeader } from './components/status-header'
-import { SuccessScreen } from './components/success-screen'
+import { StatusHeader } from './status-header'
+import { SuccessScreen } from './success-screen'
 
 // Import tabs
 import AgentLogsViewer from './tabs/logs-tab'

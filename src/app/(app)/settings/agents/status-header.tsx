@@ -1,7 +1,7 @@
 'use client'
 
 import type { AgentStatus } from '@/lib/db/types/agent.types'
-import { HeartbeatDivider } from '@/components/ui/heartbeat'
+import { HeartbeatDivider } from './heartbeat'
 
 interface StatusHeaderProps {
   status: AgentStatus

@@ -9,9 +9,9 @@ import { registerStep } from './registry'
 import type { SetupStep } from './types'
 
 // Import step components
-import { ADOConnectionStep } from '@/components/onboarding/steps/ado-connection-step'
-import { MetadataStep } from '@/components/onboarding/steps/metadata-step'
-import { ClarityStep } from '@/components/onboarding/steps/clarity-step'
+import { ADOConnectionStep } from '@/app/(onboarding)/onboarding/_components/steps/ado-connection-step'
+import { MetadataStep } from '@/app/(onboarding)/onboarding/_components/steps/metadata-step'
+import { ClarityStep } from '@/app/(onboarding)/onboarding/_components/steps/clarity-step'
 
 // Import validation functions
 import { setupService } from '@shared/services/setup.service'

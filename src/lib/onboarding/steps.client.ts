@@ -9,11 +9,11 @@
 import { registerStep } from './registry'
 
 // Import step components
-import { ProfileStep } from '@/components/onboarding/steps/profile-step'
-import { WorkspaceStep } from '@/components/onboarding/steps/workspace-step'
-import { ADOConnectionStep } from '@/components/onboarding/steps/ado-connection-step'
-import { MetadataStep } from '@/components/onboarding/steps/metadata-step'
-import { ClarityStep } from '@/components/onboarding/steps/clarity-step'
+import { ProfileStep } from '@/app/(onboarding)/onboarding/_components/steps/profile-step'
+import { WorkspaceStep } from '@/app/(onboarding)/onboarding/_components/steps/workspace-step'
+import { ADOConnectionStep } from '@/app/(onboarding)/onboarding/_components/steps/ado-connection-step'
+import { MetadataStep } from '@/app/(onboarding)/onboarding/_components/steps/metadata-step'
+import { ClarityStep } from '@/app/(onboarding)/onboarding/_components/steps/clarity-step'
 
 /**
  * Stub validation function

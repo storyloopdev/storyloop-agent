@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Switch } from '@/components/ui/switch'
+import { Switch } from './switch'
 import { Loader2 } from 'lucide-react'
 import { updateWorkerStateAction } from '../actions'
 

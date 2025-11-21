@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
+import { Button } from './button'
+import { Label } from './label'
 import { Loader2, Save } from 'lucide-react'
 import { SegmentedControl } from '../components/segmented-control'
 import { updateAgentConfigAction } from '../actions'

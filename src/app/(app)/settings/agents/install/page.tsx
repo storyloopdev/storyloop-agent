@@ -1,7 +1,7 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { agentManagementService } from '@/lib/services/agent-management.service'
-import { Button } from '@/components/ui/button'
+import { Button } from './button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { SetupFlow } from '../components/setup-flow'

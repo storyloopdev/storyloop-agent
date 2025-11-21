@@ -12,9 +12,9 @@
 
 import { useCallback, useEffect, useState, useTransition } from 'react'
 
-import FieldSection from '@/components/field-section'
-import VoteControls from '@/components/vote-controls'
-import ContextPanel from '@/components/context-panel'
+import FieldSection from './_components/field-section'
+import VoteControls from './_components/vote-controls'
+import ContextPanel from './_components/context-panel'
 import { ApprovalIndicator } from '@/components/approval-indicator'
 import { Card, CardContent } from '@/components/card'
 import type { ReviewCandidate } from '@shared/types'

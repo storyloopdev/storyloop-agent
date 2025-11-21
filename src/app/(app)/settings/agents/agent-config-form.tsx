@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { Badge } from '@/components/ui/badge'
+import { Button } from './button'
+import { Label } from './label'
+import { Switch } from './switch'
+import { Badge } from './badge'
 import { Loader2, Save } from 'lucide-react'
 import { updateAgentConfigAction } from './actions'
 

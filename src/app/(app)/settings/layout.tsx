@@ -1,4 +1,4 @@
-import { SideNav } from '@/components/layout/side-nav'
+import { SideNav } from './_components/side-nav'
 import { requireAuth } from '@/lib/auth/guards'
 import { WorkspacePermissions } from '@/lib/permissions'
 
