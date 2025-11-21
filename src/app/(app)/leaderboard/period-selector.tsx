@@ -1,6 +1,4 @@
-'use client'
-
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Button } from '@/components/button'
 
 export type Period = 'week' | 'month' | 'alltime'
@@ -16,8 +14,6 @@ interface PeriodSelectorProps {
 }
 
 export default function PeriodSelector({ currentPeriod }: PeriodSelectorProps) {
-  const router = useRouter()
-
   return (
     <div className="flex gap-2">
       {Object.entries(PERIOD_LABELS).map(([key, label]) => (
@@ -25,9 +21,11 @@ export default function PeriodSelector({ currentPeriod }: PeriodSelectorProps) {
           key={key}
           variant={currentPeriod === key ? 'default' : 'outline'}
           size="sm"
-          onClick={() => router.push(`/leaderboard?period=${key}`)}
+          asChild
         >
-          {label}
+          <Link href={`/leaderboard?period=${key}`}>
+            {label}
+          </Link>
         </Button>
       ))}
     </div>

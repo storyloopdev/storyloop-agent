@@ -1,14 +1,11 @@
-'use client'
-
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { TrophyIcon, LogOutIcon } from 'lucide-react'
-import { useAction } from 'next-safe-action/hooks'
-import { cn } from '@shared/utils'
-import { getUserPoints } from '@/app/(app)/actions'
-import { createBrowserSupabaseClient } from '@/lib/supabase/client'
+import { TrophyIcon } from 'lucide-react'
 import { WorkspacePermissions, type WorkspaceRole } from '@/lib/permissions'
+import { SignOutButton } from './sign-out-button'
+import { NavLinks } from './nav-links'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { getUserPointSummary } from '@/lib/db/queries/point-events'
+import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 
 interface TopBarProps {
   workspaces?: Array<{
@@ -25,46 +22,27 @@ interface TopBarProps {
   userWorkspaceRole?: WorkspaceRole | null
 }
 
-export function TopBar({
+export async function TopBar({
   workspaces = [],
   currentWorkspace,
   userWorkspaceRole = null
 }: TopBarProps) {
   const canViewSettings = WorkspacePermissions.canViewSettings(userWorkspaceRole)
-  const pathname = usePathname()
-  const router = useRouter()
-  const [user, setUser] = useState<any>(null)
-  const supabase = createBrowserSupabaseClient()
-  
-  const { execute: executeGetPoints, result: pointsResult } = useAction(getUserPoints)
 
-  useEffect(() => {
-    const getUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      setUser(user)
-      if (user) {
-        executeGetPoints()
-      }
-    }
-    
-    getUser()
-    
-    // Listen for auth state changes to refresh user
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        executeGetPoints()
-      }
-    })
+  // Fetch user and points data server-side
+  const supabase = await createServerSupabaseClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-    return () => {
-      subscription.unsubscribe()
+  let totalPoints: number | null = null
+  if (user) {
+    const workspaceId = await getCurrentWorkspaceId()
+    if (workspaceId) {
+      const summary = await getUserPointSummary(user.id, workspaceId, {
+        includeRecentEvents: false,
+      })
+      totalPoints = summary.totalPoints
     }
-  }, [supabase.auth, executeGetPoints])
-  
-  const totalPoints = pointsResult?.data?.totalPoints ?? null
+  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -76,43 +54,7 @@ export function TopBar({
           >
             <span className="text-lg">adno</span>
           </Link>
-          <nav className="hidden items-center gap-1 sm:flex">
-            <Link
-              href="/review"
-              className={cn(
-                'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                pathname.startsWith('/review')
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-              )}
-            >
-              Review
-            </Link>
-            <Link
-              href="/leaderboard"
-              className={cn(
-                'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                pathname.startsWith('/leaderboard')
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-              )}
-            >
-              Leaderboard
-            </Link>
-            {canViewSettings && (
-              <Link
-                href="/settings"
-                className={cn(
-                  'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                  pathname.startsWith('/settings')
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                )}
-              >
-                Settings
-              </Link>
-            )}
-          </nav>
+          <NavLinks canViewSettings={canViewSettings} />
         </div>
         <div className="flex flex-1 items-center justify-end gap-3">
           {user && (
@@ -135,16 +77,7 @@ export function TopBar({
                   )}
                 </div>
               )}
-              <button
-                onClick={async () => {
-                  await supabase.auth.signOut()
-                  router.push('/login')
-                }}
-                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-9 w-9"
-                title="Sign out"
-              >
-                <LogOutIcon className="h-4 w-4" />
-              </button>
+              <SignOutButton />
             </>
           )}
         </div>

@@ -56,7 +56,8 @@
       "Bash(copy .env.test .env)",
       "Bash(python:*)",
       "Bash(npm start)",
-      "Bash(comm:*)"
+      "Bash(comm:*)",
+      "Bash(npm run:*)"
     ],
     "deny": [],
     "ask": []
