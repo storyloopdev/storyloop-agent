@@ -158,13 +158,6 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
     })
   }
 
-  // Auto-navigate to setup
-  useEffect(() => {
-    if (initialData.status === 'not_installed' && !showSuccessScreen) {
-      router.push('/settings/agents/install')
-    }
-  }, [initialData.status, showSuccessScreen, router])
-
   if (initialData.status === 'not_installed') {
     if (showSuccessScreen) {
       return (
