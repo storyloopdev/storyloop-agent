@@ -68,6 +68,7 @@ export default async function AgentInstallPage({ searchParams }: PageProps) {
         showKeyRotationNotice={!newApiKey}
         hasExistingKey={!!dashboard.agent?.key_prefix}
         keyPrefix={dashboard.agent?.key_prefix}
+        workspaceId={workspaceId}
       />
     </div>
   )

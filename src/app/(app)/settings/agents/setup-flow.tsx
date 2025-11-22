@@ -16,9 +16,10 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  Terminal
+  Terminal,
+  RotateCw
 } from 'lucide-react'
-import { registerAgentAction } from './actions'
+import { registerAgentAction, rotateAgentKeyAction } from './actions'
 
 interface SetupFlowProps {
   apiUrl: string
@@ -29,6 +30,7 @@ interface SetupFlowProps {
   showKeyRotationNotice?: boolean
   hasExistingKey?: boolean
   keyPrefix?: string | null
+  workspaceId: string
 }
 
 export function SetupFlow({
@@ -39,7 +41,8 @@ export function SetupFlow({
   existingApiKey,
   showKeyRotationNotice,
   hasExistingKey = false,
-  keyPrefix
+  keyPrefix,
+  workspaceId
 }: SetupFlowProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -61,6 +64,18 @@ export function SetupFlow({
         setGeneratedApiKey(result.data.api_key)
       } else if (result?.serverError) {
         alert(`Failed to generate API key: ${result.serverError}`)
+      }
+    })
+  }
+
+  const handleRotateKey = async () => {
+    startTransition(async () => {
+      const result = await rotateAgentKeyAction({ workspaceId })
+
+      if (result?.data) {
+        setGeneratedApiKey(result.data.apiKey)
+      } else if (result?.serverError) {
+        alert(`Failed to rotate API key: ${result.serverError}`)
       }
     })
   }
@@ -250,9 +265,22 @@ Start-Service -Name "AdnoAgent"`
           {/* Warning when no API key is available */}
           {!generatedApiKey && showKeyRotationNotice && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-              <p className="text-sm text-amber-900">
-                <strong>First:</strong> Click "Rotate API Key" in the menu above to generate a new key, then come back here.
+              <p className="text-sm text-amber-900 mb-3">
+                <strong>To install on additional machines:</strong> Generate a new API key for this installation.
               </p>
+              <Button
+                onClick={handleRotateKey}
+                disabled={isPending}
+                size="sm"
+                className="gap-2"
+              >
+                {isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RotateCw className="h-4 w-4" />
+                )}
+                {isPending ? 'Rotating...' : 'Rotate API Key'}
+              </Button>
             </div>
           )}
 
