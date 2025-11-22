@@ -27,7 +27,6 @@ import {
   failWorkerTask,
   releaseStaleTasks as releaseStaleTasksQuery,
   type WorkerTaskType,
-  type LoggerTask,
 } from '@/lib/db/queries/worker-tasks'
 
 import { OpenAIRateLimiter } from './rate-limiter'
@@ -57,7 +56,7 @@ type TaskHandler = (task: ClaimedTask, context: TaskContext) => Promise<void>
 export interface TaskContext {
   workerId: string
   rateLimiter: OpenAIRateLimiter
-  logger: SuggestionJobLogger
+  logger: SuggestionTaskLogger
 }
 
 const {
@@ -86,8 +85,8 @@ const WORKER_TYPES = WORKER_TYPES_ENV.split(',').map(
 // Determine primary agent type (first type in list)
 const AGENT_TYPE = (WORKER_TYPES[0] === 'FETCHER'
   ? 'FETCHER'
-  : WORKER_TYPES[0] === 'LOGGER'
-  ? 'LOGGER'
+  : WORKER_TYPES[0] === 'APPLY'
+  ? 'APPLY'
   : 'SUGGESTION') as AgentType
 
 let isShuttingDown = false
@@ -113,13 +112,12 @@ function safeStringify(v: unknown): string {
 
 // Initialize structured logger
 const structuredLogger: StructuredLogger = createWorkerLogger(WORKER_ID)
-const baseLogger: SuggestionTaskLogger = createCompatibleLogger(structuredLogger)
+const baseLogger = createCompatibleLogger(structuredLogger)
 
 const taskHandlers = new Map<WorkerTaskType, TaskHandler>([
   ['SUGGESTION', createSuggestionHandler()],
   ['FETCHER', createFetcherHandler()],
   ['APPLY', createConsensusHandler()],
-  ['LOGGER', createLoggerHandler()],
 ])
 
 /**
@@ -334,7 +332,7 @@ async function processNextBatch() {
   const context: TaskContext = {
     workerId: WORKER_ID,
     rateLimiter,
-    logger: baseLogger,
+    logger: baseLogger as any,
   }
 
   isProcessing = true
@@ -343,7 +341,7 @@ async function processNextBatch() {
     // This ensures all tasks complete even if one fails
     const results = await Promise.allSettled(
       tasks.map(async (task) => {
-        const taskLogger: SuggestionJobLogger = (level, message, meta) =>
+        const taskLogger: SuggestionTaskLogger = (level, message, meta) =>
           context.logger(level, message, { ...(meta ?? {}), taskId: task.id })
 
         await processTask(task, { ...context, logger: taskLogger })
@@ -446,45 +444,7 @@ function createConsensusHandler(): TaskHandler {
   }
 }
 
-function createLoggerHandler(): TaskHandler {
-  return async (task, context) => {
-    const loggerTask = task.payload as LoggerTask | null
-    if (!loggerTask || !loggerTask.workspaceId) {
-      throw new Error('Missing LoggerTask or workspaceId')
-    }
-
-    context.logger('info', 'Processing logger task', {
-      action: loggerTask.action,
-      workspaceId: loggerTask.workspaceId,
-    })
-
-    // Import cleanup function from agent-signals
-    const { cleanupOldSignals } = await import('@/lib/db/queries/agent-signals')
-
-    switch (loggerTask.action) {
-      case 'CLEANUP':
-        const deletedCount = await cleanupOldSignals(
-          loggerTask.workspaceId,
-          loggerTask.retentionDays || 7
-        )
-        context.logger('info', `Cleaned up ${deletedCount} old log entries`)
-        break
-
-      case 'AGGREGATE':
-        // TODO: Implement log aggregation
-        context.logger('info', 'Log aggregation not yet implemented')
-        break
-
-      case 'EXPORT':
-        // TODO: Implement log export
-        context.logger('info', 'Log export not yet implemented')
-        break
-
-      default:
-        throw new Error(`Unknown logger action: ${payload.action}`)
-    }
-  }
-}
+// NOTE: createLoggerHandler has been removed - LOGGER task type is deprecated
 
 export async function claimTasks(count: number): Promise<ClaimedTask[]> {
   const claimed: ClaimedTask[] = []
@@ -497,10 +457,10 @@ export async function claimTasks(count: number): Promise<ClaimedTask[]> {
 
       claimed.push({
         id: task.id,
-        type: task.task_type as WorkerTaskType,
+        type: task.type as WorkerTaskType,
         payload: task.payload,
         attempts: task.attempts,
-        maxAttempts: task.max_retry_attempts,
+        maxAttempts: task.max_attempts,
         lastError: task.last_error,
       })
     }

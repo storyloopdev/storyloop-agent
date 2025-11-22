@@ -6,7 +6,7 @@
  */
 
 import { start as startNewWorker } from './bootstrap'
-import { startWorker as startOldWorker } from './job-worker'
+import { startWorker as startOldWorker } from './task-worker'
 
 const USE_NEW_WORKER = process.env.USE_NEW_WORKER === 'true'
 

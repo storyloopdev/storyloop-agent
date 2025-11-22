@@ -59,13 +59,13 @@ interface Member {
   joinedAt: string
 }
 
-interface UsersClientProps {
+interface UsersTableProps {
   initialMembers: Member[]
   currentUserId: string
   currentUserRole: WorkspaceRole
 }
 
-export function UsersClient({ initialMembers, currentUserId, currentUserRole }: UsersClientProps) {
+export function UsersTable({ initialMembers, currentUserId, currentUserRole }: UsersTableProps) {
   const [isPending, startTransition] = useTransition()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)

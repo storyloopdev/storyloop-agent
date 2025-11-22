@@ -15,12 +15,12 @@ import { createBrowserClient } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
 import { InvitationStatus } from '@/lib/types/invitation'
 
-interface InvitationAcceptanceClientProps {
+interface InvitationAcceptanceProps {
   token: string
   user: User | null  // null if not authenticated
 }
 
-export function InvitationAcceptanceClient({ token, user }: InvitationAcceptanceClientProps) {
+export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps) {
   const [invitation, setInvitation] = useState<{
     email: string
     role: string

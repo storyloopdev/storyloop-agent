@@ -1,8 +1,14 @@
 /**
- * VoteHandler - Handles interactive voting functionality
+ * VoteInteraction - Client Component
  *
- * Client component that manages vote state and keyboard shortcuts.
- * Presentation logic is handled by server components.
+ * Manages interactive voting functionality including state management,
+ * keyboard shortcuts, and vote submission workflow.
+ *
+ * Must be client because:
+ * - Uses useTransition for pending states
+ * - Uses useRouter for navigation
+ * - Handles keyboard events via custom hooks
+ * - Manages vote submission interaction
  */
 
 'use client'
@@ -13,12 +19,12 @@ import VoteControls from './_components/vote-controls'
 import { useVote, useReviewKeyboardShortcuts } from '@/hooks'
 import type { ReviewCandidate } from '@shared/types'
 
-interface VoteHandlerProps {
+interface VoteInteractionProps {
   candidate: ReviewCandidate
   clarityEnabled: boolean
 }
 
-export function VoteHandler({ candidate, clarityEnabled }: VoteHandlerProps) {
+export function VoteInteraction({ candidate, clarityEnabled }: VoteInteractionProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 

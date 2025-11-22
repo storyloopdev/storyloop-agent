@@ -11,9 +11,9 @@ import { RetryStrategy } from '@/worker/core/interfaces'
 
 type BackgroundJobType = Database['public']['Enums']['background_job_type']
 import {
-  processSuggestionJob,
-  type SuggestionJobPayload,
-  type SuggestionJobResult,
+  processSuggestionTask,
+  type SuggestionTask,
+  type SuggestionTaskResult,
   type SuggestionRateLimiter,
 } from '@shared/jobs/suggestion.service'
 import { OpenAIRateLimiter } from '@/worker/rate-limiting'
@@ -24,7 +24,7 @@ import { OpenAIRateLimiter } from '@/worker/rate-limiting'
  * Generates AI-powered suggestions for work items with low clarity scores.
  * Uses Azure OpenAI to improve title, description, and acceptance criteria.
  */
-export class ClaritySuggestionPlugin implements JobPlugin<SuggestionJobPayload, { suggestionId: string }> {
+export class ClaritySuggestionPlugin implements JobPlugin<SuggestionTask, { suggestionId: string }> {
   readonly type = 'CLARITY_SUGGESTION' as BackgroundJobType
   readonly name = 'clarity-suggestion'
   readonly version = '1.0.0'
@@ -49,7 +49,7 @@ export class ClaritySuggestionPlugin implements JobPlugin<SuggestionJobPayload, 
       }
     }
 
-    const suggestionPayload = payload as SuggestionJobPayload
+    const suggestionPayload = payload as SuggestionTask
 
     // Adapt context logger to suggestion service logger format
     const logger = (level: 'debug' | 'info' | 'warn' | 'error', message: string, meta?: Record<string, unknown>) => {
@@ -61,7 +61,7 @@ export class ClaritySuggestionPlugin implements JobPlugin<SuggestionJobPayload, 
 
     // Execute suggestion job
     try {
-      const result: SuggestionJobResult = await processSuggestionJob(suggestionPayload, {
+      const result: SuggestionTaskResult = await processSuggestionTask(suggestionPayload, {
         logger,
         workerId: context.workerId,
         generateClarityIfMissing: true,
@@ -127,12 +127,12 @@ export class ClaritySuggestionPlugin implements JobPlugin<SuggestionJobPayload, 
   /**
    * Type guard for payload validation
    */
-  private isValidPayload(payload: unknown): payload is SuggestionJobPayload {
+  private isValidPayload(payload: unknown): payload is SuggestionTask {
     return (
       typeof payload === 'object' &&
       payload !== null &&
       'candidateId' in payload &&
-      typeof (payload as SuggestionJobPayload).candidateId === 'string'
+      typeof (payload as SuggestionTask).candidateId === 'string'
     )
   }
 

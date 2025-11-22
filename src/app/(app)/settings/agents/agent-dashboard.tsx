@@ -5,14 +5,6 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/dialog'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -20,12 +12,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/dropdown-menu'
 import {
-  Loader2,
-  RotateCw,
   Power,
   Activity,
   MoreVertical,
   BookOpen,
+  Key,
 } from 'lucide-react'
 import type { AgentStatus } from '@/lib/db/types/agent.types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
@@ -40,7 +31,7 @@ import { WorkersTab } from './tabs/workers-tab'
 import { ConfigurationTab } from './tabs/configuration-tab'
 import { ActionsTab } from './tabs/actions-tab'
 
-import { rotateAgentKeyAction, toggleAgentAction } from './actions'
+import { toggleAgentAction } from './actions'
 
 interface AgentDashboardProps {
   initialData: {
@@ -75,7 +66,6 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [showSuccessScreen, setShowSuccessScreen] = useState(false)
-  const [showRotateKeyDialog, setShowRotateKeyDialog] = useState(false)
 
   // Real-time subscription for agent heartbeats (only in not_installed state)
   // Note: We subscribe to all agent_signals for any workspace since we don't have
@@ -124,22 +114,6 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
       console.error('Failed to create Supabase subscription:', error)
     }
   }, [initialData.status, router])
-
-  const handleRotateKey = async () => {
-    startTransition(async () => {
-      const result = await rotateAgentKeyAction({
-        workspaceId: initialData.agent.workspace_id,
-      })
-
-      if (result?.data) {
-        // Navigate to install page with new API key
-        router.push(`/settings/agents/install?apiKey=${encodeURIComponent(result.data.apiKey)}`)
-      } else if (result?.serverError) {
-        alert(`Failed to rotate API key: ${result.serverError}`)
-      }
-    })
-    setShowRotateKeyDialog(false)
-  }
 
   const handleEnableDisable = async () => {
     const newEnabledState = !initialData.agent?.enabled
@@ -214,42 +188,6 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
         </p>
       </div>
 
-      {/* Rotate API Key Confirmation Dialog */}
-      <Dialog open={showRotateKeyDialog} onOpenChange={setShowRotateKeyDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Rotate API Key</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to rotate the API key? The agent will need to be updated with the new key.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowRotateKeyDialog(false)}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleRotateKey}
-              disabled={isPending}
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                  Rotating...
-                </>
-              ) : (
-                'Rotate Key'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Status & Metrics Card */}
       <div className="border rounded-lg overflow-hidden">
         {/* Status Section */}
@@ -279,11 +217,10 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={() => setShowRotateKeyDialog(true)}
-                  disabled={isPending}
+                  onClick={() => router.push('/settings/api-keys')}
                 >
-                  <RotateCw className="mr-2 h-3 w-3" />
-                  Rotate API Key
+                  <Key className="mr-2 h-3 w-3" />
+                  Manage API Keys
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => router.push('/settings/agents/install')}

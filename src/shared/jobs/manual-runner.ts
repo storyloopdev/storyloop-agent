@@ -8,16 +8,16 @@ import {
 } from '@/lib/db/queries/background-jobs'
 
 import {
-  type SuggestionJobPayload,
-  type SuggestionJobLogger,
-  processSuggestionJob,
+  type SuggestionTask,
+  type SuggestionTaskLogger,
+  processSuggestionTask,
 } from './suggestion.service'
 
 const MAX_JOBS_PER_TICK = 5
 const MAX_BACKOFF_MS = 60_000
 
 export async function processPendingClaritySuggestionJobs(
-  logger?: SuggestionJobLogger
+  logger?: SuggestionTaskLogger
 ): Promise<void> {
   for (let processed = 0; processed < MAX_JOBS_PER_TICK; processed += 1) {
     const job = await claimNextJob('manual-runner', ['SUGGESTION'])
@@ -25,7 +25,7 @@ export async function processPendingClaritySuggestionJobs(
       break
     }
 
-    const payload = job.payload as SuggestionJobPayload | null
+    const payload = job.payload as SuggestionTask | null
 
     if (!payload?.candidateId) {
       logger?.('error', `Invalid payload for job ${job.id}`, { jobId: job.id })
@@ -36,7 +36,7 @@ export async function processPendingClaritySuggestionJobs(
     }
 
     try {
-      const result = await processSuggestionJob(payload, {
+      const result = await processSuggestionTask(payload, {
         logger: (level, message, meta) => logger?.(level, message, { ...meta, jobId: job.id }),
         generateClarityIfMissing: false,
       })

@@ -17,48 +17,26 @@ interface WizardProps {
 }
 
 export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }: WizardProps) {
-  console.log('[Wizard] ===== COMPONENT RENDER =====', {
-    initialStepId,
-    workspaceId,
-    timestamp: new Date().toISOString(),
-  })
-
   const [currentStepId, setCurrentStepId] = useState<string | null>(null)
   const [completedStepIds, setCompletedStepIds] = useState<string[]>([])
   const [steps, setSteps] = useState<SetupStep[]>([])
   const hasInitializedRef = useRef(false)
 
-  console.log('[Wizard] Current State:', {
-    currentStepId,
-    completedStepIds,
-    hasInitialized: hasInitializedRef.current,
-    stepsCount: steps.length,
-  })
-
   // Initialize steps and current step (only once)
   useEffect(() => {
-    console.log('[Wizard] useEffect TRIGGERED', {
-      hasInitialized: hasInitializedRef.current,
-      initialStepId,
-    })
-
     // Prevent re-initialization when parent re-renders with new props
     if (hasInitializedRef.current) {
-      console.warn('[Wizard] useEffect BLOCKED - already initialized')
       return
     }
     try {
       // Register steps on client side (must happen before accessing registry)
-      console.log('[Wizard] Registering steps...')
       registerDefaultStepsClient()
 
       const orderedSteps = setupStepRegistry.getOrderedSteps()
-      console.log('[Wizard] Got ordered steps:', orderedSteps.map(s => s.id))
       setSteps(orderedSteps)
 
       // If no steps registered, throw error
       if (orderedSteps.length === 0) {
-        console.error('[Wizard] ERROR: No steps registered!')
         throw new Error('Failed to register wizard steps. Check console for import errors.')
       }
 
@@ -68,17 +46,14 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
 
       if (initialStepId && orderedSteps.some((s) => s.id === initialStepId)) {
         startingStep = initialStepId
-        console.log('[Wizard] Starting with initialStepId:', initialStepId)
 
         // Mark all steps BEFORE the initial step as completed
         const startIndex = orderedSteps.findIndex((s) => s.id === initialStepId)
         if (startIndex > 0) {
           initialCompleted = orderedSteps.slice(0, startIndex).map((s) => s.id)
-          console.log('[Wizard] Marking previous steps as completed:', initialCompleted)
         }
       } else {
         startingStep = orderedSteps[0]?.id || null
-        console.log('[Wizard] Starting with first step:', startingStep)
       }
 
       setCurrentStepId(startingStep)
@@ -86,9 +61,7 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
 
       // Mark as initialized to prevent re-runs
       hasInitializedRef.current = true
-      console.log('[Wizard] Initialization COMPLETE')
     } catch (error) {
-      console.error('[Wizard] Initialization ERROR:', error)
       // Let error boundary handle this or show error state
       throw error
     }
@@ -98,13 +71,7 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
   const currentIndex = currentStepId ? steps.findIndex((s) => s.id === currentStepId) : -1
 
   const handleStepComplete = async () => {
-    console.log('[Wizard] handleStepComplete CALLED', {
-      currentStepId,
-      completedStepIds,
-    })
-
     if (!currentStepId) {
-      console.warn('[Wizard] handleStepComplete: No currentStepId, returning')
       return
     }
 
@@ -113,43 +80,32 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
       ? completedStepIds
       : [...completedStepIds, currentStepId]
 
-    console.log('[Wizard] Updating completedStepIds:', newCompleted)
     setCompletedStepIds(newCompleted)
 
     // Move to next step
     const nextStepId = setupStepRegistry.getNextStepId(newCompleted)
-    console.log('[Wizard] Next step calculated:', nextStepId)
 
     if (nextStepId) {
-      console.log('[Wizard] Persisting step to database:', nextStepId)
-
       // Await step persistence BEFORE updating UI state
       try {
         await updateOnboardingStep({ workspaceId, stepId: nextStepId })
-        console.log('[Wizard] Step persisted successfully, updating UI to:', nextStepId)
         // Only update UI after successful persistence
         setCurrentStepId(nextStepId)
       } catch (error) {
-        console.error('[Wizard] Failed to persist onboarding step:', error)
         // Don't update UI to prevent state mismatch
         // TODO: Show error toast to user
       }
     } else {
       // All steps complete - show completion UI
-      console.log('[Wizard] All steps complete - transitioning to completion UI')
-
       // Try to clear DB state, but show completion UI regardless
       // (User has genuinely completed all steps, DB is just for resume-ability)
       try {
         await updateOnboardingStep({ workspaceId, stepId: null })
-        console.log('[Wizard] Cleared onboarding step in DB')
       } catch (error) {
-        console.error('[Wizard] Failed to clear onboarding step:', error)
         // Non-critical: user can still proceed to completion
       }
 
       // Always show completion UI when all steps are done
-      console.log('[Wizard] Setting currentStepId to null to show completion UI')
       setCurrentStepId(null)
     }
   }
@@ -157,36 +113,24 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
   const handleSkip = async () => {
     if (!currentStepId) return
 
-    console.log('[Wizard] handleSkip CALLED', {
-      currentStepId,
-      completedStepIds,
-    })
-
     // Move to next step without marking current step as complete
     const nextStepId = setupStepRegistry.getNextStepId(completedStepIds)
-    console.log('[Wizard] Next step after skip:', nextStepId)
 
     if (nextStepId && nextStepId !== currentStepId) {
-      console.log('[Wizard] Persisting skip to database:', nextStepId)
-
-      // CRITICAL FIX: Await step persistence BEFORE updating UI state
+      // Await step persistence BEFORE updating UI state
       try {
         await updateOnboardingStep({ workspaceId, stepId: nextStepId })
-        console.log('[Wizard] Skip persisted successfully, updating UI to:', nextStepId)
         setCurrentStepId(nextStepId)
       } catch (error) {
-        console.error('[Wizard] Failed to persist onboarding step:', error)
         // Don't update UI to prevent state mismatch
       }
     } else {
       // No next step - all required steps complete, finish onboarding
-      console.log('[Wizard] No next step after skip - onboarding complete, calling onComplete()')
-
       // Clear onboarding step in database (must await before redirect!)
       try {
         await updateOnboardingStep({ workspaceId, stepId: null })
       } catch (error) {
-        console.error('[Wizard] Failed to clear onboarding step:', error)
+        // Error clearing step, but continue with completion
       }
 
       onComplete()

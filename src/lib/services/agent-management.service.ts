@@ -1,7 +1,6 @@
 import {
   registerAgent,
   getAgentKeys,
-  rotateAgentKey,
   disableAgentKey,
   enableAgentKey,
   revokeAgentKey,
@@ -233,19 +232,18 @@ export class AgentManagementService {
   }
 
   /**
-   * Rotate agent API key
+   * Rotate agent API key or generate new one if none exists
    */
   async rotateKey(
     workspaceId: string,
     userId: string
   ): Promise<{ apiKey: string; keyPrefix: string }> {
-    const agent = await getActiveAgent(workspaceId)
-
-    if (!agent) {
-      throw new Error('No active agent found')
-    }
-
-    const result = await rotateAgentKey(agent.id, workspaceId, userId)
+    // Use registerAgent which handles both new registration and rotation
+    // It automatically disables any existing active keys before creating a new one
+    const result = await registerAgent(
+      { workspace_id: workspaceId },
+      userId
+    )
 
     return {
       apiKey: result.api_key,
@@ -262,8 +260,9 @@ export class AgentManagementService {
   ): Promise<void> {
     const agent = await getActiveAgent(workspaceId)
 
+    // If no agent exists, return gracefully - nothing to enable/disable
     if (!agent) {
-      throw new Error('No active agent found')
+      return
     }
 
     if (enabled) {
@@ -282,8 +281,9 @@ export class AgentManagementService {
   ): Promise<void> {
     const agent = await getActiveAgent(workspaceId)
 
+    // If no agent exists, return gracefully - nothing to revoke
     if (!agent) {
-      throw new Error('No active agent found')
+      return
     }
 
     await revokeAgentKey(agent.id, workspaceId, userId)

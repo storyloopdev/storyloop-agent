@@ -9,7 +9,7 @@ type WorkerTask = Database['public']['Tables']['background_jobs']['Row'] // Will
 type WorkerTaskInsert = Database['public']['Tables']['background_jobs']['Insert']
 type WorkerTaskUpdate = Database['public']['Tables']['background_jobs']['Update']
 
-export type WorkerTaskType = 'SUGGESTION' | 'FETCHER' | 'APPLY' | 'LOGGER'
+export type WorkerTaskType = 'SUGGESTION' | 'FETCHER' | 'APPLY'
 export type WorkerTaskStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 
 /**
@@ -55,25 +55,19 @@ export async function enqueueTask(data: {
   workspaceId: string
 }): Promise<WorkerTask>
 export async function enqueueTask(data: {
-  taskType: 'LOGGER'
-  payload: LoggerTask
-  maxAttempts?: number
-  workspaceId: string
-}): Promise<WorkerTask>
-export async function enqueueTask(data: {
   taskType: WorkerTaskType
-  payload: SuggestionTask | FetcherTask | ConsensusTask | LoggerTask
+  payload: SuggestionTask | FetcherTask | ConsensusTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<WorkerTask> {
   const supabase = createSupabaseAdminClient()
 
   const { data: task, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .insert({
-      task_type: data.taskType,
+      type: data.taskType,
       payload: data.payload as unknown as Json,
-      max_retry_attempts: data.maxAttempts || 3,
+      max_attempts: data.maxAttempts || 3,
       status: 'PENDING',
       workspace_id: data.workspaceId,
     })
@@ -98,7 +92,7 @@ export async function claimNextWorkerTask(
 
   // Find next pending task
   const { data: task, error: findError } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .in('task_type', taskTypes)
     .eq('status', 'PENDING')
@@ -113,7 +107,7 @@ export async function claimNextWorkerTask(
 
   // Try to claim the task
   const { data: claimed, error: claimError } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .update({
       status: 'RUNNING',
       locked_by_worker: workerId,
@@ -140,7 +134,7 @@ export async function completeWorkerTask(taskId: string, result?: any): Promise<
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .update({
       status: 'COMPLETED',
       result,
@@ -162,7 +156,7 @@ export async function failWorkerTask(taskId: string, errorMessage: string): Prom
 
   // Get current task
   const { data: task, error: getError } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('id', taskId)
     .single()
@@ -172,10 +166,10 @@ export async function failWorkerTask(taskId: string, errorMessage: string): Prom
   }
 
   const newAttemptCount = task.attempts + 1
-  const shouldRetry = newAttemptCount < task.max_retry_attempts
+  const shouldRetry = newAttemptCount < task.max_attempts
 
   const { error: updateError } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .update({
       status: shouldRetry ? 'PENDING' : 'FAILED',
       last_error: errorMessage,
@@ -201,7 +195,7 @@ export async function releaseStaleTasks(timeoutMs = 300000): Promise<number> {
   const cutoff = new Date(Date.now() - timeoutMs).toISOString()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .update({
       status: 'PENDING',
       locked_by_worker: null,
@@ -230,7 +224,7 @@ export async function listTasksByStatus(
   const supabase = createSupabaseAdminClient()
 
   let query = supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('status', status)
     .order('created_at', { ascending: false })
@@ -259,7 +253,7 @@ export async function listTasksByType(
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('task_type', taskType)
     .order('created_at', { ascending: false })
@@ -279,7 +273,7 @@ export async function countTasksByStatus(status: WorkerTaskStatus): Promise<numb
   const supabase = createSupabaseAdminClient()
 
   const { count, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*', { count: 'exact', head: true })
     .eq('status', status)
 
@@ -303,7 +297,7 @@ export async function getTaskStatsByType(taskType: WorkerTaskType): Promise<{
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('status')
     .eq('task_type', taskType)
 
@@ -335,7 +329,7 @@ export async function deleteOldCompletedTasks(olderThanDays = 7): Promise<number
   const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .delete()
     .eq('status', 'COMPLETED')
     .lt('completed_at', cutoff)
@@ -355,7 +349,7 @@ export async function retryFailedTasks(taskType: WorkerTaskType): Promise<number
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .update({
       status: 'PENDING',
       attempts: 0,
@@ -375,42 +369,7 @@ export async function retryFailedTasks(taskType: WorkerTaskType): Promise<number
   return data.length
 }
 
-/**
- * Get queue metrics grouped by task type
- */
-export async function getQueueMetricsByType(): Promise<Record<WorkerTaskType, {
-  PENDING: number
-  RUNNING: number
-  COMPLETED: number
-  FAILED: number
-}>> {
-  const supabase = createSupabaseAdminClient()
-
-  const { data, error } = await supabase
-    .from('worker_tasks')
-    .select('task_type, status')
-
-  if (error) {
-    throw new Error(`Failed to get queue metrics: ${error.message}`)
-  }
-
-  const metrics: Record<string, any> = {}
-
-  for (const task of data) {
-    if (!metrics[task.task_type]) {
-      metrics[task.task_type] = {
-        PENDING: 0,
-        RUNNING: 0,
-        COMPLETED: 0,
-        FAILED: 0,
-      }
-    }
-
-    metrics[task.task_type][task.status]++
-  }
-
-  return metrics as Record<WorkerTaskType, any>
-}
+// NOTE: getQueueMetricsByType is exported from background-jobs.ts to avoid duplication
 
 /**
  * Get recent tasks by type
@@ -422,7 +381,7 @@ export async function getRecentTasksByType(
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('task_type', taskType)
     .order('created_at', { ascending: false })
@@ -445,7 +404,7 @@ export async function getFailedTasksByType(
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('task_type', taskType)
     .eq('status', 'FAILED')
@@ -469,7 +428,7 @@ export async function countByTypeAndStatus(
   const supabase = createSupabaseAdminClient()
 
   const { count, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*', { count: 'exact', head: true })
     .eq('task_type', taskType)
     .eq('status', status)
@@ -488,7 +447,7 @@ export async function purgeCompletedTasksByType(taskType: WorkerTaskType): Promi
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .delete()
     .eq('task_type', taskType)
     .eq('status', 'COMPLETED')
@@ -515,7 +474,7 @@ export async function findTaskById(taskId: string): Promise<WorkerTask | null> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('id', taskId)
     .single()
@@ -543,7 +502,7 @@ export async function updateTaskStatus(
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .update({
       status,
       error: options?.error ?? null,
@@ -580,8 +539,8 @@ export async function getTaskStats(): Promise<{
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
-    .select('task_type, status')
+    .from('background_jobs')
+    .select('type, status')
 
   if (error) {
     throw new Error(`Failed to get task stats: ${error.message}`)
@@ -597,8 +556,8 @@ export async function getTaskStats(): Promise<{
   }
 
   for (const task of data) {
-    if (!byType[task.task_type]) {
-      byType[task.task_type] = {
+    if (!byType[task.type]) {
+      byType[task.type] = {
         pending: 0,
         running: 0,
         completed: 0,
@@ -608,8 +567,8 @@ export async function getTaskStats(): Promise<{
     }
 
     const statusKey = task.status.toLowerCase() as 'pending' | 'running' | 'completed' | 'failed'
-    byType[task.task_type][statusKey]++
-    byType[task.task_type].total++
+    byType[task.type][statusKey]++
+    byType[task.type].total++
     total[statusKey]++
   }
 
@@ -623,7 +582,7 @@ export async function getFailedTasks(limit = 50): Promise<WorkerTask[]> {
   const supabase = createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('worker_tasks')
+    .from('background_jobs')
     .select('*')
     .eq('status', 'FAILED')
     .order('completed_at', { ascending: false })
@@ -690,11 +649,8 @@ export const deleteOldCompletedJobs = deleteOldCompletedTasks
 /** @deprecated Use retryFailedTasks instead */
 export const retryFailedJobs = retryFailedTasks
 
-/** @deprecated Use getQueueMetricsByType instead */
-export const getQueueMetricsByType = getQueueMetricsByType
-
-/** @deprecated Use getRecentTasksByType instead */
-export const getRecentJobsByType = getRecentTasksByType
+// NOTE: getQueueMetricsByType is exported from background-jobs.ts
+// These deprecated aliases have been removed to avoid circular references
 
 /** @deprecated Use getFailedTasksByType instead */
 export const getFailedJobsByType = getFailedTasksByType

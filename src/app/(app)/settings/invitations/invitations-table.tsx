@@ -51,7 +51,7 @@ interface Invitation {
   acceptedBy?: string | null
 }
 
-interface InvitationsClientProps {
+interface InvitationsTableProps {
   initialInvitations: Invitation[]
 }
 
@@ -104,7 +104,7 @@ async function copyInvitationLink(token: string): Promise<boolean> {
  */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function InvitationsClient({ initialInvitations }: InvitationsClientProps) {
+export function InvitationsTable({ initialInvitations }: InvitationsTableProps) {
   const [invitations, setInvitations] = useState(initialInvitations)
   const [invitationHistory, setInvitationHistory] = useState<Invitation[]>([])
   const [inviteEmail, setInviteEmail] = useState('')

@@ -58,7 +58,8 @@
       "Bash(npm start)",
       "Bash(comm:*)",
       "Bash(npm run:*)",
-      "Bash(del \"c:\\Users\\ryanw\\source\\repos\\adno\\supabase\\migrations\\20251120000000_fix_migration_record.sql\")"
+      "Bash(del \"c:\\Users\\ryanw\\source\\repos\\adno\\supabase\\migrations\\20251120000000_fix_migration_record.sql\")",
+      "Bash(git mv:*)"
     ],
     "deny": [],
     "ask": []

@@ -10,8 +10,8 @@ import { setupService } from '@shared/services/setup.service'
 import type { ReviewCandidate } from '@shared/types'
 import { DEFAULT_METADATA_FIELDS, type MetadataFieldId, isMetadataFieldId } from '@shared/metadata'
 
-import { ReviewContainer } from './review-container'
-import { VoteHandler } from './vote-handler'
+import { ReviewLayout } from './review-layout'
+import { VoteInteraction } from './vote-interaction'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
@@ -88,18 +88,18 @@ function ReviewBody({
   }
 
   return (
-    <ReviewContainer
+    <ReviewLayout
       candidate={candidate}
       clarityEnabled={clarityEnabled}
       metadataFields={metadataFields}
       approvalThreshold={approvalThreshold}
     >
-      <VoteHandler
+      <VoteInteraction
         key={candidate.id}
         candidate={candidate}
         clarityEnabled={clarityEnabled}
       />
-    </ReviewContainer>
+    </ReviewLayout>
   )
 }
 

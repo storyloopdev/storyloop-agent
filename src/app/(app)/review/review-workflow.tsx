@@ -1,11 +1,14 @@
 /**
- * ReviewClient (Refactored)
+ * ReviewWorkflow - Client Component
  *
- * Main client component for the clarity review interface.
- * Uses custom hooks for vote handling, keyboard shortcuts, and clarity scoring.
+ * Orchestrates the complete review workflow including vote handling,
+ * keyboard shortcuts, and clarity scoring.
  *
- * This is a refactored version demonstrating the use of extracted hooks.
- * Replace the original review-client.tsx with this file once tested.
+ * Must be client because:
+ * - Uses useState for candidate state management
+ * - Uses useTransition for pending states
+ * - Handles keyboard events via custom hooks
+ * - Manages interactive voting workflow
  */
 
 'use client'
@@ -22,19 +25,19 @@ import type { MetadataFieldId } from '@shared/metadata'
 
 import { useVote, useReviewKeyboardShortcuts, useClarityScore } from '@/hooks'
 
-interface ReviewClientProps {
+interface ReviewWorkflowProps {
   initialCandidate: ReviewCandidate
   clarityEnabled: boolean
   metadataFields: MetadataFieldId[]
   approvalThreshold: number
 }
 
-export default function ReviewClient({
+export default function ReviewWorkflow({
   initialCandidate,
   clarityEnabled,
   metadataFields,
   approvalThreshold,
-}: ReviewClientProps) {
+}: ReviewWorkflowProps) {
   const [candidate, setCandidate] = useState<ReviewCandidate | null>(initialCandidate)
   const [isPending, startTransition] = useTransition()
 

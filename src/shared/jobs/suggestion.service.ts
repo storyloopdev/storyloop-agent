@@ -187,7 +187,7 @@ async function generateClarityReport(
   candidate: Candidate,
   workspaceId: string,
   options: {
-    logger?: SuggestionJobLogger
+    logger?: SuggestionTaskLogger
     workerId?: string
     rateLimiter?: SuggestionRateLimiter
   }
@@ -268,7 +268,7 @@ async function exceedsMaxDepth(candidate: Candidate): Promise<boolean> {
 }
 
 function log(
-  logger: SuggestionJobLogger | undefined,
+  logger: SuggestionTaskLogger | undefined,
   level: LogLevel,
   message: string,
   meta?: Record<string, unknown>
@@ -282,5 +282,4 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-// Backward compatibility: export the task function with the old name
-export const processSuggestionJob = processSuggestionTask
+// Note: processSuggestionTask is the main export name (renamed from processSuggestionJob)

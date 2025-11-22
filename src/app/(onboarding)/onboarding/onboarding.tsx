@@ -4,25 +4,17 @@ import { useRouter } from 'next/navigation'
 import { Wizard } from './_components/wizard'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-interface OnboardingClientProps {
+interface OnboardingProps {
   initialStepId?: string
   workspaceId: string
   initialConfig?: AdoConfiguration | null
 }
 
-export function OnboardingClient({ initialStepId, workspaceId, initialConfig }: OnboardingClientProps) {
+export function Onboarding({ initialStepId, workspaceId, initialConfig }: OnboardingProps) {
   const actualWorkspaceId = workspaceId
-  console.log('[OnboardingClient] ===== RENDER =====', {
-    initialStepId,
-    workspaceId,
-    hasConfig: !!initialConfig,
-    timestamp: new Date().toISOString(),
-  })
-
   const router = useRouter()
 
   const handleComplete = () => {
-    console.log('[OnboardingClient] handleComplete CALLED - redirecting to /review')
     // All onboarding steps complete - redirect to review
     // Use window.location for hard redirect to ensure page loads
     window.location.href = '/review'

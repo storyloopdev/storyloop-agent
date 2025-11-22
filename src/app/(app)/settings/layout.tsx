@@ -5,7 +5,10 @@ import { WorkspacePermissions } from '@/lib/permissions'
 const adminNavGroups = [
   {
     title: 'Configuration',
-    items: [{ href: '/settings/ado', label: 'Azure DevOps' }],
+    items: [
+      { href: '/settings/ado', label: 'Azure DevOps' },
+      { href: '/settings/api-keys', label: 'API Keys' },
+    ],
   },
   {
     title: 'Management',

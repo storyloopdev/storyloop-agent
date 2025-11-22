@@ -1,9 +1,9 @@
 /**
- * ReviewContainer - Server Component
+ * ReviewLayout - Server Component
  *
- * Handles all server-side rendering for the review interface.
- * Renders static content, field display, and context panel.
- * Only the vote controls are client-side.
+ * Provides the layout structure for the review page including
+ * field display, approval indicator, context panel, and slot for
+ * interactive vote controls.
  */
 
 import { Card, CardContent } from '@/components/card'
@@ -13,7 +13,7 @@ import { ApprovalIndicator } from './_components/approval-indicator'
 import type { ReviewCandidate } from '@shared/types'
 import type { MetadataFieldId } from '@shared/metadata'
 
-interface ReviewContainerProps {
+interface ReviewLayoutProps {
   candidate: ReviewCandidate
   clarityEnabled: boolean
   metadataFields: MetadataFieldId[]
@@ -21,13 +21,13 @@ interface ReviewContainerProps {
   children: React.ReactNode // For the client-side vote controls
 }
 
-export function ReviewContainer({
+export function ReviewLayout({
   candidate,
   clarityEnabled,
   metadataFields,
   approvalThreshold,
   children,
-}: ReviewContainerProps) {
+}: ReviewLayoutProps) {
   return (
     <>
       <div className="flex w-full flex-1 justify-center">

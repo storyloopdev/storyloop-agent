@@ -1,5 +1,5 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { InvitationAcceptanceClient } from './invitation-acceptance-client'
+import { InvitationAcceptance } from './invitation-acceptance'
 
 interface InvitationPageProps {
   params: Promise<{
@@ -16,7 +16,7 @@ export default async function InvitationPage(props: InvitationPageProps) {
 
   return (
     <div className="container max-w-2xl mx-auto py-12">
-      <InvitationAcceptanceClient
+      <InvitationAcceptance
         token={params.token}
         user={user}  // null if not authenticated
       />

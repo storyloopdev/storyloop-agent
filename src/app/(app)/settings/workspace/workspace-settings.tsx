@@ -10,13 +10,13 @@ import { Alert, AlertDescription } from '@/components/alert'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { updateWorkspaceAction } from '@/app/(app)/workspaces/actions'
 
-interface WorkspaceSettingsClientProps {
+interface WorkspaceSettingsProps {
   initialName: string
 }
 
-export function WorkspaceSettingsClient({
+export function WorkspaceSettings({
   initialName,
-}: WorkspaceSettingsClientProps) {
+}: WorkspaceSettingsProps) {
   const [name, setName] = useState(initialName)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)

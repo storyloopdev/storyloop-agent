@@ -1,8 +1,8 @@
 import { createSupabaseAdminClient} from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
-import type { SuggestionJobPayload } from '@shared/jobs/suggestion.service'
-import type { AdoSyncJobPayload } from '@shared/jobs/ado-sync.service'
-import type { ConsensusJobPayload } from '@shared/jobs/consensus.service'
+import type { SuggestionTask } from '@shared/jobs/suggestion.service'
+import type { FetcherTask } from '@shared/jobs/ado-sync.service'
+import type { ConsensusTask } from '@shared/jobs/consensus.service'
 
 type BackgroundJob = Database['public']['Tables']['background_jobs']['Row']
 type BackgroundJobInsert = Database['public']['Tables']['background_jobs']['Insert']
@@ -12,13 +12,13 @@ export type BackgroundJobType = 'SUGGESTION' | 'FETCHER' | 'APPLY'
 export type BackgroundJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 
 /**
- * Discriminated union of all job payload types
+ * Discriminated union of all task payload types
  * Ensures type safety when enqueueing jobs
  */
 export type JobPayload =
-  | { jobType: 'SUGGESTION'; payload: SuggestionJobPayload }
-  | { jobType: 'FETCHER'; payload: AdoSyncJobPayload }
-  | { jobType: 'APPLY'; payload: ConsensusJobPayload }
+  | { jobType: 'SUGGESTION'; payload: SuggestionTask }
+  | { jobType: 'FETCHER'; payload: FetcherTask }
+  | { jobType: 'APPLY'; payload: ConsensusTask }
 
 /**
  * Enqueue a new background job (workspace-scoped)
@@ -26,25 +26,25 @@ export type JobPayload =
  */
 export async function enqueueJob(data: {
   jobType: 'SUGGESTION'
-  payload: SuggestionJobPayload
+  payload: SuggestionTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
   jobType: 'FETCHER'
-  payload: AdoSyncJobPayload
+  payload: FetcherTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
   jobType: 'APPLY'
-  payload: ConsensusJobPayload
+  payload: ConsensusTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
   jobType: BackgroundJobType
-  payload: SuggestionJobPayload | AdoSyncJobPayload | ConsensusJobPayload
+  payload: SuggestionTask | FetcherTask | ConsensusTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob> {
@@ -496,7 +496,7 @@ export async function retryFailedJobsByType(jobType: BackgroundJobType): Promise
  */
 export async function enqueueJobForType(data: {
   type: BackgroundJobType
-  payload?: SuggestionJobPayload | AdoSyncJobPayload | ConsensusJobPayload
+  payload?: SuggestionTask | FetcherTask | ConsensusTask
   runAt?: Date
   workspaceId: string
 }): Promise<BackgroundJob | null> {

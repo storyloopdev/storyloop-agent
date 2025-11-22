@@ -1,5 +1,5 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
-import { WorkspaceSettingsClient } from './workspace-settings-client'
+import { WorkspaceSettings } from './workspace-settings'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { findWorkspaceById } from '@/lib/db/queries/workspaces'
 
@@ -24,7 +24,7 @@ export default async function WorkspaceSettingsPage() {
 
   return (
     <div className="w-full">
-      <WorkspaceSettingsClient
+      <WorkspaceSettings
         initialName={workspace.name}
       />
     </div>

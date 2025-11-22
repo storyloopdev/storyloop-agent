@@ -7,6 +7,9 @@ import type {
   SignalRequest,
 } from '@/lib/db/types/agent.types'
 
+// Re-export types for external use
+export type { AgentSignalType, SignalSeverity }
+
 /**
  * Record agent signals (heartbeat, logs, etc)
  */

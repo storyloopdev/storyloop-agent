@@ -5,7 +5,7 @@ import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { getCurrentOnboardingStep } from '@/lib/db/queries/onboarding'
 import { getSetupStatus } from '@/lib/onboarding/status'
-import { OnboardingClient } from './onboarding-client'
+import { Onboarding } from './onboarding'
 
 export default async function OnboardingPage() {
   const session = await requireAuth()
@@ -63,7 +63,7 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <OnboardingClient
+    <Onboarding
       initialStepId={initialStepId}
       workspaceId={workspaceId || ''}
       initialConfig={adoConfig}

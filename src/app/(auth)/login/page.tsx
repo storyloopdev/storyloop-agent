@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { OAuthButtons } from './oauth-buttons'
-import { ErrorDisplayWrapper } from './error-display-wrapper'
+import { AuthErrorBoundary } from './auth-error-boundary'
 import { Shield, Lock, Users } from 'lucide-react'
 
 export default async function LoginPage() {
@@ -33,7 +33,7 @@ export default async function LoginPage() {
           </div>
 
           {/* Error Display */}
-          <ErrorDisplayWrapper />
+          <AuthErrorBoundary />
 
           {/* OAuth Buttons - Primary Action */}
           <OAuthButtons />

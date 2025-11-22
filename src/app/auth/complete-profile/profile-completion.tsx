@@ -23,7 +23,7 @@ interface Props {
   hasWorkspace?: boolean
 }
 
-export function ProfileCompletionClient({ user, hasWorkspace = false }: Props) {
+export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
   const actualHasWorkspace = hasWorkspace
   const router = useRouter()
   const [isPending, startTransition] = useTransition()

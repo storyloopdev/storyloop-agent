@@ -10,9 +10,9 @@ import { RetryStrategy } from '@/worker/core/interfaces'
 
 type BackgroundJobType = Database['public']['Enums']['background_job_type']
 import {
-  processAdoSyncJob,
-  type AdoSyncJobPayload,
-  type AdoSyncJobResult,
+  processFetcherTask,
+  type FetcherTask,
+  type FetcherTaskResult,
 } from '@shared/jobs/ado-sync.service'
 
 /**
@@ -21,7 +21,7 @@ import {
  * Syncs work items from Azure DevOps to the local database.
  * Runs periodically or on-demand to keep work items up to date.
  */
-export class AdoSyncPlugin implements JobPlugin<AdoSyncJobPayload, AdoSyncJobResult> {
+export class AdoSyncPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> {
   readonly type = 'ADO_SYNC' as BackgroundJobType
   readonly name = 'ado-sync'
   readonly version = '1.0.0'
@@ -35,7 +35,7 @@ export class AdoSyncPlugin implements JobPlugin<AdoSyncJobPayload, AdoSyncJobRes
   async execute(
     payload: unknown,
     context: JobExecutionContext
-  ): Promise<JobResult<AdoSyncJobResult>> {
+  ): Promise<JobResult<FetcherTaskResult>> {
     // Validate payload (ADO sync can run with empty payload)
     const adoPayload = this.validatePayload(payload)
 
@@ -46,7 +46,7 @@ export class AdoSyncPlugin implements JobPlugin<AdoSyncJobPayload, AdoSyncJobRes
 
     // Execute ADO sync job
     try {
-      const result: AdoSyncJobResult = await processAdoSyncJob(adoPayload, {
+      const result: FetcherTaskResult = await processFetcherTask(adoPayload, {
         workerId: context.workerId,
         logger,
       })
@@ -96,7 +96,7 @@ export class AdoSyncPlugin implements JobPlugin<AdoSyncJobPayload, AdoSyncJobRes
   /**
    * Validate and normalize payload
    */
-  private validatePayload(payload: unknown): AdoSyncJobPayload | null {
+  private validatePayload(payload: unknown): FetcherTask | null {
     if (!payload) {
       return null
     }

@@ -1,5 +1,5 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
-import { UsersClient } from './users-client'
+import { UsersTable } from './users-table'
 import { listMembers } from '@/app/(app)/workspaces/actions'
 import type { WorkspaceRole } from '@/lib/permissions'
 
@@ -17,7 +17,7 @@ export default async function UsersPage() {
 
   return (
     <div className="w-full">
-      <UsersClient 
+      <UsersTable
         initialMembers={members}
         currentUserId={session.userId}
         currentUserRole={session.workspaceRole!}

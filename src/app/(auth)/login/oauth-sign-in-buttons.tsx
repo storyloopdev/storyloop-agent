@@ -1,12 +1,19 @@
+/**
+ * OAuthSignInButtons - Server Component
+ *
+ * Renders OAuth authentication provider buttons for GitHub and Microsoft.
+ * Uses server actions for OAuth flow initiation.
+ */
+
 import { Button } from '@/components/button'
 import { Github } from 'lucide-react'
 import { signInWithGitHub, signInWithMicrosoft } from './oauth-actions'
 
-interface OAuthButtonsProps {
+interface OAuthSignInButtonsProps {
   variant?: 'default' | 'invitation'
 }
 
-export function OAuthButtonsServer({ variant = 'default' }: OAuthButtonsProps) {
+export function OAuthSignInButtons({ variant = 'default' }: OAuthSignInButtonsProps) {
   const buttonVariant = variant === 'invitation' ? 'default' : 'outline'
   const buttonSize = variant === 'invitation' ? 'lg' : 'default'
   const iconSize = variant === 'invitation' ? 'h-5 w-5' : 'h-4 w-4'

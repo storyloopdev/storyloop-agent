@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { listUserWorkspaces } from '@/lib/db/queries/workspaces'
-import { ProfileCompletionClient } from './profile-completion-client'
+import { ProfileCompletion } from './profile-completion'
 
 export default async function CompleteProfilePage() {
   const supabase = await createServerSupabaseClient()
@@ -23,7 +23,7 @@ export default async function CompleteProfilePage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-50 p-4 sm:p-6">
-      <ProfileCompletionClient user={user} hasWorkspace={hasWorkspace} />
+      <ProfileCompletion user={user} hasWorkspace={hasWorkspace} />
     </div>
   )
 }

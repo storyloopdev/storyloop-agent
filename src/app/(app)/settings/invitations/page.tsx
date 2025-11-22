@@ -1,5 +1,5 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
-import { InvitationsClient } from './invitations-client'
+import { InvitationsTable } from './invitations-table'
 import { listInvitations } from '@/app/(app)/workspaces/actions'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +11,6 @@ export default async function InvitationsPage() {
   const invitationsResult = await listInvitations({ status: 'PENDING' })
   const invitations = invitationsResult?.data?.invitations || []
 
-  return <InvitationsClient initialInvitations={invitations} />
+  return <InvitationsTable initialInvitations={invitations} />
 }
 
