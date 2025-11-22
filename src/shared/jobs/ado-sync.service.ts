@@ -1,6 +1,6 @@
 import { syncService } from '../services/sync.service'
 
-export interface AdoSyncJobPayload {
+export interface FetcherTask {
   /**
    * Workspace ID to sync
    */
@@ -15,12 +15,12 @@ export interface AdoSyncJobPayload {
   triggeredBy?: 'manual' | 'scheduled' | 'admin'
 }
 
-export interface AdoSyncJobContext {
+export interface FetcherTaskContext {
   workerId: string
   logger: (level: 'info' | 'warn' | 'error', message: string, meta?: Record<string, unknown>) => void
 }
 
-export interface AdoSyncJobResult {
+export interface FetcherTaskResult {
   success: boolean
   imported: number
   updated: number
@@ -31,36 +31,36 @@ export interface AdoSyncJobResult {
 }
 
 /**
- * Process an ADO sync job
- * This is called by the worker to execute background ADO syncs
+ * Process a fetcher task
+ * This is called by the worker to execute background workspace syncs
  */
-export async function processAdoSyncJob(
-  payload: AdoSyncJobPayload | null,
-  context: AdoSyncJobContext,
-): Promise<AdoSyncJobResult> {
+export async function processFetcherTask(
+  task: FetcherTask | null,
+  context: FetcherTaskContext,
+): Promise<FetcherTaskResult> {
   const { logger, workerId } = context
 
-  if (!payload || !payload.workspaceId) {
-    throw new Error('Workspace ID is required for ADO sync job')
+  if (!task || !task.workspaceId) {
+    throw new Error('Workspace ID is required for fetcher task')
   }
 
-  const triggeredBy = payload.triggeredBy ?? 'scheduled'
+  const triggeredBy = task.triggeredBy ?? 'scheduled'
 
-  logger('info', 'Starting ADO sync job', {
-    workspaceId: payload.workspaceId,
+  logger('info', 'Starting fetcher task', {
+    workspaceId: task.workspaceId,
     triggeredBy,
-    configurationId: payload.configurationId,
+    configurationId: task.configurationId,
   })
 
   try {
     // Call the existing sync service
-    const result = await syncService.syncFromADO(payload.workspaceId)
+    const result = await syncService.fetchFromADO(task.workspaceId)
 
     if (!result.success) {
       throw new Error(result.error || 'Sync failed without error message')
     }
 
-    logger('info', 'ADO sync completed successfully', {
+    logger('info', 'Fetcher task completed successfully', {
       imported: result.imported,
       updated: result.updated,
       skipped: result.skipped,
@@ -79,7 +79,7 @@ export async function processAdoSyncJob(
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown sync error'
 
-    logger('error', 'ADO sync job failed', {
+    logger('error', 'Fetcher task failed', {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     })

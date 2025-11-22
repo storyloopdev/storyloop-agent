@@ -42,7 +42,7 @@ export interface SyncResult {
 const SYNC_SCOPE_DESCRIPTION = "User Story · states ≠ New/Closed/Removed"
 
 export class SyncService {
-  async syncFromADO(workspaceId: string): Promise<SyncResult> {
+  async fetchFromADO(workspaceId: string): Promise<SyncResult> {
     let runId: string | null = null
 
     try {

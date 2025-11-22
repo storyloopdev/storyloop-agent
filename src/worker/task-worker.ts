@@ -5,48 +5,56 @@ import type { Database } from '@/lib/db/database.types'
 import { db } from '@shared/db'
 import { workerEnv } from '@shared/env'
 import {
-  type SuggestionJobPayload,
-  type SuggestionJobLogger,
-  processSuggestionJob,
+  type SuggestionTask,
+  type SuggestionTaskLogger,
+  processSuggestionTask,
 } from '@shared/jobs/suggestion.service'
 import {
-  type AdoSyncJobPayload,
-  processAdoSyncJob,
+  type FetcherTask,
+  processFetcherTask,
 } from '@shared/jobs/ado-sync.service'
-import { processConsensusEvaluation, type ConsensusJobPayload } from '@shared/jobs/consensus.service'
+import { processConsensusEvaluation, type ConsensusTask } from '@shared/jobs/consensus.service'
 import {
   registerAgent as registerAgentQuery,
   markAgentOffline,
   updateHeartbeat,
   getAgentConfig,
 } from '@/lib/db/queries/agents'
+import { getAgentConfigForApi } from '@/lib/db/queries/agent-configs'
 import {
-  claimNextJob,
-  completeJob,
-  failJob,
-  releaseStaleJobs as releaseStaleJobsQuery,
-} from '@/lib/db/queries/background-jobs'
+  claimNextWorkerTask,
+  completeWorkerTask,
+  failWorkerTask,
+  releaseStaleTasks as releaseStaleTasksQuery,
+  type WorkerTaskType,
+  type LoggerTask,
+} from '@/lib/db/queries/worker-tasks'
 
 import { OpenAIRateLimiter } from './rate-limiter'
+import {
+  createWorkerLogger,
+  createCompatibleLogger,
+  type StructuredLogger,
+  type LogLevel
+} from './structured-logger'
 
 type AgentStatus = Database['public']['Enums']['agent_status']
 type AgentType = Database['public']['Enums']['agent_type']
-type BackgroundJobStatus = Database['public']['Enums']['background_job_status']
-type BackgroundJobType = Database['public']['Enums']['background_job_type']
-type Json = Database['public']['Tables']['background_jobs']['Row']['payload']
+type WorkerTaskStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+type Json = Database['public']['Tables']['background_jobs']['Row']['payload'] // Will update when migration applied
 
-export type ClaimedJob = {
+export type ClaimedTask = {
   id: string
-  type: BackgroundJobType
+  type: WorkerTaskType
   payload: Json
   attempts: number
   maxAttempts: number
   lastError: string | null
 }
 
-type JobHandler = (job: ClaimedJob, context: JobContext) => Promise<void>
+type TaskHandler = (task: ClaimedTask, context: TaskContext) => Promise<void>
 
-export interface JobContext {
+export interface TaskContext {
   workerId: string
   rateLimiter: OpenAIRateLimiter
   logger: SuggestionJobLogger
@@ -67,22 +75,26 @@ const SHUTDOWN_GRACE_PERIOD_MS = 30_000
 const MAX_RETRIES = 3
 const HEARTBEAT_INTERVAL_MS = 30_000 // Send heartbeat every 30 seconds
 const CONFIG_POLL_INTERVAL_MS = 30_000 // Check config changes every 30 seconds
+const SYSTEM_WORKSPACE_ID = '00000000-0000-0000-0000-000000000000' // System workspace for global worker config
 
 // Parse WORKER_TYPES from env (comma-separated) - defaults to SUGGESTION
 const WORKER_TYPES_ENV = process.env.WORKER_TYPES || 'SUGGESTION'
 const WORKER_TYPES = WORKER_TYPES_ENV.split(',').map(
-  (t) => t.trim() as BackgroundJobType,
+  (t) => t.trim() as WorkerTaskType,
 )
 
 // Determine primary agent type (first type in list)
 const AGENT_TYPE = (WORKER_TYPES[0] === 'FETCHER'
   ? 'FETCHER'
+  : WORKER_TYPES[0] === 'LOGGER'
+  ? 'LOGGER'
   : 'SUGGESTION') as AgentType
 
 let isShuttingDown = false
 let isProcessing = false
 let isEnabled = true
 let desiredConcurrency = 1 // Dynamic concurrency controlled by admin UI
+let currentLogLevel: LogLevel = 'info' // Dynamic log level
 
 const rateLimiter = new OpenAIRateLimiter({
   maxTokensPerMinute: OPENAI_MAX_TOKENS_PER_MINUTE,
@@ -99,24 +111,15 @@ function safeStringify(v: unknown): string {
   }
 }
 
-const baseLogger: SuggestionJobLogger = (level, message, meta) => {
-  const timestamp = new Date().toISOString()
-  const payload = meta ? ` ${safeStringify(meta)}` : ''
-  const entry = `[${timestamp}] [${WORKER_ID}] ${level.toUpperCase()} ${message}${payload}`
+// Initialize structured logger
+const structuredLogger: StructuredLogger = createWorkerLogger(WORKER_ID)
+const baseLogger: SuggestionTaskLogger = createCompatibleLogger(structuredLogger)
 
-  if (level === 'error') {
-    console.error(entry)
-  } else if (level === 'warn') {
-    console.warn(entry)
-  } else {
-    console.log(entry)
-  }
-}
-
-const jobHandlers = new Map<BackgroundJobType, JobHandler>([
+const taskHandlers = new Map<WorkerTaskType, TaskHandler>([
   ['SUGGESTION', createSuggestionHandler()],
-  ['FETCHER', createAdoSyncHandler()],
+  ['FETCHER', createFetcherHandler()],
   ['APPLY', createConsensusHandler()],
+  ['LOGGER', createLoggerHandler()],
 ])
 
 /**
@@ -163,7 +166,7 @@ async function registerAgent() {
       agentType: AGENT_TYPE,
       // Workers are global and process jobs for all workspaces
       // Using a system workspace ID as a placeholder
-      workspaceId: '00000000-0000-0000-0000-000000000000',
+      workspaceId: SYSTEM_WORKSPACE_ID,
       metadata: {
         workerTypes: WORKER_TYPES,
         pid: process.pid,
@@ -198,7 +201,7 @@ async function sendHeartbeat() {
 }
 
 /**
- * Poll for configuration changes (enabled status and concurrency)
+ * Poll for configuration changes (enabled status, concurrency, and log level)
  */
 async function pollConfig() {
   try {
@@ -226,6 +229,21 @@ async function pollConfig() {
         previous: previousConcurrency,
         current: desiredConcurrency,
       })
+    }
+
+    // Check for log level changes from agent_configs (system workspace)
+    const agentConfig = await getAgentConfigForApi(SYSTEM_WORKSPACE_ID)
+    if (agentConfig && agentConfig.log_level) {
+      const newLogLevel = agentConfig.log_level as LogLevel
+      if (newLogLevel !== currentLogLevel) {
+        const previousLogLevel = currentLogLevel
+        currentLogLevel = newLogLevel
+        structuredLogger.setLogLevel(newLogLevel)
+        baseLogger('info', `Log level updated`, {
+          previous: previousLogLevel,
+          current: currentLogLevel,
+        })
+      }
     }
   } catch (error) {
     baseLogger('error', 'Failed to poll config', { error: serializeError(error) })
@@ -297,23 +315,23 @@ export async function startWorker() {
 }
 
 async function processNextBatch() {
-  await releaseStaleJobs()
+  await releaseStaleTasks()
 
   // Skip processing if agent is disabled or already processing
   if (!isEnabled || isProcessing) {
     return
   }
 
-  const jobs = await claimJobs(desiredConcurrency)
-  if (jobs.length === 0) {
+  const tasks = await claimTasks(desiredConcurrency)
+  if (tasks.length === 0) {
     return
   }
 
-  baseLogger('info', `Claimed ${jobs.length} job(s)`, {
-    jobIds: jobs.map(j => j.id),
+  baseLogger('info', `Claimed ${tasks.length} task(s)`, {
+    taskIds: tasks.map(t => t.id),
   })
 
-  const context: JobContext = {
+  const context: TaskContext = {
     workerId: WORKER_ID,
     rateLimiter,
     logger: baseLogger,
@@ -321,21 +339,21 @@ async function processNextBatch() {
 
   isProcessing = true
   try {
-    // Process jobs in parallel using Promise.allSettled
-    // This ensures all jobs complete even if one fails
+    // Process tasks in parallel using Promise.allSettled
+    // This ensures all tasks complete even if one fails
     const results = await Promise.allSettled(
-      jobs.map(async (job) => {
-        const jobLogger: SuggestionJobLogger = (level, message, meta) =>
-          context.logger(level, message, { ...(meta ?? {}), jobId: job.id })
+      tasks.map(async (task) => {
+        const taskLogger: SuggestionJobLogger = (level, message, meta) =>
+          context.logger(level, message, { ...(meta ?? {}), taskId: task.id })
 
-        await processJob(job, { ...context, logger: jobLogger })
+        await processTask(task, { ...context, logger: taskLogger })
       })
     )
 
     // Log any rejected promises
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
-        baseLogger('error', `Job ${jobs[index].id} failed during parallel execution`, {
+        baseLogger('error', `Task ${tasks[index].id} failed during parallel execution`, {
           error: result.reason,
         })
       }
@@ -347,37 +365,37 @@ async function processNextBatch() {
   }
 }
 
-export async function processJob(job: ClaimedJob, context: JobContext) {
-  const handler = jobHandlers.get(job.type)
+export async function processTask(task: ClaimedTask, context: TaskContext) {
+  const handler = taskHandlers.get(task.type)
   if (!handler) {
-    throw new Error(`No handler registered for job type ${job.type}`)
+    throw new Error(`No handler registered for task type ${task.type}`)
   }
 
   const startedAt = Date.now()
-  context.logger('info', `Processing job`, {
-    attempts: job.attempts,
-    maxAttempts: job.maxAttempts,
+  context.logger('info', `Processing task`, {
+    attempts: task.attempts,
+    maxAttempts: task.maxAttempts,
   })
 
   try {
-    await handler(job, context)
-    await completeJob(job.id)
+    await handler(task, context)
+    await completeWorkerTask(task.id)
 
     const durationMs = Date.now() - startedAt
-    context.logger('info', `Job completed`, { durationMs })
+    context.logger('info', `Task completed`, { durationMs })
   } catch (error) {
-    await handleJobError(job, error, context)
+    await handleTaskError(task, error, context)
   }
 }
 
-function createSuggestionHandler(): JobHandler {
-  return async (job, context) => {
-    const payload = job.payload as SuggestionJobPayload | null
-    if (!payload || !payload.candidateId) {
-      throw new Error('Missing SuggestionJobPayload or candidateId')
+function createSuggestionHandler(): TaskHandler {
+  return async (task, context) => {
+    const suggestionTask = task.payload as SuggestionTask | null
+    if (!suggestionTask || !suggestionTask.candidateId) {
+      throw new Error('Missing SuggestionTask or candidateId')
     }
 
-    const result = await processSuggestionJob(payload, {
+    const result = await processSuggestionTask(suggestionTask, {
       workerId: context.workerId,
       logger: context.logger,
       rateLimiter: context.rateLimiter,
@@ -387,19 +405,19 @@ function createSuggestionHandler(): JobHandler {
   }
 }
 
-function createAdoSyncHandler(): JobHandler {
-  return async (job, context) => {
-    const payload = (job.payload as AdoSyncJobPayload | null) ?? null
-    const result = await processAdoSyncJob(payload, {
+function createFetcherHandler(): TaskHandler {
+  return async (task, context) => {
+    const fetcherTask = (task.payload as FetcherTask | null) ?? null
+    const result = await processFetcherTask(fetcherTask, {
       workerId: context.workerId,
       logger: context.logger,
     })
 
     if (!result.success) {
-      throw new Error(result.error || 'ADO sync failed')
+      throw new Error(result.error || 'Fetcher task failed')
     }
 
-    context.logger('info', 'ADO sync handler result', {
+    context.logger('info', 'Fetcher task handler result', {
       imported: result.imported,
       updated: result.updated,
       skipped: result.skipped,
@@ -409,14 +427,14 @@ function createAdoSyncHandler(): JobHandler {
   }
 }
 
-function createConsensusHandler(): JobHandler {
-  return async (job, context) => {
-    const payload = job.payload as ConsensusJobPayload | null
-    if (!payload || !payload.candidateId) {
-      throw new Error('Missing ConsensusJobPayload or candidateId')
+function createConsensusHandler(): TaskHandler {
+  return async (task, context) => {
+    const consensusTask = task.payload as ConsensusTask | null
+    if (!consensusTask || !consensusTask.candidateId) {
+      throw new Error('Missing ConsensusTask or candidateId')
     }
 
-    const result = await processConsensusEvaluation(payload)
+    const result = await processConsensusEvaluation(consensusTask)
 
     if (!result.success) {
       throw new Error(result.error || 'Consensus evaluation failed')
@@ -428,61 +446,101 @@ function createConsensusHandler(): JobHandler {
   }
 }
 
-export async function claimJobs(count: number): Promise<ClaimedJob[]> {
-  const claimed: ClaimedJob[] = []
+function createLoggerHandler(): TaskHandler {
+  return async (task, context) => {
+    const loggerTask = task.payload as LoggerTask | null
+    if (!loggerTask || !loggerTask.workspaceId) {
+      throw new Error('Missing LoggerTask or workspaceId')
+    }
+
+    context.logger('info', 'Processing logger task', {
+      action: loggerTask.action,
+      workspaceId: loggerTask.workspaceId,
+    })
+
+    // Import cleanup function from agent-signals
+    const { cleanupOldSignals } = await import('@/lib/db/queries/agent-signals')
+
+    switch (loggerTask.action) {
+      case 'CLEANUP':
+        const deletedCount = await cleanupOldSignals(
+          loggerTask.workspaceId,
+          loggerTask.retentionDays || 7
+        )
+        context.logger('info', `Cleaned up ${deletedCount} old log entries`)
+        break
+
+      case 'AGGREGATE':
+        // TODO: Implement log aggregation
+        context.logger('info', 'Log aggregation not yet implemented')
+        break
+
+      case 'EXPORT':
+        // TODO: Implement log export
+        context.logger('info', 'Log export not yet implemented')
+        break
+
+      default:
+        throw new Error(`Unknown logger action: ${payload.action}`)
+    }
+  }
+}
+
+export async function claimTasks(count: number): Promise<ClaimedTask[]> {
+  const claimed: ClaimedTask[] = []
 
   try {
-    // Claim jobs one at a time (Supabase doesn't support FOR UPDATE SKIP LOCKED in bulk)
+    // Claim tasks one at a time (Supabase doesn't support FOR UPDATE SKIP LOCKED in bulk)
     for (let i = 0; i < count; i++) {
-      const job = await claimNextJob(WORKER_ID, WORKER_TYPES)
-      if (!job) break // No more jobs available
+      const task = await claimNextWorkerTask(WORKER_ID, WORKER_TYPES)
+      if (!task) break // No more tasks available
 
       claimed.push({
-        id: job.id,
-        type: job.type,
-        payload: job.payload,
-        attempts: job.attempts,
-        maxAttempts: job.max_attempts,
-        lastError: job.last_error,
+        id: task.id,
+        type: task.task_type as WorkerTaskType,
+        payload: task.payload,
+        attempts: task.attempts,
+        maxAttempts: task.max_retry_attempts,
+        lastError: task.last_error,
       })
     }
     return claimed
   } catch (error) {
-    baseLogger('error', 'Failed to claim jobs', { error: serializeError(error) })
+    baseLogger('error', 'Failed to claim tasks', { error: serializeError(error) })
     return claimed // Return whatever we managed to claim
   }
 }
 
-async function releaseStaleJobs() {
+async function releaseStaleTasks() {
   try {
-    const released = await releaseStaleJobsQuery(Number(LOCK_TIMEOUT_MS))
+    const released = await releaseStaleTasksQuery(Number(LOCK_TIMEOUT_MS))
     if (released > 0) {
-      baseLogger('warn', `Released ${released} stale job(s)`)
+      baseLogger('warn', `Released ${released} stale task(s)`)
     }
   } catch (error) {
-    baseLogger('error', 'Failed to release stale jobs', { error: serializeError(error) })
+    baseLogger('error', 'Failed to release stale tasks', { error: serializeError(error) })
   }
 }
 
-export async function handleJobError(job: ClaimedJob, error: unknown, context: JobContext) {
+export async function handleTaskError(task: ClaimedTask, error: unknown, context: TaskContext) {
   const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-  context.logger('error', `Job failed`, { error: errorMessage })
+  context.logger('error', `Task failed`, { error: errorMessage })
 
-  const maxAttempts = job.maxAttempts || MAX_RETRIES
-  const shouldRetry = job.attempts < maxAttempts
+  const maxAttempts = task.maxAttempts || MAX_RETRIES
+  const shouldRetry = task.attempts < maxAttempts
 
   if (shouldRetry) {
-    // Note: Retry logic with exponential backoff is handled by failJob() query helper
-    context.logger('info', 'Job scheduled for retry', {
-      attempts: job.attempts + 1,
+    // Note: Retry logic with exponential backoff is handled by failWorkerTask() query helper
+    context.logger('info', 'Task scheduled for retry', {
+      attempts: task.attempts + 1,
       maxAttempts,
     })
   } else {
-    context.logger('error', 'Job permanently failed', { attempts: job.attempts })
+    context.logger('error', 'Task permanently failed', { attempts: task.attempts })
   }
 
-  // failJob handles both retry and permanent failure cases
-  await failJob(job.id, errorMessage)
+  // failWorkerTask handles both retry and permanent failure cases
+  await failWorkerTask(task.id, errorMessage)
 }
 
 function setupGracefulShutdown(

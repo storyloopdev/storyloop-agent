@@ -36,6 +36,9 @@ const UpdateConfigSchema = z.object({
   pollIntervalMs: z.number().optional(),
   heartbeatIntervalMs: z.number().optional(),
   maxConcurrentTasks: z.number().optional(),
+  logLevel: z.enum(['debug', 'info', 'warn', 'error']).optional(),
+  logRetentionDays: z.number().min(1).max(30).optional(),
+  logCleanupIntervalMs: z.number().min(300000).optional(), // Minimum 5 minutes
 })
 
 const UpdateWorkerStateSchema = z.object({
@@ -164,6 +167,9 @@ export const updateAgentConfigAction = adminAction
         pollIntervalMs: data.pollIntervalMs,
         heartbeatIntervalMs: data.heartbeatIntervalMs,
         maxConcurrentTasks: data.maxConcurrentTasks,
+        logLevel: data.logLevel,
+        logRetentionDays: data.logRetentionDays,
+        logCleanupIntervalMs: data.logCleanupIntervalMs,
       }
     )
 

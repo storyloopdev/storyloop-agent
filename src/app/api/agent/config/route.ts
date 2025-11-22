@@ -62,22 +62,30 @@ export async function GET(request: NextRequest) {
       const defaultConfig: GetAgentConfigResponse = {
         poll_interval_ms: 30000,
         heartbeat_interval_ms: 60000,
-        enabled_task_types: ['fetcher', 'suggestion', 'apply'],
+        enabled_task_types: ['fetcher', 'suggestion', 'apply', 'logger'],
         max_concurrent_tasks: 1,
         limits: {
           max_ado_syncs_per_hour: 12,
           max_clarity_requests_per_hour: 60,
           max_openai_tokens_per_hour: 100000,
         },
+        // Logging configuration
+        log_level: 'info',
+        log_retention_days: 7,
+        log_cleanup_interval_ms: 3600000, // 1 hour
         version: 'v1',
         version_info: versionInfo,
       }
       return NextResponse.json(defaultConfig)
     }
 
-    // Add version info to config response
+    // Add version info and ensure log config is included
     return NextResponse.json({
       ...config,
+      // Ensure log configuration is present (with defaults if missing)
+      log_level: config.log_level || 'info',
+      log_retention_days: config.log_retention_days || 7,
+      log_cleanup_interval_ms: config.log_cleanup_interval_ms || 3600000,
       version_info: versionInfo,
     })
   } catch (error) {

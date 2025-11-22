@@ -2,7 +2,7 @@
 // import { awardPoints } from '@/lib/db/queries/point-events'
 // import { db } from '../db'
 
-export interface ConsensusJobPayload {
+export interface ConsensusTask {
   candidateId: string
 }
 
@@ -11,9 +11,9 @@ export interface ConsensusJobPayload {
  * When enough approvals are reached, transition to APPROVED_SUGGESTION and award points
  */
 export async function processConsensusEvaluation(
-  payload: ConsensusJobPayload,
+  task: ConsensusTask,
 ): Promise<{ success: boolean; message?: string; error?: string }> {
-  const { candidateId } = payload
+  const { candidateId } = task
 
   // TODO: Update for multi-workspace architecture - get workspaceId from candidate
   // For now, use default values

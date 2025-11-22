@@ -300,9 +300,12 @@ export class AgentManagementService {
       pollIntervalMs?: number
       heartbeatIntervalMs?: number
       maxConcurrentTasks?: number
-      maxAdoSyncsPerHour?: number
+      maxFetcherTasksPerHour?: number
       maxClarityRequestsPerHour?: number
       maxOpenaiTokensPerHour?: number
+      logLevel?: 'debug' | 'info' | 'warn' | 'error'
+      logRetentionDays?: number
+      logCleanupIntervalMs?: number
     }
   ): Promise<void> {
     const config: any = {}
@@ -323,8 +326,8 @@ export class AgentManagementService {
       config.max_concurrent_tasks = updates.maxConcurrentTasks
     }
 
-    if (updates.maxAdoSyncsPerHour !== undefined) {
-      config.max_ado_syncs_per_hour = updates.maxAdoSyncsPerHour
+    if (updates.maxFetcherTasksPerHour !== undefined) {
+      config.max_fetcher_tasks_per_hour = updates.maxFetcherTasksPerHour
     }
 
     if (updates.maxClarityRequestsPerHour !== undefined) {
@@ -333,6 +336,18 @@ export class AgentManagementService {
 
     if (updates.maxOpenaiTokensPerHour !== undefined) {
       config.max_openai_tokens_per_hour = updates.maxOpenaiTokensPerHour
+    }
+
+    if (updates.logLevel !== undefined) {
+      config.log_level = updates.logLevel
+    }
+
+    if (updates.logRetentionDays !== undefined) {
+      config.log_retention_days = updates.logRetentionDays
+    }
+
+    if (updates.logCleanupIntervalMs !== undefined) {
+      config.log_cleanup_interval_ms = updates.logCleanupIntervalMs
     }
 
     await upsertAgentConfig(workspaceId, config, userId)

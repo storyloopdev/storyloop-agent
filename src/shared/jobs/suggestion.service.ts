@@ -15,14 +15,14 @@ type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 const MAX_SUGGESTION_DEPTH = 1
 
-export interface SuggestionJobPayload {
+export interface SuggestionTask {
   candidateId: string
   triggeredBy?: string | null
 }
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-export interface SuggestionJobLogger {
+export interface SuggestionTaskLogger {
   (level: LogLevel, message: string, meta?: Record<string, unknown>): void
 }
 
@@ -44,25 +44,25 @@ export interface SuggestionRateLimiter {
 }
 
 export interface ProcessSuggestionOptions {
-  logger?: SuggestionJobLogger
+  logger?: SuggestionTaskLogger
   workerId?: string
   generateClarityIfMissing?: boolean
   rateLimiter?: SuggestionRateLimiter
 }
 
-export type SuggestionJobResult =
+export type SuggestionTaskResult =
   | { status: 'created'; suggestionId: string }
   | { status: 'skipped'; reason: string }
   | { status: 'missing'; reason: string }
 
-export async function processSuggestionJob(
-  payload: SuggestionJobPayload,
+export async function processSuggestionTask(
+  task: SuggestionTask,
   options: ProcessSuggestionOptions = {}
-): Promise<SuggestionJobResult> {
+): Promise<SuggestionTaskResult> {
   const { logger, workerId, generateClarityIfMissing = true, rateLimiter } = options
 
-  if (!payload?.candidateId) {
-    return { status: 'missing', reason: 'candidateId missing in payload' }
+  if (!task?.candidateId) {
+    return { status: 'missing', reason: 'candidateId missing in task' }
   }
 
   // First fetch without workspaceId to get the workspaceId from the candidate
@@ -71,11 +71,11 @@ export async function processSuggestionJob(
   const { data: candidateData, error: candidateError } = await supabase
     .from('candidates')
     .select('*')
-    .eq('id', payload.candidateId)
+    .eq('id', task.candidateId)
     .single()
 
   if (candidateError || !candidateData) {
-    log(logger, 'warn', `Candidate ${payload.candidateId} not found`, { workerId })
+    log(logger, 'warn', `Candidate ${task.candidateId} not found`, { workerId })
     return { status: 'missing', reason: 'Candidate not found (may have been deleted)' }
   }
 
@@ -282,3 +282,5 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+// Backward compatibility: export the task function with the old name
+export const processSuggestionJob = processSuggestionTask

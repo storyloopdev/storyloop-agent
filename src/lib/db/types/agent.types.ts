@@ -26,6 +26,10 @@ export interface AgentConfig {
   max_ado_syncs_per_hour: number
   max_clarity_requests_per_hour: number
   max_openai_tokens_per_hour: number
+  // Logging configuration
+  log_level: 'debug' | 'info' | 'warn' | 'error'
+  log_retention_days: number
+  log_cleanup_interval_ms: number
   config_version: string
   updated_at: string
   updated_by: string | null
@@ -59,6 +63,7 @@ export type AgentTaskType =
   | 'fetcher'
   | 'suggestion'
   | 'apply'
+  | 'logger'
 
 export type AgentTaskStatus =
   | 'PENDING'
@@ -140,6 +145,10 @@ export interface GetAgentConfigResponse {
     max_clarity_requests_per_hour: number
     max_openai_tokens_per_hour: number
   }
+  // Logging configuration
+  log_level: 'debug' | 'info' | 'warn' | 'error'
+  log_retention_days: number
+  log_cleanup_interval_ms: number
   version: string
   version_info?: {
     recommended_version: string

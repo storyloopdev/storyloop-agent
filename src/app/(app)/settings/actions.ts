@@ -19,7 +19,7 @@ type UserRole = 'USER' | 'ADMIN'
  * Admin-only action
  */
 export const manualSync = adminAction.action(async ({ ctx }) => {
-  const result = await syncService.syncFromADO(ctx.workspaceId)
+  const result = await syncService.fetchFromADO(ctx.workspaceId)
 
   if (!result.success) {
     throw new Error(result.error || 'Sync failed')

@@ -80,13 +80,16 @@ export async function getAgentConfigForApi(
     return {
       poll_interval_ms: 30000,
       heartbeat_interval_ms: 60000,
-      enabled_task_types: ['fetcher', 'suggestion', 'apply'],
+      enabled_task_types: ['fetcher', 'suggestion', 'apply', 'logger'],
       max_concurrent_tasks: 1,
       limits: {
-        max_ado_syncs_per_hour: 12,
+        max_fetcher_tasks_per_hour: 12,
         max_clarity_requests_per_hour: 60,
         max_openai_tokens_per_hour: 100000,
       },
+      log_level: 'info',
+      log_retention_days: 7,
+      log_cleanup_interval_ms: 3600000,
       version: 'v1',
     }
   }
@@ -97,10 +100,13 @@ export async function getAgentConfigForApi(
     enabled_task_types: config.enabled_task_types as AgentTaskType[],
     max_concurrent_tasks: config.max_concurrent_tasks,
     limits: {
-      max_ado_syncs_per_hour: config.max_ado_syncs_per_hour,
+      max_fetcher_tasks_per_hour: config.max_fetcher_tasks_per_hour,
       max_clarity_requests_per_hour: config.max_clarity_requests_per_hour,
       max_openai_tokens_per_hour: config.max_openai_tokens_per_hour,
     },
+    log_level: config.log_level || 'info',
+    log_retention_days: config.log_retention_days || 7,
+    log_cleanup_interval_ms: config.log_cleanup_interval_ms || 3600000,
     version: config.config_version,
   }
 }
@@ -145,7 +151,7 @@ export async function updatePollingIntervals(
 export async function updateRateLimits(
   workspaceId: string,
   limits: {
-    max_ado_syncs_per_hour?: number
+    max_fetcher_tasks_per_hour?: number
     max_clarity_requests_per_hour?: number
     max_openai_tokens_per_hour?: number
   },
