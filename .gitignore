@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+*/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -20,6 +21,7 @@
 # production
 /build
 /dist
+*/dist
 
 # misc
 .DS_Store
@@ -44,3 +46,6 @@ next-env.d.ts
 
 # windows reserved file
 nul
+
+# one-off scripts (archive before committing)
+/scripts

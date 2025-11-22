@@ -667,13 +667,7 @@ HEALTH_PORT=3001                              # HTTP health check endpoint port
 
 ### Multi-Worker Deployment
 
-The `docker-compose.yml` includes three worker services by default:
-
-- **worker-suggestion**: Handles `SUGGESTION` jobs (concurrency: 3)
-- **worker-fetcher**: Handles `FETCHER` jobs (concurrency: 1, longer timeout)
-- **worker-apply**: Handles `APPLY` jobs (concurrency: 1)
-
-Workers can be scaled horizontally by running multiple instances with different `WORKER_ID` values.
+Workers can be scaled horizontally by running multiple instances of `npm run worker:dev` with different `WORKER_ID` values. Each worker process can be configured to handle specific job types via the `WORKER_TYPES` environment variable (comma-separated list like `SUGGESTION,FETCHER`).
 
 ### Admin UI
 
