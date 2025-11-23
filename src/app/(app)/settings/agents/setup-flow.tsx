@@ -42,48 +42,173 @@ export function SetupFlow({
   // Simple one-line install command using install.ps1
   const installCommand = `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 -OutFile install.ps1; .\\install.ps1 -ApiUrl "${apiUrl}"`
 
-  // Advanced self-elevating installer
+  // Advanced self-elevating installer with NSSM
   const advancedInstallCommand = `# Adno Agent Installer
 # Prompt for API key
 $ApiKey = Read-Host "Enter your API key"
 
+# Configuration
+$serviceName = "AdnoAgent"
+$installDir = "C:\\Program Files\\Adno Agent"
+$nssmPath = "$installDir\\nssm.exe"
+$agentPath = "$installDir\\adno-agent.exe"
+$logDir = "$installDir\\logs"
+
+# Helper function: Download with retry
+function Download-WithRetry {
+    param([string]$Url, [string]$OutFile, [int]$MaxRetries = 3)
+    $retryCount = 0
+    while ($retryCount -lt $MaxRetries) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+            return
+        } catch {
+            $retryCount++
+            if ($retryCount -lt $MaxRetries) {
+                $waitTime = [math]::Pow(2, $retryCount)
+                Write-Warning "Download failed. Retrying in $waitTime seconds..."
+                Start-Sleep -Seconds $waitTime
+            } else {
+                throw "Failed to download after $MaxRetries attempts: $_"
+            }
+        }
+    }
+}
+
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command \`"Write-Host 'Downloading agent...' -ForegroundColor Cyan; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { iwr -Uri '${downloadUrl}' -OutFile '$env:TEMP\\adno-agent.exe' -UseBasicParsing -ErrorAction Stop } catch { Write-Host 'Download failed (check network/URL)' -ForegroundColor Red; pause; exit }; if (!(Test-Path '$env:TEMP\\adno-agent.exe')) { Write-Host 'Download failed (file not found)' -ForegroundColor Red; pause; exit }; Write-Host 'Configuring...' -ForegroundColor Cyan; try { [Environment]::SetEnvironmentVariable('ADNO_API_KEY','$ApiKey','Machine'); [Environment]::SetEnvironmentVariable('ADNO_API_URL','${apiUrl}','Machine') } catch { Write-Host 'Failed to set environment variables (check permissions)' -ForegroundColor Red; pause; exit }; sc.exe delete AdnoAgent 2>\\$null; try { sc.exe create AdnoAgent binPath=\\\`"$env:TEMP\\adno-agent.exe\\\`" DisplayName='Adno Agent' start=auto; if (\\$LASTEXITCODE -ne 0) { throw 'Service creation failed' } } catch { Write-Host 'Failed to create service' -ForegroundColor Red; pause; exit }; try { Start-Service AdnoAgent -ErrorAction Stop } catch { Write-Host 'Failed to start service (check binary path)' -ForegroundColor Red; pause; exit }; Write-Host '✓ Installed and started!' -ForegroundColor Green; pause\`"" -Verb RunAs
+    Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command \`"cd '\$(PWD.Path)'; . { $ApiKey = Read-Host 'Enter your API key'; $serviceName = 'AdnoAgent'; $installDir = 'C:\\Program Files\\Adno Agent'; $nssmPath = \\\`"\\$installDir\\nssm.exe\\\`"; $agentPath = \\\`"\\$installDir\\adno-agent.exe\\\`"; $logDir = \\\`"\\$installDir\\logs\\\`"; if (!(Test-Path \\$installDir)) { New-Item -ItemType Directory -Path \\$installDir -Force | Out-Null }; if (!(Test-Path \\$logDir)) { New-Item -ItemType Directory -Path \\$logDir -Force | Out-Null }; Start-Transcript -Path \\\`"\\$logDir\\install-\\\$(Get-Date -Format 'yyyyMMdd-HHmmss').log\\\`" -Append; Write-Host 'Adno Agent Installer' -ForegroundColor Cyan; Write-Host ''; if (\\$ApiKey -notmatch '^agnt_[a-f0-9]{40}\\\$') { Write-Error 'Invalid API key format'; pause; exit 1 }; if (Test-Path \\$nssmPath) { Write-Host 'Stopping existing service...' -ForegroundColor Cyan; & \\$nssmPath stop \\$serviceName 2>\\$null; Start-Sleep -Seconds 5; \\$agentProcess = Get-Process -Name 'adno-agent' -ErrorAction SilentlyContinue; if (\\$agentProcess) { \\$agentProcess | Stop-Process -Force; Start-Sleep -Seconds 3 }; & \\$nssmPath remove \\$serviceName confirm 2>\\$null }; Write-Host 'Downloading agent binary...' -ForegroundColor Cyan; \\$tempBinary = \\\`"\\$env:TEMP\\adno-agent-\\\$(Get-Date -Format 'yyyyMMddHHmmss').exe\\\`"; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri '${downloadUrl}' -OutFile \\$tempBinary -UseBasicParsing -ErrorAction Stop; Write-Host 'Verifying checksum...' -ForegroundColor Cyan; try { \\$checksumContent = (Invoke-WebRequest -Uri '${checksumUrl}' -UseBasicParsing).Content; \\$expectedHash = \\$checksumContent.Trim().Split()[0].ToLower(); \\$actualHash = (Get-FileHash \\$tempBinary -Algorithm SHA256).Hash.ToLower(); if (\\$actualHash -ne \\$expectedHash) { Remove-Item \\$tempBinary -Force; Write-Error 'Checksum verification failed!'; pause; exit 1 }; Write-Host '✓ Checksum verified' -ForegroundColor Green } catch { Write-Warning 'Could not verify checksum'; \\$continue = Read-Host 'Continue? (Y/N)'; if (\\$continue -ne 'Y') { Remove-Item \\$tempBinary -Force; exit 0 } }; Move-Item \\$tempBinary \\$agentPath -Force; if (!(Test-Path \\$nssmPath)) { Write-Host 'Downloading NSSM...' -ForegroundColor Cyan; \\$nssmZip = \\\`"\\$env:TEMP\\nssm.zip\\\`"; Invoke-WebRequest -Uri 'https://nssm.cc/release/nssm-2.24.zip' -OutFile \\$nssmZip -UseBasicParsing; \\$arch = if ([Environment]::Is64BitOperatingSystem) { 'win64' } else { 'win32' }; Expand-Archive -Path \\$nssmZip -DestinationPath \\\`"\\$env:TEMP\\nssm-extract\\\`" -Force; Copy-Item \\\`"\\$env:TEMP\\nssm-extract\\nssm-2.24\\$arch\\nssm.exe\\\`" \\$nssmPath -Force; Remove-Item \\$nssmZip -Force -ErrorAction SilentlyContinue; Remove-Item \\\`"\\$env:TEMP\\nssm-extract\\\`" -Recurse -Force -ErrorAction SilentlyContinue; Write-Host '✓ NSSM installed' -ForegroundColor Green }; Write-Host 'Configuring service...' -ForegroundColor Cyan; & \\$nssmPath install \\$serviceName \\$agentPath; & \\$nssmPath set \\$serviceName DisplayName 'Adno Agent'; & \\$nssmPath set \\$serviceName Description 'Background agent for Adno workspace tasks'; & \\$nssmPath set \\$serviceName Start SERVICE_AUTO_START; & \\$nssmPath set \\$serviceName AppEnvironmentExtra \\\`"ADNO_API_KEY=\\$ApiKey\\\`" \\\`"ADNO_API_URL=${apiUrl}\\\`"; & \\$nssmPath set \\$serviceName AppStdout \\\`"\\$logDir\\agent.log\\\`"; & \\$nssmPath set \\$serviceName AppStderr \\\`"\\$logDir\\agent-error.log\\\`"; & \\$nssmPath set \\$serviceName AppStdoutCreationDisposition 4; & \\$nssmPath set \\$serviceName AppStderrCreationDisposition 4; & \\$nssmPath set \\$serviceName AppExit Default Restart; & \\$nssmPath set \\$serviceName AppRestartDelay 5000; Write-Host '✓ Service configured' -ForegroundColor Green; Write-Host 'Starting service...' -ForegroundColor Cyan; & \\$nssmPath start \\$serviceName; Start-Sleep -Seconds 3; \\$service = Get-Service -Name \\$serviceName -ErrorAction SilentlyContinue; if (\\$service -and \\$service.Status -eq 'Running') { Write-Host ''; Write-Host '========================================' -ForegroundColor Green; Write-Host '  ✓ Installation Successful!' -ForegroundColor Green; Write-Host '========================================' -ForegroundColor Green; Write-Host ''; Write-Host 'Your agent is now running.' -ForegroundColor White; Write-Host 'Visit the Agents dashboard to verify status.' -ForegroundColor White } else { Write-Host ''; Write-Host '========================================' -ForegroundColor Red; Write-Host '  ✗ Installation Failed' -ForegroundColor Red; Write-Host '========================================' -ForegroundColor Red; Write-Host ''; Write-Host 'Service Status:' \\$service.Status -ForegroundColor Yellow }; Stop-Transcript; pause }\`"" -Verb RunAs
 } else {
-    Write-Host "Downloading agent..." -ForegroundColor Cyan
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # Create directories
+    if (!(Test-Path $installDir)) {
+        New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    }
+    if (!(Test-Path $logDir)) {
+        New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    }
+
+    # Start logging
+    $logFile = "$logDir\\install-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
+    Start-Transcript -Path $logFile -Append
+
+    Write-Host "Adno Agent Installer" -ForegroundColor Cyan
+    Write-Host ""
+
+    # Validate API key
+    if ($ApiKey -notmatch '^agnt_[a-f0-9]{40}$') {
+        Write-Error "Invalid API key format. Expected: agnt_<40 hex characters>"
+        pause
+        exit 1
+    }
+
+    # Stop existing service
+    if (Test-Path $nssmPath) {
+        Write-Host "Stopping existing service..." -ForegroundColor Cyan
+        & $nssmPath stop $serviceName 2>$null
+        Start-Sleep -Seconds 5
+
+        $agentProcess = Get-Process -Name "adno-agent" -ErrorAction SilentlyContinue
+        if ($agentProcess) {
+            Write-Host "Force stopping agent process..." -ForegroundColor Yellow
+            $agentProcess | Stop-Process -Force
+            Start-Sleep -Seconds 3
+        }
+
+        & $nssmPath remove $serviceName confirm 2>$null
+    }
+
+    # Download agent binary
+    Write-Host "Downloading agent binary..." -ForegroundColor Cyan
+    $tempBinary = "$env:TEMP\\adno-agent-$(Get-Date -Format 'yyyyMMddHHmmss').exe"
+    Download-WithRetry -Url "${downloadUrl}" -OutFile $tempBinary
+
+    # Verify checksum
+    Write-Host "Verifying checksum..." -ForegroundColor Cyan
     try {
-        iwr -Uri '${downloadUrl}' -OutFile "$env:TEMP\\adno-agent.exe" -UseBasicParsing -ErrorAction Stop
+        $checksumContent = (Invoke-WebRequest -Uri "${checksumUrl}" -UseBasicParsing).Content
+        $expectedHash = $checksumContent.Trim().Split()[0].ToLower()
+        $actualHash = (Get-FileHash $tempBinary -Algorithm SHA256).Hash.ToLower()
+
+        if ($actualHash -ne $expectedHash) {
+            Remove-Item $tempBinary -Force
+            Write-Error "Checksum verification failed!"
+            pause
+            exit 1
+        }
+
+        Write-Host "✓ Checksum verified" -ForegroundColor Green
     } catch {
-        Write-Host "Download failed: $_" -ForegroundColor Red
-        Write-Host "URL: ${downloadUrl}" -ForegroundColor Yellow
-        exit
+        Write-Warning "Could not verify checksum: $_"
+        $continue = Read-Host "Continue without checksum verification? (Y/N)"
+        if ($continue -ne 'Y') {
+            Remove-Item $tempBinary -Force
+            exit 0
+        }
     }
-    if (!(Test-Path "$env:TEMP\\adno-agent.exe")) {
-        Write-Host "Download failed: File not found at $env:TEMP\\adno-agent.exe" -ForegroundColor Red
-        exit
+
+    # Move verified binary to install location
+    Move-Item $tempBinary $agentPath -Force
+
+    # Download NSSM if not present
+    if (!(Test-Path $nssmPath)) {
+        Write-Host "Downloading NSSM (service wrapper)..." -ForegroundColor Cyan
+        $nssmZip = "$env:TEMP\\nssm.zip"
+        Download-WithRetry -Url "https://nssm.cc/release/nssm-2.24.zip" -OutFile $nssmZip
+
+        $arch = if ([Environment]::Is64BitOperatingSystem) { "win64" } else { "win32" }
+        Expand-Archive -Path $nssmZip -DestinationPath "$env:TEMP\\nssm-extract" -Force
+        Copy-Item "$env:TEMP\\nssm-extract\\nssm-2.24\\$arch\\nssm.exe" $nssmPath -Force
+
+        Remove-Item $nssmZip -Force -ErrorAction SilentlyContinue
+        Remove-Item "$env:TEMP\\nssm-extract" -Recurse -Force -ErrorAction SilentlyContinue
+
+        Write-Host "✓ NSSM installed" -ForegroundColor Green
     }
-    Write-Host "Configuring..." -ForegroundColor Cyan
-    try {
-        [Environment]::SetEnvironmentVariable('ADNO_API_KEY',$ApiKey,'Machine')
-        [Environment]::SetEnvironmentVariable('ADNO_API_URL','${apiUrl}','Machine')
-    } catch {
-        Write-Host "Failed to set environment variables: $_" -ForegroundColor Red
-        exit
+
+    # Configure service
+    Write-Host "Configuring service..." -ForegroundColor Cyan
+    & $nssmPath install $serviceName $agentPath
+    & $nssmPath set $serviceName DisplayName "Adno Agent"
+    & $nssmPath set $serviceName Description "Background agent for Adno workspace tasks"
+    & $nssmPath set $serviceName Start SERVICE_AUTO_START
+    & $nssmPath set $serviceName AppEnvironmentExtra "ADNO_API_KEY=$ApiKey" "ADNO_API_URL=${apiUrl}"
+    & $nssmPath set $serviceName AppStdout "$logDir\\agent.log"
+    & $nssmPath set $serviceName AppStderr "$logDir\\agent-error.log"
+    & $nssmPath set $serviceName AppStdoutCreationDisposition 4
+    & $nssmPath set $serviceName AppStderrCreationDisposition 4
+    & $nssmPath set $serviceName AppExit Default Restart
+    & $nssmPath set $serviceName AppRestartDelay 5000
+    Write-Host "✓ Service configured" -ForegroundColor Green
+
+    # Start service
+    Write-Host "Starting service..." -ForegroundColor Cyan
+    & $nssmPath start $serviceName
+    Start-Sleep -Seconds 3
+
+    # Verify service status
+    $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    if ($service -and $service.Status -eq 'Running') {
+        Write-Host ""
+        Write-Host "========================================" -ForegroundColor Green
+        Write-Host "  ✓ Installation Successful!" -ForegroundColor Green
+        Write-Host "========================================" -ForegroundColor Green
+        Write-Host ""
+        Write-Host "Your agent is now running." -ForegroundColor White
+        Write-Host "Visit the Agents dashboard to verify status." -ForegroundColor White
+        Write-Host ""
+        Write-Host "Logs location: $logDir" -ForegroundColor Gray
+    } else {
+        Write-Host ""
+        Write-Host "========================================" -ForegroundColor Red
+        Write-Host "  ✗ Installation Failed" -ForegroundColor Red
+        Write-Host "========================================" -ForegroundColor Red
+        Write-Host ""
+        Write-Host "Service Status: $($service.Status)" -ForegroundColor Yellow
+        Write-Host "Check logs at: $logDir\\agent-error.log" -ForegroundColor Yellow
     }
-    sc.exe delete AdnoAgent 2>$null
-    sc.exe create AdnoAgent binPath="\`"$env:TEMP\\adno-agent.exe\`"" DisplayName="Adno Agent" start=auto
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Failed to create service (exit code: $LASTEXITCODE)" -ForegroundColor Red
-        exit
-    }
-    try {
-        Start-Service AdnoAgent -ErrorAction Stop
-        Write-Host "✓ Installed and started!" -ForegroundColor Green
-    } catch {
-        Write-Host "Failed to start service: $_" -ForegroundColor Red
-        Write-Host "The service was created but could not start. Check the binary path." -ForegroundColor Yellow
-    }
+
+    Stop-Transcript
+    pause
 }`
 
   // Manual installation command
@@ -254,6 +379,44 @@ Start-Service -Name "AdnoAgent"`
             </div>
           </CollapsibleContent>
         </Collapsible>
+
+        {/* Next Steps Section */}
+        <div className="border rounded-lg p-6 bg-blue-50 border-blue-200">
+          <h3 className="text-sm font-medium text-blue-900 mb-2">
+            What happens next?
+          </h3>
+          <div className="space-y-3 text-sm text-blue-800">
+            <div className="flex items-start gap-2">
+              <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              <p>
+                The installation script will download the agent, configure it with your API key,
+                and install it as a Windows service using NSSM.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              <p>
+                Once installed, the agent will automatically start and send a heartbeat within 30 seconds.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              <p>
+                Return to the Agents dashboard to verify your agent appears online.
+              </p>
+            </div>
+            <Button
+              asChild
+              variant="default"
+              size="sm"
+              className="mt-4"
+            >
+              <Link href="/settings/agents">
+                Go to Agents Dashboard
+              </Link>
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   )
