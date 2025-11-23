@@ -43,11 +43,26 @@ jobs:
         working-directory: ./agent
         run: pkg . --targets node18-win-x64 --output adno-agent-windows-x64.exe
 
+      - name: Extract version from tag or input
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "version=${GITHUB_REF#refs/tags/agent-v}" >> $GITHUB_OUTPUT
+          fi
+
       - name: Generate checksum
         working-directory: ./agent
         run: |
           $hash = (Get-FileHash -Path adno-agent-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  adno-agent-windows-x64.exe" | Out-File -FilePath adno-agent-windows-x64.exe.sha256 -Encoding ASCII
+
+      - name: Create version file
+        working-directory: ./agent
+        run: |
+          "${{ steps.version.outputs.version }}" | Out-File -FilePath adno-agent-windows-x64.exe.version -Encoding ASCII -NoNewline
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -56,6 +71,7 @@ jobs:
           path: |
             agent/adno-agent-windows-x64.exe
             agent/adno-agent-windows-x64.exe.sha256
+            agent/adno-agent-windows-x64.exe.version
 
   release:
     name: Create GitHub Release
@@ -129,6 +145,7 @@ jobs:
           files: |
             binaries/adno-agent-windows-x64.exe
             binaries/adno-agent-windows-x64.exe.sha256
+            binaries/adno-agent-windows-x64.exe.version
           draft: false
           prerelease: false
         env:
