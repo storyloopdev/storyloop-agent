@@ -51,24 +51,76 @@ $nssmPath = "$installDir\\nssm.exe"
 $agentPath = "$installDir\\adno-agent.exe"
 $logDir = "$installDir\\logs"
 
-# Helper function: Download with retry
+# Helper function: Download with retry and progress
 function Download-WithRetry {
-    param([string]$Url, [string]$OutFile, [int]$MaxRetries = 3)
+    param([string]$Url, [string]$OutFile, [string]$Activity, [int]$MaxRetries = 3)
     $retryCount = 0
     while ($retryCount -lt $MaxRetries) {
         try {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+
+            $webClient = New-Object System.Net.WebClient
+            $webClient.Headers.Add("User-Agent", "Adno-Installer/1.0")
+
+            Register-ObjectEvent -InputObject $webClient -EventName DownloadProgressChanged -SourceIdentifier WebClient.DownloadProgressChanged -Action {
+                $percent = $EventArgs.ProgressPercentage
+                $received = $EventArgs.BytesReceived / 1MB
+                $total = $EventArgs.TotalBytesToReceive / 1MB
+                Write-Progress -Activity $Activity -Status ("\$([math]::Round(\$received, 1)) MB / \$([math]::Round(\$total, 1)) MB") -PercentComplete $percent
+            } | Out-Null
+
+            $webClient.DownloadFileTaskAsync($Url, $OutFile).Wait()
+            Write-Progress -Activity $Activity -Completed
+            Unregister-Event -SourceIdentifier WebClient.DownloadProgressChanged -ErrorAction SilentlyContinue
+            $webClient.Dispose()
             return
         } catch {
+            Write-Progress -Activity $Activity -Completed
+            Unregister-Event -SourceIdentifier WebClient.DownloadProgressChanged -ErrorAction SilentlyContinue
             $retryCount++
             if ($retryCount -lt $MaxRetries) {
                 $waitTime = [math]::Pow(2, $retryCount)
-                Write-Warning "Download failed. Retrying in $waitTime seconds..."
+                Write-Host "  ✗ Download failed. Retrying in $waitTime seconds..." -ForegroundColor Yellow
                 Start-Sleep -Seconds $waitTime
             } else {
-                throw "Failed to download after $MaxRetries attempts: $_"
+                throw "Failed to download after $MaxRetries attempts"
             }
+        }
+    }
+}
+
+# Helper function: Prompt for API key with validation
+function Get-ValidatedApiKey {
+    $maxAttempts = 3
+    $attempt = 0
+
+    while ($attempt -lt $maxAttempts) {
+        Write-Host ""
+        Write-Host "API Key" -ForegroundColor Cyan
+        Write-Host "━━━━━━━" -ForegroundColor DarkGray
+        if ($attempt -eq 0) {
+            Write-Host "Generate one at: ${apiUrl}/settings/api-keys" -ForegroundColor Gray
+            Write-Host "Format: agnt_ followed by 40 hex characters" -ForegroundColor Gray
+            Write-Host ""
+        }
+
+        $apiKey = Read-Host "Enter your API key"
+
+        if ($apiKey -match '^agnt_[a-f0-9]{40}$') {
+            Write-Host "  ✓ API key validated" -ForegroundColor Green
+            return $apiKey
+        }
+
+        $attempt++
+        Write-Host ""
+        Write-Host "  ✗ Invalid format" -ForegroundColor Red
+
+        if ($attempt -lt $maxAttempts) {
+            Write-Host "    Expected: agnt_ followed by 40 hex characters (0-9, a-f)" -ForegroundColor Yellow
+            Write-Host "    Please try again ($attempt/$maxAttempts)" -ForegroundColor Yellow
+        } else {
+            Write-Host "    Too many failed attempts. Please check your API key and try again." -ForegroundColor Red
+            exit 1
         }
     }
 }
@@ -88,32 +140,52 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     $logFile = "$logDir\\install-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
     Start-Transcript -Path $logFile -Append
 
-    Write-Host "Adno Agent Installer" -ForegroundColor Cyan
+    # Welcome
+    Clear-Host
+    Write-Host ""
+    Write-Host "Adno Agent Installer v${version}" -ForegroundColor Cyan
+    Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor DarkGray
+    Write-Host ""
+    Write-Host "This will install the workspace agent as a Windows service." -ForegroundColor White
+    Write-Host "Estimated time: ~1 minute" -ForegroundColor Gray
+    Write-Host ""
+    Write-Host "Press Enter to begin..." -ForegroundColor Gray -NoNewline
+    Read-Host
     Write-Host ""
 
     # Stop existing service
     if (Test-Path $nssmPath) {
-        Write-Host "Stopping existing service..." -ForegroundColor Cyan
-        & $nssmPath stop $serviceName 2>$null
+        Write-Host "Preparing installation..." -ForegroundColor Cyan
+        & $nssmPath stop $serviceName 2>$null | Out-Null
         Start-Sleep -Seconds 5
 
         $agentProcess = Get-Process -Name "adno-agent" -ErrorAction SilentlyContinue
         if ($agentProcess) {
-            Write-Host "Force stopping agent process..." -ForegroundColor Yellow
             $agentProcess | Stop-Process -Force
             Start-Sleep -Seconds 3
         }
 
-        & $nssmPath remove $serviceName confirm 2>$null
+        & $nssmPath remove $serviceName confirm 2>$null | Out-Null
+        Write-Host "  ✓ Removed existing installation" -ForegroundColor Green
+        Write-Host ""
     }
 
-    # Download agent binary
+    # Download agent binary with progress
     Write-Host "Downloading agent binary..." -ForegroundColor Cyan
     $tempBinary = "$env:TEMP\\adno-agent-$(Get-Date -Format 'yyyyMMddHHmmss').exe"
-    Download-WithRetry -Url "${downloadUrl}" -OutFile $tempBinary
+    try {
+        Download-WithRetry -Url "${downloadUrl}" -OutFile $tempBinary -Activity "Downloading agent binary"
+        Write-Host "  ✓ Agent binary downloaded" -ForegroundColor Green
+    } catch {
+        Write-Host ""
+        Write-Host "  ✗ Download failed: $_" -ForegroundColor Red
+        pause
+        exit 1
+    }
 
     # Verify checksum
-    Write-Host "Verifying checksum..." -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "Verifying download integrity..." -ForegroundColor Cyan
     try {
         $checksumContent = (Invoke-WebRequest -Uri "${checksumUrl}" -UseBasicParsing).Content
         $expectedHash = $checksumContent.Trim().Split()[0].ToLower()
@@ -121,15 +193,15 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 
         if ($actualHash -ne $expectedHash) {
             Remove-Item $tempBinary -Force
-            Write-Error "Checksum verification failed!"
+            Write-Host "  ✗ Checksum verification failed" -ForegroundColor Red
             pause
             exit 1
         }
 
-        Write-Host "✓ Checksum verified" -ForegroundColor Green
+        Write-Host "  ✓ SHA256 checksum verified" -ForegroundColor Green
     } catch {
-        Write-Warning "Could not verify checksum: $_"
-        $continue = Read-Host "Continue without checksum verification? (Y/N)"
+        Write-Host "  ⚠ Could not verify checksum" -ForegroundColor Yellow
+        $continue = Read-Host "    Continue anyway? (Y/N)"
         if ($continue -ne 'Y') {
             Remove-Item $tempBinary -Force
             exit 0
@@ -141,77 +213,85 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 
     # Download NSSM if not present
     if (!(Test-Path $nssmPath)) {
-        Write-Host "Downloading NSSM (service wrapper)..." -ForegroundColor Cyan
+        Write-Host ""
+        Write-Host "Downloading service wrapper..." -ForegroundColor Cyan
         $nssmZip = "$env:TEMP\\nssm.zip"
-        Download-WithRetry -Url "https://nssm.cc/release/nssm-2.24.zip" -OutFile $nssmZip
+        try {
+            Download-WithRetry -Url "https://nssm.cc/release/nssm-2.24.zip" -OutFile $nssmZip -Activity "Downloading NSSM"
 
-        $arch = if ([Environment]::Is64BitOperatingSystem) { "win64" } else { "win32" }
-        Expand-Archive -Path $nssmZip -DestinationPath "$env:TEMP\\nssm-extract" -Force
-        Copy-Item "$env:TEMP\\nssm-extract\\nssm-2.24\\$arch\\nssm.exe" $nssmPath -Force
+            $arch = if ([Environment]::Is64BitOperatingSystem) { "win64" } else { "win32" }
+            Expand-Archive -Path $nssmZip -DestinationPath "$env:TEMP\\nssm-extract" -Force
+            Copy-Item "$env:TEMP\\nssm-extract\\nssm-2.24\\$arch\\nssm.exe" $nssmPath -Force
 
-        Remove-Item $nssmZip -Force -ErrorAction SilentlyContinue
-        Remove-Item "$env:TEMP\\nssm-extract" -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item $nssmZip -Force -ErrorAction SilentlyContinue
+            Remove-Item "$env:TEMP\\nssm-extract" -Recurse -Force -ErrorAction SilentlyContinue
 
-        Write-Host "✓ NSSM installed" -ForegroundColor Green
+            Write-Host "  ✓ Service wrapper installed" -ForegroundColor Green
+        } catch {
+            Write-Host ""
+            Write-Host "  ✗ Failed to download service wrapper: $_" -ForegroundColor Red
+            pause
+            exit 1
+        }
     }
 
-    # Prompt for API key (after downloads complete)
+    # Prompt for API key with validation
     Write-Host ""
-    Write-Host "Agent downloaded successfully!" -ForegroundColor Green
-    Write-Host "Now let's configure it..." -ForegroundColor Cyan
-    Write-Host ""
-    $ApiKey = Read-Host "Enter your API key"
-
-    # Validate API key format
-    if ($ApiKey -notmatch '^agnt_[a-f0-9]{40}$') {
-        Write-Error "Invalid API key format. Expected: agnt_<40 hex characters>"
-        pause
-        exit 1
-    }
+    Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor DarkGray
+    Write-Host "Configuration" -ForegroundColor Cyan
+    Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor DarkGray
+    $ApiKey = Get-ValidatedApiKey
 
     # Configure service
     Write-Host ""
-    Write-Host "Configuring service..." -ForegroundColor Cyan
-    & $nssmPath install $serviceName $agentPath
-    & $nssmPath set $serviceName DisplayName "Adno Agent"
-    & $nssmPath set $serviceName Description "Background agent for Adno workspace tasks"
-    & $nssmPath set $serviceName Start SERVICE_AUTO_START
-    & $nssmPath set $serviceName AppEnvironmentExtra "ADNO_API_KEY=$ApiKey" "ADNO_API_URL=${apiUrl}"
-    & $nssmPath set $serviceName AppStdout "$logDir\\agent.log"
-    & $nssmPath set $serviceName AppStderr "$logDir\\agent-error.log"
-    & $nssmPath set $serviceName AppStdoutCreationDisposition 4
-    & $nssmPath set $serviceName AppStderrCreationDisposition 4
-    & $nssmPath set $serviceName AppExit Default Restart
-    & $nssmPath set $serviceName AppRestartDelay 5000
-    Write-Host "✓ Service configured" -ForegroundColor Green
+    Write-Host "Installing service..." -ForegroundColor Cyan
+    & $nssmPath install $serviceName $agentPath 2>&1 | Out-Null
+    & $nssmPath set $serviceName DisplayName "Adno Agent" 2>&1 | Out-Null
+    & $nssmPath set $serviceName Description "Background agent for Adno workspace tasks" 2>&1 | Out-Null
+    & $nssmPath set $serviceName Start SERVICE_AUTO_START 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppEnvironmentExtra "ADNO_API_KEY=$ApiKey" "ADNO_API_URL=${apiUrl}" 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppStdout "$logDir\\agent.log" 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppStderr "$logDir\\agent-error.log" 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppStdoutCreationDisposition 4 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppStderrCreationDisposition 4 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppExit Default Restart 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppRestartDelay 5000 2>&1 | Out-Null
+    Write-Host "  ✓ Service configured" -ForegroundColor Green
 
     # Start service
-    Write-Host "Starting service..." -ForegroundColor Cyan
-    & $nssmPath start $serviceName
-    Start-Sleep -Seconds 3
+    Write-Host ""
+    Write-Host "Starting agent..." -ForegroundColor Cyan
+    & $nssmPath start $serviceName 2>&1 | Out-Null
+    Write-Host "  Waiting for service to start (this may take up to 30 seconds)..." -ForegroundColor Gray
+    Start-Sleep -Seconds 5
 
     # Verify service status
     $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($service -and $service.Status -eq 'Running') {
         Write-Host ""
-        Write-Host "========================================" -ForegroundColor Green
-        Write-Host "  ✓ Installation Successful!" -ForegroundColor Green
-        Write-Host "========================================" -ForegroundColor Green
+        Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Green
+        Write-Host "✓ Installation Complete!" -ForegroundColor Green
+        Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Green
         Write-Host ""
-        Write-Host "Your agent is now running." -ForegroundColor White
-        Write-Host "Visit the Agents dashboard to verify status." -ForegroundColor White
+        Write-Host "Your agent is now running as a Windows service." -ForegroundColor White
         Write-Host ""
-        Write-Host "Logs location: $logDir" -ForegroundColor Gray
+        Write-Host "Next: Verify agent status" -ForegroundColor Cyan
+        Write-Host "  → Open: ${apiUrl}/settings/agents" -ForegroundColor Gray
+        Write-Host "  → You should see your agent listed as 'Online'" -ForegroundColor Gray
+        Write-Host "  → Pending tasks will begin processing automatically" -ForegroundColor Gray
+        Write-Host ""
+        Write-Host "Logs: $logDir" -ForegroundColor DarkGray
     } else {
         Write-Host ""
-        Write-Host "========================================" -ForegroundColor Red
-        Write-Host "  ✗ Installation Failed" -ForegroundColor Red
-        Write-Host "========================================" -ForegroundColor Red
+        Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Red
+        Write-Host "✗ Installation Failed" -ForegroundColor Red
+        Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Red
         Write-Host ""
-        Write-Host "Service Status: $($service.Status)" -ForegroundColor Yellow
-        Write-Host "Check logs at: $logDir\\agent-error.log" -ForegroundColor Yellow
+        Write-Host "Service status: $($service.Status)" -ForegroundColor Yellow
+        Write-Host "Check logs: $logDir\\agent-error.log" -ForegroundColor Yellow
     }
 
+    Write-Host ""
     Stop-Transcript
     pause
 }`
