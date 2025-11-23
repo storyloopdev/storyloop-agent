@@ -202,7 +202,10 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
     if (key.expires_at && new Date(key.expires_at) < new Date()) {
       return { label: 'Expired', variant: 'outline' }
     }
-    // Valid key - no status badge needed (date-based validity)
+    if (!key.enabled) {
+      return { label: 'Disabled', variant: 'secondary' }
+    }
+    // Enabled key - no badge needed (expected state)
     return null
   }
 
