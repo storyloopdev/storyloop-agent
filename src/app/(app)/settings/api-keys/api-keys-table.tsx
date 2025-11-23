@@ -42,6 +42,13 @@ import {
 import { Badge } from '@/components/badge'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/select'
 import type { AgentKey } from '@/lib/db/types/agent.types'
 import {
   createApiKeyAction,
@@ -56,7 +63,8 @@ interface ApiKeysTableProps {
 }
 
 export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
-  const [isPending, startTransition] = useTransition()
+  const [isCreating, startCreateTransition] = useTransition()
+  const [isMutating, startMutateTransition] = useTransition()
   const router = useRouter()
 
   // Optimistic updates
@@ -92,8 +100,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
     keyPrefix: string
   } | null>(null)
   const [keyName, setKeyName] = useState('')
-  const [expiresInDays, setExpiresInDays] = useState<number | undefined>(undefined)
-  const [copiedPrefix, setCopiedPrefix] = useState<string | null>(null)
+  const [expiryOption, setExpiryOption] = useState<string>('never')
   const [copiedFull, setCopiedFull] = useState(false)
 
   // Revoke confirmation
@@ -102,12 +109,15 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
 
   const handleCreateKey = () => {
     setKeyName('')
-    setExpiresInDays(undefined)
+    setExpiryOption('never')
     setShowCreateDialog(true)
   }
 
   const handleConfirmCreate = async () => {
-    startTransition(async () => {
+    // Calculate expiry days from selected option
+    const expiresInDays = expiryOption !== 'never' ? parseInt(expiryOption) : undefined
+
+    startCreateTransition(async () => {
       const result = await createApiKeyAction({
         workspaceId,
         name: keyName || undefined,
@@ -132,7 +142,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   }
 
   const handleToggleKey = async (key: AgentKey) => {
-    startTransition(async () => {
+    startMutateTransition(async () => {
       updateOptimisticKeys({
         action: key.enabled ? 'disable' : 'enable',
         agentId: key.id,
@@ -158,7 +168,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   const confirmRevoke = async () => {
     if (!keyToRevoke) return
 
-    startTransition(async () => {
+    startMutateTransition(async () => {
       updateOptimisticKeys({
         action: 'revoke',
         agentId: keyToRevoke.id,
@@ -177,12 +187,6 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       setKeyToRevoke(null)
       router.refresh()
     })
-  }
-
-  const handleCopyPrefix = (prefix: string) => {
-    navigator.clipboard.writeText(prefix)
-    setCopiedPrefix(prefix)
-    setTimeout(() => setCopiedPrefix(null), 2000)
   }
 
   const handleCopyFullKey = (key: string) => {
@@ -224,7 +228,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   return (
     <div className="w-full space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-neutral-900">API Keys</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-neutral-900">API keys</h1>
         <p className="text-sm text-neutral-600 mt-1">
           Manage agent API keys for authenticating background workers
         </p>
@@ -238,9 +242,9 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
               View and manage API keys for agent authentication
             </CardDescription>
           </div>
-          <Button onClick={handleCreateKey} disabled={isPending} className="gap-2">
+          <Button onClick={handleCreateKey} disabled={isCreating} className="gap-2">
             <Plus className="h-4 w-4" />
-            Generate Key
+            {isCreating ? 'Generating...' : 'Generate key'}
           </Button>
         </CardHeader>
         <CardContent>
@@ -255,7 +259,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
-                  <TableHead>Key Prefix</TableHead>
+                  <TableHead>Key prefix</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead>Expires</TableHead>
                   <TableHead>Status</TableHead>
@@ -268,20 +272,10 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                   return (
                     <TableRow key={key.id}>
                       <TableCell className="font-medium">
-                        {key.name || 'Unnamed Key'}
+                        {key.name || 'Unnamed key'}
                       </TableCell>
-                      <TableCell>
-                        <button
-                          onClick={() => handleCopyPrefix(key.key_prefix)}
-                          className="inline-flex items-center gap-2 font-mono text-sm hover:bg-neutral-100 px-2 py-1 rounded transition-colors"
-                        >
-                          <code>{key.key_prefix}...</code>
-                          {copiedPrefix === key.key_prefix ? (
-                            <Check className="h-3 w-3 text-green-600" />
-                          ) : (
-                            <Copy className="h-3 w-3 text-neutral-400" />
-                          )}
-                        </button>
+                      <TableCell className="font-mono text-sm text-neutral-600">
+                        {key.key_prefix}...
                       </TableCell>
                       <TableCell className="text-sm text-neutral-600">
                         {formatRelativeDate(key.created_at)}
@@ -293,31 +287,31 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                         {status && <Badge variant={status.variant}>{status.label}</Badge>}
                       </TableCell>
                       <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {!key.revoked_at && (
+                        {!key.revoked_at && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
                               <DropdownMenuItem
                                 onClick={() => handleToggleKey(key)}
-                                disabled={isPending}
+                                disabled={isMutating}
                               >
                                 {key.enabled ? 'Disable' : 'Enable'}
                               </DropdownMenuItem>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleRevokeKey(key)}
-                              disabled={!!key.revoked_at || isPending}
-                              className="text-red-600"
-                            >
-                              Revoke Permanently
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => handleRevokeKey(key)}
+                                disabled={isMutating}
+                                className="text-red-600"
+                              >
+                                Revoke Permanently
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   )
@@ -332,38 +326,45 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Generate API Key</DialogTitle>
+            <DialogTitle>Generate API key</DialogTitle>
             <DialogDescription>
               Create a new API key for authenticating agents
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="key-name">Name (optional)</Label>
+              <Label htmlFor="key-name">
+                Name <span className="text-xs text-neutral-500">(optional)</span>
+              </Label>
               <Input
                 id="key-name"
-                placeholder="Production Agent"
+                placeholder="e.g., Production agent"
                 value={keyName}
                 onChange={(e) => setKeyName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="expires-in">Expires in (days, optional)</Label>
-              <Input
-                id="expires-in"
-                type="number"
-                placeholder="Never"
-                value={expiresInDays || ''}
-                onChange={(e) => setExpiresInDays(e.target.value ? parseInt(e.target.value) : undefined)}
-              />
+              <Label htmlFor="expiration">Expiration</Label>
+              <Select value={expiryOption} onValueChange={setExpiryOption}>
+                <SelectTrigger id="expiration">
+                  <SelectValue placeholder="Never" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="never">Never</SelectItem>
+                  <SelectItem value="7">7 days</SelectItem>
+                  <SelectItem value="30">30 days</SelectItem>
+                  <SelectItem value="90">90 days</SelectItem>
+                  <SelectItem value="365">1 year</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleConfirmCreate} disabled={isPending}>
-              Generate Key
+            <Button onClick={handleConfirmCreate} disabled={isCreating}>
+              {isCreating ? 'Generating...' : 'Generate key'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -375,7 +376,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
-              API Key Generated
+              API key generated
             </DialogTitle>
             <DialogDescription>
               Save this API key now. You won&apos;t be able to see it again.
@@ -383,17 +384,16 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>API Key</Label>
+              <Label>API key</Label>
               <div className="flex gap-2">
-                <Input
-                  readOnly
-                  value={generatedKey?.apiKey || ''}
-                  className="font-mono text-sm"
-                />
+                <div className="flex-1 bg-neutral-50 border border-neutral-200 rounded-md px-3 py-2.5 font-mono text-sm select-all break-all">
+                  {generatedKey?.apiKey}
+                </div>
                 <Button
                   variant="outline"
                   size="icon"
                   onClick={() => generatedKey && handleCopyFullKey(generatedKey.apiKey)}
+                  className="shrink-0"
                 >
                   {copiedFull ? (
                     <Check className="h-4 w-4 text-green-600" />
@@ -403,10 +403,9 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                 </Button>
               </div>
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-              <p className="text-sm text-amber-900">
-                <strong>Important:</strong> Store this key securely. After closing this dialog,
-                you&apos;ll only see the key prefix ({generatedKey?.keyPrefix}...).
+            <div className="bg-amber-50 border border-amber-200 rounded-md p-3">
+              <p className="text-xs text-amber-900">
+                Store this key securely. After closing, you&apos;ll only see the prefix ({generatedKey?.keyPrefix}...).
               </p>
             </div>
           </div>
@@ -416,7 +415,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
               setGeneratedKey(null)
               setCopiedFull(false)
             }}>
-              I&apos;ve Saved The Key
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -426,9 +425,9 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       <AlertDialog open={revokeDialogOpen} onOpenChange={setRevokeDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke API Key?</AlertDialogTitle>
+            <AlertDialogTitle>Revoke API key?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently revoke the key <strong>{keyToRevoke?.name || 'Unnamed Key'}</strong>.
+              This will permanently revoke the key <strong>{keyToRevoke?.name || 'Unnamed key'}</strong>.
               Any agents using this key will no longer be able to authenticate.
               This action cannot be undone.
             </AlertDialogDescription>
