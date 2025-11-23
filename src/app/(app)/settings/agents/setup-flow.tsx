@@ -15,8 +15,6 @@ import {
   ChevronUp,
   Download,
   Terminal,
-  AlertCircle,
-  ExternalLink,
 } from 'lucide-react'
 
 interface SetupFlowProps {
@@ -24,11 +22,6 @@ interface SetupFlowProps {
   version: string
   downloadUrl: string
   checksumUrl: string
-  existingApiKey?: string | null
-  hasExistingKey?: boolean
-  keyPrefix?: string | null
-  showKeyRotationNotice?: boolean
-  workspaceId?: string
 }
 
 export function SetupFlow({
@@ -36,11 +29,6 @@ export function SetupFlow({
   version,
   downloadUrl,
   checksumUrl,
-  existingApiKey,
-  hasExistingKey = false,
-  keyPrefix,
-  showKeyRotationNotice = false,
-  workspaceId,
 }: SetupFlowProps) {
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null)
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -51,17 +39,16 @@ export function SetupFlow({
     setTimeout(() => setCopiedCommand(null), 2000)
   }
 
-  // Use the provided API key or show placeholder
-  const apiKeyPlaceholder = existingApiKey || 'YOUR_API_KEY'
-  const showApiKeyNotice = !existingApiKey && !hasExistingKey
-
   // Simple one-line install command using install.ps1
-  const installCommand = `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 -OutFile install.ps1; .\\install.ps1 -ApiKey "${apiKeyPlaceholder}" -ApiUrl "${apiUrl}"`
+  const installCommand = `iwr -useb https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1 -OutFile install.ps1; .\\install.ps1 -ApiUrl "${apiUrl}"`
 
   // Advanced self-elevating installer
   const advancedInstallCommand = `# Adno Agent Installer
+# Prompt for API key
+$ApiKey = Read-Host "Enter your API key"
+
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command \`"Write-Host 'Downloading agent...' -ForegroundColor Cyan; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { iwr -Uri '${downloadUrl}' -OutFile '$env:TEMP\\adno-agent.exe' -UseBasicParsing -ErrorAction Stop } catch { Write-Host 'Download failed (check network/URL)' -ForegroundColor Red; pause; exit }; if (!(Test-Path '$env:TEMP\\adno-agent.exe')) { Write-Host 'Download failed (file not found)' -ForegroundColor Red; pause; exit }; Write-Host 'Configuring...' -ForegroundColor Cyan; try { [Environment]::SetEnvironmentVariable('ADNO_API_KEY','${apiKeyPlaceholder}','Machine'); [Environment]::SetEnvironmentVariable('ADNO_API_URL','${apiUrl}','Machine') } catch { Write-Host 'Failed to set environment variables (check permissions)' -ForegroundColor Red; pause; exit }; sc.exe delete AdnoAgent 2>\\$null; try { sc.exe create AdnoAgent binPath=\\\`"$env:TEMP\\adno-agent.exe\\\`" DisplayName='Adno Agent' start=auto; if (\\$LASTEXITCODE -ne 0) { throw 'Service creation failed' } } catch { Write-Host 'Failed to create service' -ForegroundColor Red; pause; exit }; try { Start-Service AdnoAgent -ErrorAction Stop } catch { Write-Host 'Failed to start service (check binary path)' -ForegroundColor Red; pause; exit }; Write-Host '✓ Installed and started!' -ForegroundColor Green; pause\`"" -Verb RunAs
+    Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command \`"Write-Host 'Downloading agent...' -ForegroundColor Cyan; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { iwr -Uri '${downloadUrl}' -OutFile '$env:TEMP\\adno-agent.exe' -UseBasicParsing -ErrorAction Stop } catch { Write-Host 'Download failed (check network/URL)' -ForegroundColor Red; pause; exit }; if (!(Test-Path '$env:TEMP\\adno-agent.exe')) { Write-Host 'Download failed (file not found)' -ForegroundColor Red; pause; exit }; Write-Host 'Configuring...' -ForegroundColor Cyan; try { [Environment]::SetEnvironmentVariable('ADNO_API_KEY','$ApiKey','Machine'); [Environment]::SetEnvironmentVariable('ADNO_API_URL','${apiUrl}','Machine') } catch { Write-Host 'Failed to set environment variables (check permissions)' -ForegroundColor Red; pause; exit }; sc.exe delete AdnoAgent 2>\\$null; try { sc.exe create AdnoAgent binPath=\\\`"$env:TEMP\\adno-agent.exe\\\`" DisplayName='Adno Agent' start=auto; if (\\$LASTEXITCODE -ne 0) { throw 'Service creation failed' } } catch { Write-Host 'Failed to create service' -ForegroundColor Red; pause; exit }; try { Start-Service AdnoAgent -ErrorAction Stop } catch { Write-Host 'Failed to start service (check binary path)' -ForegroundColor Red; pause; exit }; Write-Host '✓ Installed and started!' -ForegroundColor Green; pause\`"" -Verb RunAs
 } else {
     Write-Host "Downloading agent..." -ForegroundColor Cyan
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -78,7 +65,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     }
     Write-Host "Configuring..." -ForegroundColor Cyan
     try {
-        [Environment]::SetEnvironmentVariable('ADNO_API_KEY','${apiKeyPlaceholder}','Machine')
+        [Environment]::SetEnvironmentVariable('ADNO_API_KEY',$ApiKey,'Machine')
         [Environment]::SetEnvironmentVariable('ADNO_API_URL','${apiUrl}','Machine')
     } catch {
         Write-Host "Failed to set environment variables: $_" -ForegroundColor Red
@@ -103,9 +90,10 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
   const manualCommand = `# Download the agent
 Invoke-WebRequest -Uri "${downloadUrl}" -OutFile "adno-agent.exe"
 
-# Create configuration
+# Prompt for API key and create configuration
+$ApiKey = Read-Host "Enter your API key"
 @"
-ADNO_API_KEY=${apiKeyPlaceholder}
+ADNO_API_KEY=$ApiKey
 ADNO_API_URL=${apiUrl}
 "@ | Out-File -FilePath .env -Encoding UTF8
 
@@ -121,63 +109,16 @@ Start-Service -Name "AdnoAgent"`
 
   return (
     <div className="space-y-6">
-      {/* API Key Notice */}
-      {showApiKeyNotice ? (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-5">
-          <div className="flex gap-3">
-            <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <h3 className="text-sm font-medium text-amber-900">
-                Generate an API Key First
-              </h3>
-              <p className="text-sm text-amber-800 mt-1">
-                Before installing the agent, you need to generate an API key for authentication.
-              </p>
-              <Button asChild variant="outline" size="sm" className="mt-3 gap-2">
-                <Link href="/settings/api-keys">
-                  Go to API Keys
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : existingApiKey ? (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-          <div className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-green-600" />
-            <span className="text-sm font-medium text-green-900">
-              API key ready
-            </span>
-          </div>
-          <p className="text-sm text-green-700 mt-2">
-            Use the installation commands below with your new API key.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <div className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-blue-600" />
-            <span className="text-sm font-medium text-blue-900">
-              API key exists ({keyPrefix}...)
-            </span>
-          </div>
-          <p className="text-sm text-blue-700 mt-2">
-            Replace <code className="bg-blue-100 px-1.5 py-0.5 rounded">YOUR_API_KEY</code> in the commands below with your actual API key from the{' '}
-            <Link href="/settings/api-keys" className="underline hover:text-blue-900">
-              API Keys tab
-            </Link>
-            .
-          </p>
-        </div>
-      )}
-
       {/* Installation Instructions */}
       <div className="space-y-4">
         <div>
           <h2 className="text-lg font-medium text-neutral-900">Install Agent</h2>
           <p className="text-sm text-neutral-600 mt-1">
-            Copy and paste this command into PowerShell (downloads install.ps1 and runs automatically)
+            You'll need an API key.{' '}
+            <Link href="/settings/api-keys" className="underline hover:text-neutral-900">
+              Generate one
+            </Link>
+            {' '}if you don't have one yet.
           </p>
         </div>
 
@@ -290,16 +231,7 @@ Start-Service -Name "AdnoAgent"`
                       {checksumUrl.split('/').pop()}
                     </a>
                   </p>
-                  <p>3. Set environment variables (Machine-level):</p>
-                  <div className="ml-4 space-y-1">
-                    <p className="font-mono text-xs">
-                      <code className="bg-neutral-200 px-1.5 py-0.5 rounded">ADNO_API_KEY</code> = {apiKeyPlaceholder}
-                    </p>
-                    <p className="font-mono text-xs">
-                      <code className="bg-neutral-200 px-1.5 py-0.5 rounded">ADNO_API_URL</code> = {apiUrl}
-                    </p>
-                  </div>
-                  <p>4. Install as Windows service using PowerShell:</p>
+                  <p>3. Run PowerShell installation (will prompt for API key):</p>
                   <div className="relative mt-2">
                     <pre className="bg-white border border-neutral-300 rounded-lg p-4 text-xs font-mono overflow-x-auto">
                       <code>{manualCommand}</code>

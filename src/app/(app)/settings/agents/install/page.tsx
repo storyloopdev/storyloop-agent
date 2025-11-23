@@ -8,14 +8,9 @@ import { SetupFlow } from '../setup-flow'
 
 export const dynamic = 'force-dynamic'
 
-interface PageProps {
-  searchParams: Promise<{ apiKey?: string }>
-}
-
-export default async function AgentInstallPage({ searchParams }: PageProps) {
+export default async function AgentInstallPage() {
   await requireWorkspaceAdmin()
   const workspaceId = await getCurrentWorkspaceId()
-  const params = await searchParams
 
   if (!workspaceId) {
     throw new Error('No workspace selected')
@@ -30,9 +25,6 @@ export default async function AgentInstallPage({ searchParams }: PageProps) {
   const downloadUrl = dashboard.versionInfo.recommendedVersion?.binary_url ||
     `https://github.com/r-wa/adno-agent/releases/download/v${version}/adno-agent-windows-x64.exe`
   const checksumUrl = `${downloadUrl}.sha256`
-
-  // Check if we have a new API key from rotation
-  const newApiKey = params.apiKey || null
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">
@@ -54,7 +46,7 @@ export default async function AgentInstallPage({ searchParams }: PageProps) {
       <div>
         <h1 className="text-2xl font-semibold text-neutral-900">Agent Installation</h1>
         <p className="text-sm text-neutral-600 mt-1">
-          {newApiKey ? 'Ready to install with new API key' : 'Install agent on additional machines or reinstall'}
+          Install the workspace agent to enable background processing
         </p>
       </div>
 
@@ -64,11 +56,6 @@ export default async function AgentInstallPage({ searchParams }: PageProps) {
         version={version}
         downloadUrl={downloadUrl}
         checksumUrl={checksumUrl}
-        existingApiKey={newApiKey}
-        showKeyRotationNotice={!newApiKey}
-        hasExistingKey={!!dashboard.agent?.key_prefix}
-        keyPrefix={dashboard.agent?.key_prefix}
-        workspaceId={workspaceId}
       />
     </div>
   )

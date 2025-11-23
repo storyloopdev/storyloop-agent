@@ -3,7 +3,7 @@
 import { useState, useTransition, useOptimistic } from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { Plus, Copy, RotateCw, MoreVertical, Check, AlertTriangle } from 'lucide-react'
+import { Plus, Copy, MoreVertical, Check, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
 import {
@@ -45,7 +45,6 @@ import { Label } from '@/components/label'
 import type { AgentKey } from '@/lib/db/types/agent.types'
 import {
   createApiKeyAction,
-  rotateApiKeyAction,
   disableApiKeyAction,
   enableApiKeyAction,
   revokeApiKeyAction,
@@ -91,7 +90,6 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   const [generatedKey, setGeneratedKey] = useState<{
     apiKey: string
     keyPrefix: string
-    isRotation: boolean
   } | null>(null)
   const [keyName, setKeyName] = useState('')
   const [expiresInDays, setExpiresInDays] = useState<number | undefined>(undefined)
@@ -125,37 +123,8 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
         setGeneratedKey({
           apiKey: result.data.apiKey,
           keyPrefix: result.data.keyPrefix,
-          isRotation: false,
         })
         setShowCreateDialog(false)
-        setShowKeyDialog(true)
-        router.refresh()
-      }
-    })
-  }
-
-  const handleRotateKey = async (key: AgentKey) => {
-    if (!confirm('Rotating this key will disable the current key. Continue?')) {
-      return
-    }
-
-    startTransition(async () => {
-      const result = await rotateApiKeyAction({
-        agentId: key.id,
-        workspaceId,
-      })
-
-      if (result?.serverError) {
-        alert(`Failed to rotate API key: ${result.serverError}`)
-        return
-      }
-
-      if (result?.data) {
-        setGeneratedKey({
-          apiKey: result.data.apiKey,
-          keyPrefix: result.data.keyPrefix,
-          isRotation: true,
-        })
         setShowKeyDialog(true)
         router.refresh()
       }
@@ -222,26 +191,24 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
     setTimeout(() => setCopiedFull(false), 2000)
   }
 
-  const getKeyStatus = (key: AgentKey): { label: string; variant: 'default' | 'secondary' | 'solid' | 'outline' } => {
+  const getKeyStatus = (key: AgentKey): { label: string; variant: 'default' | 'secondary' | 'solid' | 'outline' } | null => {
     if (key.revoked_at) {
       return { label: 'Revoked', variant: 'solid' }
     }
     if (key.expires_at && new Date(key.expires_at) < new Date()) {
       return { label: 'Expired', variant: 'outline' }
     }
-    if (key.enabled) {
-      return { label: 'Active', variant: 'default' }
-    }
-    return { label: 'Inactive', variant: 'secondary' }
+    // Valid key - no status badge needed (date-based validity)
+    return null
   }
 
   const formatDate = (date: string | null) => {
-    if (!date) return '—'
+    if (!date) return 'N/A'
     return format(new Date(date), 'MMM d, yyyy')
   }
 
   const formatRelativeDate = (date: string | null) => {
-    if (!date) return '—'
+    if (!date) return 'N/A'
     const now = new Date()
     const then = new Date(date)
     const diffMs = now.getTime() - then.getTime()
@@ -290,7 +257,6 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                   <TableHead>Name</TableHead>
                   <TableHead>Key Prefix</TableHead>
                   <TableHead>Created</TableHead>
-                  <TableHead>Last Used</TableHead>
                   <TableHead>Expires</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="w-12"></TableHead>
@@ -321,13 +287,10 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                         {formatRelativeDate(key.created_at)}
                       </TableCell>
                       <TableCell className="text-sm text-neutral-600">
-                        {formatRelativeDate(key.last_used_at)}
-                      </TableCell>
-                      <TableCell className="text-sm text-neutral-600">
                         {formatDate(key.expires_at)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={status.variant}>{status.label}</Badge>
+                        {status && <Badge variant={status.variant}>{status.label}</Badge>}
                       </TableCell>
                       <TableCell>
                         <DropdownMenu>
@@ -337,13 +300,6 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onClick={() => handleRotateKey(key)}
-                              disabled={!!key.revoked_at || isPending}
-                            >
-                              <RotateCw className="mr-2 h-4 w-4" />
-                              Rotate Key
-                            </DropdownMenuItem>
                             {!key.revoked_at && (
                               <DropdownMenuItem
                                 onClick={() => handleToggleKey(key)}
@@ -419,7 +375,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
-              {generatedKey?.isRotation ? 'Key Rotated' : 'API Key Generated'}
+              API Key Generated
             </DialogTitle>
             <DialogDescription>
               Save this API key now. You won&apos;t be able to see it again.

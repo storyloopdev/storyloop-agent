@@ -92,7 +92,7 @@ const formatDateTime = (date: string | Date | null): string => {
 }
 
 const formatDuration = (ms: number | null): string => {
-  if (ms === null || Number.isNaN(ms)) return '—'
+  if (ms === null || Number.isNaN(ms)) return 'N/A'
   if (ms < 1000) return `${Math.round(ms)}ms`
   const seconds = Math.round(ms / 1000)
   if (seconds < 60) return `${seconds}s`

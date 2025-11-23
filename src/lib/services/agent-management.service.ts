@@ -90,9 +90,11 @@ export class AgentManagementService {
 
     const heartbeat = await getLatestHeartbeat(workspaceId)
 
+    // If agent key exists but has never sent a heartbeat, treat as not_installed
+    // This provides better UX for new users who created a key but haven't installed the agent yet
     if (!heartbeat) {
       return {
-        status: 'offline',
+        status: 'not_installed',
         lastHeartbeat: null,
         agent,
       }
@@ -229,26 +231,6 @@ export class AgentManagementService {
     taskType?: AgentTaskType
   ): Promise<number> {
     return cancelPendingTasks(workspaceId, taskType)
-  }
-
-  /**
-   * Rotate agent API key or generate new one if none exists
-   */
-  async rotateKey(
-    workspaceId: string,
-    userId: string
-  ): Promise<{ apiKey: string; keyPrefix: string }> {
-    // Use registerAgent which handles both new registration and rotation
-    // It automatically disables any existing active keys before creating a new one
-    const result = await registerAgent(
-      { workspace_id: workspaceId },
-      userId
-    )
-
-    return {
-      apiKey: result.api_key,
-      keyPrefix: result.key_prefix,
-    }
   }
 
   /**

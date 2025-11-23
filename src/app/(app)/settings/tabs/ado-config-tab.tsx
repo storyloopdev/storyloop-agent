@@ -361,7 +361,7 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
                   label="API key"
                   value={clarityApiKey}
                   onChange={(event) => setClarityApiKey(event.target.value)}
-                  placeholder={config?.clarity_api_key_encrypted ? 'Key stored — enter to replace' : '••••••••••'}
+                  placeholder={config?.clarity_api_key_encrypted ? 'Key stored - enter to replace' : '••••••••••'}
                   helpText="Stored encrypted at rest. Leave blank to keep the current key."
                   disabled={isLoading}
                 />

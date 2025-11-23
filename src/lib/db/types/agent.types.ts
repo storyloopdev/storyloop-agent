@@ -8,7 +8,6 @@ export interface AgentKey {
   key_prefix: string
   name: string | null
   enabled: boolean
-  last_used_at: string | null
   expires_at: string | null
   created_at: string
   created_by: string | null

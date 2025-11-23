@@ -160,12 +160,6 @@ export async function authenticateAgent(apiKey: string): Promise<{
     return null
   }
 
-  // Update last_used_at
-  await supabase
-    .from('agent_keys' as any)
-    .update({ last_used_at: new Date().toISOString() })
-    .eq('id', matchingKey.id)
-
   // Get config version
   const { data: config } = await supabase
     .from('agent_configs' as any)
@@ -199,42 +193,6 @@ export async function getAgentKeys(workspaceId: string): Promise<AgentKey[]> {
   }
 
   return data || []
-}
-
-/**
- * Rotate an agent key
- */
-export async function rotateAgentKey(
-  agentId: string,
-  workspaceId: string,
-  userId: string
-): Promise<{ api_key: string; key_prefix: string }> {
-  const supabase = await createSupabaseAdminClient()
-
-  // Generate new API key
-  const newApiKey = generateAgentKey()
-  const keyHash = await hashApiKey(newApiKey)
-  const keyPrefix = newApiKey.slice(0, 12)
-
-  // Update the agent key
-  const { error } = await supabase
-    .from('agent_keys' as any)
-    .update({
-      key_hash: keyHash,
-      key_prefix: keyPrefix,
-      last_used_at: null, // Reset last used
-    })
-    .eq('id', agentId)
-    .eq('workspace_id', workspaceId)
-
-  if (error) {
-    throw new Error(`Failed to rotate agent key: ${error.message}`)
-  }
-
-  return {
-    api_key: newApiKey,
-    key_prefix: keyPrefix,
-  }
 }
 
 /**

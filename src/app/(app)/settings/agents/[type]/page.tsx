@@ -53,7 +53,7 @@ const formatDateTime = (date: Date | null): string => {
 }
 
 const formatDuration = (ms: number | null): string => {
-  if (ms === null || Number.isNaN(ms)) return '—'
+  if (ms === null || Number.isNaN(ms)) return 'N/A'
   if (ms < 1000) return `${Math.round(ms)}ms`
 
   const seconds = Math.round(ms / 1000)
@@ -288,7 +288,7 @@ export default async function AgentDetailsPage({ params }: AgentDetailsPageProps
                           Active
                         </span>
                       </td>
-                      <td className="px-4 py-3">—</td>
+                      <td className="px-4 py-3">N/A</td>
                       <td className="px-4 py-3 text-xs text-neutral-500">
                         {formatDateTime(agent.last_heartbeat_at ? new Date(agent.last_heartbeat_at) : null)}
                       </td>

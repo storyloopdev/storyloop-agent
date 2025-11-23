@@ -11,10 +11,6 @@ const RegisterAgentSchema = z.object({
   expiresInDays: z.number().optional(),
 })
 
-const RotateKeySchema = z.object({
-  workspaceId: z.string(),
-})
-
 const ToggleAgentSchema = z.object({
   workspaceId: z.string(),
   enabled: z.boolean(),
@@ -68,29 +64,6 @@ export const registerAgentAction = adminAction
 
     return {
       ...result,
-      installation: instructions,
-    }
-  })
-
-/**
- * Rotate agent API key
- */
-export const rotateAgentKeyAction = adminAction
-  .schema(RotateKeySchema)
-  .action(async ({ parsedInput: data, ctx }) => {
-    const result = await agentManagementService.rotateKey(
-      data.workspaceId,
-      ctx.userId
-    )
-
-    // Get installation instructions with new key
-    const instructions = agentManagementService.getInstallationInstructions(result.apiKey)
-
-    revalidatePath('/settings/agents')
-
-    return {
-      apiKey: result.apiKey,
-      keyPrefix: result.keyPrefix,
       installation: instructions,
     }
   })

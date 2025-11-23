@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { adminAction } from '@/lib/actions'
 import {
   registerAgent,
-  rotateAgentKey,
   disableAgentKey,
   enableAgentKey,
   revokeAgentKey,
@@ -17,12 +16,6 @@ const CreateApiKeySchema = z.object({
   workspaceId: z.string(),
   name: z.string().optional(),
   expiresInDays: z.number().int().positive().optional(),
-})
-
-// Schema for rotating an existing key
-const RotateApiKeySchema = z.object({
-  agentId: z.string(),
-  workspaceId: z.string(),
 })
 
 // Schema for enabling/disabling/revoking a key
@@ -54,28 +47,6 @@ export const createApiKeyAction = adminAction
       apiKey: result.api_key,
       keyPrefix: result.key_prefix,
       agentId: result.agent_id,
-    }
-  })
-
-/**
- * Rotate an existing API key
- * Returns the new full API key (only time it's shown!)
- */
-export const rotateApiKeyAction = adminAction
-  .schema(RotateApiKeySchema)
-  .action(async ({ parsedInput: data, ctx }) => {
-    const result = await rotateAgentKey(
-      data.agentId,
-      data.workspaceId,
-      ctx.userId
-    )
-
-    revalidatePath('/settings/api-keys')
-    revalidatePath('/settings/agents')
-
-    return {
-      apiKey: result.api_key,
-      keyPrefix: result.key_prefix,
     }
   })
 
