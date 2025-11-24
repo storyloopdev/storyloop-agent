@@ -122,18 +122,6 @@ export interface RegisterAgentResponse {
   install_command: string
 }
 
-export interface AuthAgentRequest {
-  api_key: string
-}
-
-export interface AuthAgentResponse {
-  workspace_id: string
-  workspace_name: string
-  agent_id: string
-  enabled: boolean
-  config_version: string
-}
-
 export interface GetAgentConfigResponse {
   poll_interval_ms: number
   heartbeat_interval_ms: number
