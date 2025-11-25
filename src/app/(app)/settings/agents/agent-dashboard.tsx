@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Button } from '@/components/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import { Activity } from 'lucide-react'
@@ -143,10 +144,6 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
     )
   }
 
-  // Dashboard State (Agent Running)
-  const hasUpdate = initialData.versionInfo.recommendedVersion &&
-    initialData.versionInfo.currentVersion !== initialData.versionInfo.recommendedVersion.version
-
   return (
     <div className="space-y-3">
       {/* Page Header */}
@@ -193,43 +190,16 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
             </span>
           </div>
 
-          {/* Version Info & Setup Guide */}
-          {(initialData.versionInfo.currentVersion || hasUpdate || initialData.status === 'offline') && (
-            <>
-              <div className="h-px bg-border my-2" />
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {initialData.versionInfo.currentVersion && hasUpdate ? (
-                  <>
-                    <span>v{initialData.versionInfo.currentVersion}</span>
-                    <span>•</span>
-                    {initialData.versionInfo.recommendedVersion.binary_url ? (
-                      <button
-                        onClick={() => window.open(initialData.versionInfo.recommendedVersion.binary_url, '_blank')}
-                        className="text-blue-600 hover:text-blue-700 font-medium"
-                      >
-                        Update to v{initialData.versionInfo.recommendedVersion.version}
-                      </button>
-                    ) : (
-                      <span className="text-blue-600">v{initialData.versionInfo.recommendedVersion.version} available</span>
-                    )}
-                  </>
-                ) : initialData.versionInfo.currentVersion ? (
-                  <span>v{initialData.versionInfo.currentVersion}</span>
-                ) : null}
-                {/* Setup guide link - visible when offline */}
-                {initialData.status === 'offline' && (
-                  <>
-                    {initialData.versionInfo.currentVersion && <span>•</span>}
-                    <button
-                      onClick={() => router.push('/settings/agents/install')}
-                      className="text-blue-600 hover:text-blue-700 font-medium"
-                    >
-                      Setup guide
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
+          {/* Setup guide - visible when offline */}
+          {initialData.status === 'offline' && (
+            <div className="mt-2 pt-2 border-t">
+              <Link
+                href="/settings/agents/install"
+                className="text-sm text-blue-600 hover:text-blue-700 hover:underline font-medium"
+              >
+                Setup guide
+              </Link>
+            </div>
           )}
         </div>
 
