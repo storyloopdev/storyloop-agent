@@ -165,6 +165,7 @@ export class AgentManagementService {
       activitySummary,
       recentTasks,
       recommendedVersion,
+      latestHeartbeat,
     ] = await Promise.all([
       this.getAgentStatus(workspaceId),
       getAgentConfig(workspaceId),
@@ -172,10 +173,14 @@ export class AgentManagementService {
       getAgentActivitySummary(workspaceId, 24),
       getRecentTasks(workspaceId, 10),
       getRecommendedVersion(),
+      getLatestHeartbeat(workspaceId),
     ])
 
     // Get worker settings from config, or use defaults
     const workerSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+
+    // Extract current version from latest heartbeat payload
+    const currentVersion = latestHeartbeat?.payload?.version as string | null ?? null
 
     return {
       agent: agentStatus.agent,
@@ -186,7 +191,7 @@ export class AgentManagementService {
       activitySummary,
       recentTasks,
       versionInfo: {
-        currentVersion: null, // TODO: Query agents table for current_version
+        currentVersion,
         recommendedVersion,
       },
     }
@@ -399,9 +404,9 @@ export class AgentManagementService {
     manual: string
   } {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
-    const version = '1.0.0' // TODO: Get from database when version management is implemented
-    const repoOwner = 'r-wa' // TODO: Make this configurable
-    const repoName = 'adno'
+    const version = process.env.AGENT_VERSION || '1.0.0'
+    const repoOwner = process.env.AGENT_REPO_OWNER || 'r-wa'
+    const repoName = process.env.AGENT_REPO_NAME || 'adno-agent'
 
     return {
       shell: `# Download and install adno-agent for Linux/macOS
