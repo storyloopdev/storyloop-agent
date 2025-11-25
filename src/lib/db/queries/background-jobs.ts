@@ -491,23 +491,6 @@ export async function retryFailedJobsByType(jobType: BackgroundJobType): Promise
 }
 
 /**
- * Enqueue job (alias for compatibility) - workspace-scoped
- * @deprecated Use enqueueJob with type-safe payload instead
- */
-export async function enqueueJobForType(data: {
-  type: BackgroundJobType
-  payload?: SuggestionTask | FetcherTask | ConsensusTask
-  runAt?: Date
-  workspaceId: string
-}): Promise<BackgroundJob | null> {
-  return enqueueJob({
-    jobType: data.type as any, // Type assertion needed for backwards compatibility
-    payload: data.payload as any,
-    workspaceId: data.workspaceId,
-  })
-}
-
-/**
  * Find job by ID
  */
 export async function findJobById(jobId: string): Promise<BackgroundJob | null> {

@@ -9,8 +9,6 @@ const logger = createLogger({ module: 'email-factory' })
 export interface EmailProviderConfig {
   provider: EmailProvider
   resendApiKey?: string
-  sendgridApiKey?: string
-  postmarkApiKey?: string
   fromEmail?: string
 }
 
@@ -27,23 +25,15 @@ export function createEmailProvider(config: EmailProviderConfig): IEmailProvider
       return provider
     }
 
-    case 'sendgrid':
-      // TODO: Implement SendGridEmailProvider
-      logger.warn('SendGrid provider not implemented yet, falling back to console')
-      return new ConsoleEmailProvider()
-
-    case 'postmark':
-      // TODO: Implement PostmarkEmailProvider
-      logger.warn('Postmark provider not implemented yet, falling back to console')
-      return new ConsoleEmailProvider()
-
     case 'console':
       return new ConsoleEmailProvider()
 
-    default:
+    default: {
+      const exhaustiveCheck: never = config.provider
       logger.warn('Unknown email provider, falling back to console', {
-        provider: config.provider,
+        provider: exhaustiveCheck,
       })
       return new ConsoleEmailProvider()
+    }
   }
 }

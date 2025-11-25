@@ -10,7 +10,7 @@ export interface HealthResponse {
   agentType: string
   workerTypes: string[]
   enabled: boolean
-  activeJobs: number
+  activeJobs?: number
   concurrency: number
   rateLimit?: RateLimiterStatus
   timestamp: string

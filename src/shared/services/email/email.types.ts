@@ -2,7 +2,7 @@
  * Email service types and interfaces
  */
 
-export type EmailProvider = 'resend' | 'sendgrid' | 'postmark' | 'console'
+export type EmailProvider = 'resend' | 'console'
 
 export interface EmailParams {
   to: string | string[]

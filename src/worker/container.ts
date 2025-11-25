@@ -25,6 +25,7 @@ export class WorkerContainer {
   private logger!: Logger
   private pluginRegistry!: PluginRegistry
   private openaiRateLimiter!: OpenAIRateLimiter
+  private heartbeatManager!: HeartbeatManager
 
   /**
    * Build and configure all worker components
@@ -96,7 +97,7 @@ export class WorkerContainer {
       this.logger.child({ component: 'polling-engine' })
     )
 
-    const heartbeatManager = new HeartbeatManager(
+    this.heartbeatManager = new HeartbeatManager(
       this.config.workerId,
       this.config.agentType,
       this.config.heartbeatIntervalMs,
@@ -126,7 +127,7 @@ export class WorkerContainer {
       jobClaimer,
       jobExecutor,
       pollingEngine,
-      heartbeatManager,
+      heartbeatManager: this.heartbeatManager,
       lifecycleManager,
       healthCheckServer,
       pluginRegistry: this.pluginRegistry,
@@ -135,6 +136,9 @@ export class WorkerContainer {
 
   /**
    * Get health status for health check endpoint
+   * Note: activeJobs is not tracked here as it's managed by the Worker class.
+   * The Worker class tracks job count at runtime but that state is not available
+   * to the container which only builds the components.
    */
   private getHealthStatus() {
     return {
@@ -142,8 +146,7 @@ export class WorkerContainer {
       workerId: this.config.workerId,
       agentType: this.config.agentType,
       workerTypes: this.config.workerTypes.map(String),
-      enabled: true, // TODO: get from heartbeat manager
-      activeJobs: 0, // TODO: track active job count
+      enabled: this.heartbeatManager.isAgentEnabled(),
       concurrency: this.config.maxConcurrentJobs,
       rateLimit: this.openaiRateLimiter.getStatus(),
       timestamp: new Date().toISOString(),

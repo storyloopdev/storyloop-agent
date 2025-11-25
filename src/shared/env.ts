@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 const nodeEnvEnum = z.enum(['development', 'test', 'production'])
-const emailProviderEnum = z.enum(['resend', 'sendgrid', 'postmark', 'console'])
+const emailProviderEnum = z.enum(['resend', 'console'])
 
 const baseSchema = z.object({
   DATABASE_URL: z.string().url('DATABASE_URL must be a valid database connection string'),
