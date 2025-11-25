@@ -10,7 +10,6 @@ import {
 import {
   getAgentConfig,
   upsertAgentConfig,
-  updateEnabledTaskTypes,
   updateRateLimits,
 } from '@/lib/db/queries/agent-configs'
 

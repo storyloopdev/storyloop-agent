@@ -196,23 +196,6 @@ export async function updateWorkerSettings(
 }
 
 /**
- * Update enabled task types (legacy - use updateWorkerSettings instead)
- * @deprecated Use updateWorkerSettings to enable/disable workers
- */
-export async function updateEnabledTaskTypes(
-  workspaceId: string,
-  taskTypes: AgentTaskType[],
-  userId: string
-): Promise<void> {
-  await upsertAgentConfig(
-    workspaceId,
-    { enabled_task_types: taskTypes },
-    userId
-  )
-}
-
-
-/**
  * Update rate limits
  */
 export async function updateRateLimits(
