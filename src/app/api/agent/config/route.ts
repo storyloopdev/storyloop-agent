@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
     const apiKey = authHeader.slice(7)
 
-    // Authenticate the agent
+    // Authenticate via O(1) SHA-256 hash lookup
     const authResult = await authenticateAgent(apiKey)
 
     if (!authResult) {

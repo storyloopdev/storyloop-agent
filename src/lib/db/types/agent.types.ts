@@ -4,9 +4,11 @@
 export interface AgentKey {
   id: string
   workspace_id: string
+  /** SHA-256 hash of full API key for O(1) indexed lookup */
   key_hash: string
+  /** First 12 chars for UI display only (NOT used for authentication) */
   key_prefix: string
-  name: string | null
+  name: string
   enabled: boolean
   expires_at: string | null
   created_at: string

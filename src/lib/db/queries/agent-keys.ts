@@ -6,34 +6,24 @@ import type {
   RegisterAgentRequest,
   RegisterAgentResponse,
 } from '@/lib/db/types/agent.types'
-import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 
 /**
  * Generate a secure agent API key
+ * Format: agnt_<32 random hex chars> (128-bit entropy)
  */
 export function generateAgentKey(): string {
-  // Format: agnt_<32 random hex chars>
   const randomBytes = crypto.randomBytes(16)
-  const key = `agnt_${randomBytes.toString('hex')}`
-  return key
+  return `agnt_${randomBytes.toString('hex')}`
 }
 
 /**
- * Hash an API key for secure storage
+ * Hash an API key for storage and lookup
+ * Uses SHA-256 (deterministic) for O(1) database lookups
+ * Note: bcrypt is unnecessary for high-entropy (128-bit) tokens
  */
-export async function hashApiKey(apiKey: string): Promise<string> {
-  return bcrypt.hash(apiKey, 10)
-}
-
-/**
- * Verify an API key against its hash
- */
-export async function verifyApiKey(
-  apiKey: string,
-  keyHash: string
-): Promise<boolean> {
-  return bcrypt.compare(apiKey, keyHash)
+export function hashApiKey(apiKey: string): string {
+  return crypto.createHash('sha256').update(apiKey).digest('hex')
 }
 
 /**
@@ -45,22 +35,15 @@ export async function registerAgent(
 ): Promise<RegisterAgentResponse> {
   const supabase = await createSupabaseAdminClient()
 
-  // Generate API key
+  // Generate API key and compute SHA-256 hash for storage
   const apiKey = generateAgentKey()
-  const keyHash = await hashApiKey(apiKey)
-  const keyPrefix = apiKey.slice(0, 12) // "agnt_abc..."
+  const keyHash = hashApiKey(apiKey)
+  const keyPrefix = apiKey.slice(0, 12) // Display prefix only
 
   // Calculate expiration if specified
   const expiresAt = request.expires_in_days
     ? new Date(Date.now() + request.expires_in_days * 24 * 60 * 60 * 1000).toISOString()
     : null
-
-  // First, disable any existing active keys for this workspace
-  await supabase
-    .from('agent_keys' as any)
-    .update({ enabled: false })
-    .eq('workspace_id', request.workspace_id)
-    .eq('enabled', true)
 
   // Create new agent key
   const { data: agentKey, error } = await supabase
@@ -111,6 +94,7 @@ export async function registerAgent(
 
 /**
  * Authenticate an agent by API key
+ * Uses O(1) hash lookup - computes SHA-256 and queries by indexed hash
  */
 export async function authenticateAgent(apiKey: string): Promise<{
   workspace_id: string
@@ -121,42 +105,31 @@ export async function authenticateAgent(apiKey: string): Promise<{
 } | null> {
   const supabase = await createSupabaseAdminClient()
 
-  // Get all agent keys (we'll verify the hash in memory)
-  const { data: agentKeys, error } = await supabase
+  // Compute SHA-256 hash for O(1) lookup
+  const keyHash = hashApiKey(apiKey)
+
+  // Single indexed query - no loops, no bcrypt comparisons
+  const { data: agentKey, error } = await supabase
     .from('agent_keys' as any)
     .select(`
       id,
       workspace_id,
-      key_hash,
       enabled,
       expires_at,
       workspaces!inner (
         name
       )
     `)
+    .eq('key_hash', keyHash)
     .eq('enabled', true)
+    .single()
 
-  if (error || !agentKeys) {
-    console.error('Failed to fetch agent keys:', error)
-    return null
-  }
-
-  // Find matching key by verifying hash
-  let matchingKey = null
-  for (const key of agentKeys) {
-    const isMatch = await verifyApiKey(apiKey, key.key_hash)
-    if (isMatch) {
-      matchingKey = key
-      break
-    }
-  }
-
-  if (!matchingKey) {
+  if (error || !agentKey) {
     return null
   }
 
   // Check if key has expired
-  if (matchingKey.expires_at && new Date(matchingKey.expires_at) < new Date()) {
+  if (agentKey.expires_at && new Date(agentKey.expires_at) < new Date()) {
     return null
   }
 
@@ -164,14 +137,14 @@ export async function authenticateAgent(apiKey: string): Promise<{
   const { data: config } = await supabase
     .from('agent_configs' as any)
     .select('config_version')
-    .eq('workspace_id', matchingKey.workspace_id)
+    .eq('workspace_id', agentKey.workspace_id)
     .single()
 
   return {
-    workspace_id: matchingKey.workspace_id,
-    workspace_name: matchingKey.workspaces.name,
-    agent_id: matchingKey.id,
-    enabled: matchingKey.enabled,
+    workspace_id: agentKey.workspace_id,
+    workspace_name: agentKey.workspaces.name,
+    agent_id: agentKey.id,
+    enabled: agentKey.enabled,
     config_version: config?.config_version || 'v1',
   }
 }
@@ -224,13 +197,6 @@ export async function enableAgentKey(
 ): Promise<void> {
   const supabase = await createServerSupabaseClient()
 
-  // First disable any other active keys
-  await supabase
-    .from('agent_keys' as any)
-    .update({ enabled: false })
-    .eq('workspace_id', workspaceId)
-    .eq('enabled', true)
-
   // Enable the specified key
   const { error } = await supabase
     .from('agent_keys' as any)
@@ -270,6 +236,7 @@ export async function revokeAgentKey(
 
 /**
  * Get active agent for a workspace
+ * If multiple active keys exist, returns the most recently created one
  */
 export async function getActiveAgent(workspaceId: string): Promise<AgentKey | null> {
   const supabase = await createServerSupabaseClient()
@@ -279,15 +246,12 @@ export async function getActiveAgent(workspaceId: string): Promise<AgentKey | nu
     .select('*')
     .eq('workspace_id', workspaceId)
     .eq('enabled', true)
-    .single()
+    .order('created_at', { ascending: false })
+    .limit(1)
 
   if (error) {
-    // No active agent is not an error
-    if (error.code === 'PGRST116') {
-      return null
-    }
     throw new Error(`Failed to get active agent: ${error.message}`)
   }
 
-  return data
+  return data && data.length > 0 ? data[0] : null
 }
