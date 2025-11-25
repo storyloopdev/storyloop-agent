@@ -27,10 +27,12 @@ export interface AgentConfig {
   max_ado_syncs_per_hour: number
   max_clarity_requests_per_hour: number
   max_openai_tokens_per_hour: number
-  // Logging configuration
+  // Logging configuration (legacy - migrated to worker_settings)
   log_level: 'debug' | 'info' | 'warn' | 'error'
   log_retention_days: number
   log_cleanup_interval_ms: number
+  // Per-worker configuration
+  worker_settings: WorkerSettings | null
   config_version: string
   updated_at: string
   updated_by: string | null
@@ -65,6 +67,7 @@ export type AgentTaskType =
   | 'suggestion'
   | 'apply'
   | 'logger'
+  | 'maintain'
 
 export type AgentTaskStatus =
   | 'PENDING'
@@ -96,7 +99,7 @@ export interface AgentTask {
 }
 
 // Agent status for workspace display
-export type AgentStatus = 'not_installed' | 'online' | 'offline' | 'warning'
+export type AgentStatus = 'not_installed' | 'online' | 'offline'
 
 // Extended workspace type with agent fields
 export interface WorkspaceWithAgent {
@@ -107,6 +110,41 @@ export interface WorkspaceWithAgent {
   agent_version: string | null
   agent_last_heartbeat_at: string | null
   agent_status: AgentStatus
+}
+
+// Worker Settings Types - per-worker configuration
+
+export interface FetcherWorkerSettings {
+  enabled: boolean
+  poll_interval_ms: number
+}
+
+export interface SuggestionWorkerSettings {
+  enabled: boolean
+}
+
+export interface ApplyWorkerSettings {
+  enabled: boolean
+}
+
+export interface LoggerWorkerSettings {
+  enabled: boolean
+  log_level: 'debug' | 'info' | 'warn' | 'error'
+  poll_interval_ms: number
+}
+
+export interface MaintainWorkerSettings {
+  enabled: boolean
+  retention_days: number
+  cleanup_interval_ms: number
+}
+
+export interface WorkerSettings {
+  fetcher: FetcherWorkerSettings
+  suggestion: SuggestionWorkerSettings
+  apply: ApplyWorkerSettings
+  logger: LoggerWorkerSettings
+  maintain: MaintainWorkerSettings
 }
 
 // API Request/Response types for agent endpoints
@@ -125,19 +163,14 @@ export interface RegisterAgentResponse {
 }
 
 export interface GetAgentConfigResponse {
-  poll_interval_ms: number
   heartbeat_interval_ms: number
-  enabled_task_types: AgentTaskType[]
   max_concurrent_tasks: number
+  workers: WorkerSettings
   limits: {
     max_ado_syncs_per_hour: number
     max_clarity_requests_per_hour: number
     max_openai_tokens_per_hour: number
   }
-  // Logging configuration
-  log_level: 'debug' | 'info' | 'warn' | 'error'
-  log_retention_days: number
-  log_cleanup_interval_ms: number
   version: string
   version_info?: {
     recommended_version: string

@@ -133,7 +133,7 @@ export async function getLatestHeartbeat(workspaceId: string): Promise<AgentSign
  */
 async function updateWorkspaceAgentStatus(
   workspaceId: string,
-  status: 'online' | 'offline' | 'warning'
+  status: 'online' | 'offline'
 ): Promise<void> {
   const supabase = await createSupabaseAdminClient()
 

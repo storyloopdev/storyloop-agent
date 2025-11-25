@@ -18,7 +18,7 @@ import {
   BookOpen,
   Key,
 } from 'lucide-react'
-import type { AgentStatus } from '@/lib/db/types/agent.types'
+import type { AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
 // Import components
@@ -38,6 +38,7 @@ interface AgentDashboardProps {
     agent: any | null
     status: AgentStatus
     lastHeartbeat: string | null
+    workerSettings: WorkerSettings
     taskStats: {
       pending: number
       running: number
@@ -237,12 +238,10 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
             <span className={`text-sm font-medium ${
               initialData.status === 'online' ? 'text-foreground' :
               initialData.status === 'offline' ? 'text-red-600/60' :
-              initialData.status === 'warning' ? 'text-yellow-600/80' :
               'text-muted-foreground'
             }`}>
               {initialData.status === 'online' ? 'Agent online' :
                initialData.status === 'offline' ? 'Agent offline' :
-               initialData.status === 'warning' ? 'Agent warning' :
                'No agent'}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -326,7 +325,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
             <TabsContent value="workers" className="mt-0">
               <WorkersTab
                 workspaceId={initialData.agent?.workspace_id}
-                enabledWorkers={initialData.agent?.enabled_task_types || []}
+                workerSettings={initialData.workerSettings}
               />
             </TabsContent>
 

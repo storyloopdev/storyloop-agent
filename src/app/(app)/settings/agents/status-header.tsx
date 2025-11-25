@@ -23,12 +23,6 @@ const statusConfig = {
     dotColor: 'bg-destructive',
     label: 'Agent offline',
   },
-  warning: {
-    bg: 'bg-card',
-    text: 'text-card-foreground',
-    dotColor: 'bg-yellow-500',
-    label: 'Agent warning',
-  },
   not_installed: {
     bg: 'bg-card',
     text: 'text-muted-foreground',

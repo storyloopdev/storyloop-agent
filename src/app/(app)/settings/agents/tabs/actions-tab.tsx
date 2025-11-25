@@ -8,7 +8,7 @@ import { triggerTaskAction } from '../actions'
 interface ActionsTabProps {
   workspaceId: string
   agentEnabled: boolean
-  agentStatus: 'online' | 'offline' | 'warning' | 'not_installed'
+  agentStatus: 'online' | 'offline' | 'not_installed'
 }
 
 const MANUAL_ACTIONS = [

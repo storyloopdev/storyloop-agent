@@ -46,7 +46,17 @@ import type {
   RegisterAgentRequest,
   RegisterAgentResponse,
   AgentStatus,
+  WorkerSettings,
 } from '@/lib/db/types/agent.types'
+
+// Default worker settings when none exist
+const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
+  fetcher: { enabled: true, poll_interval_ms: 30000 },
+  suggestion: { enabled: true },
+  apply: { enabled: true },
+  logger: { enabled: false, log_level: 'info', poll_interval_ms: 10000 },
+  maintain: { enabled: false, retention_days: 7, cleanup_interval_ms: 3600000 },
+}
 
 /**
  * Service for managing agents and their configuration
@@ -105,10 +115,8 @@ export class AgentManagementService {
     const elapsedMinutes = (now.getTime() - lastHeartbeatTime.getTime()) / 60000
 
     let status: AgentStatus
-    if (elapsedMinutes < 2) {
+    if (elapsedMinutes < 5) {
       status = 'online'
-    } else if (elapsedMinutes < 5) {
-      status = 'warning'
     } else {
       status = 'offline'
     }
@@ -127,6 +135,7 @@ export class AgentManagementService {
     agent: AgentKey | null
     status: AgentStatus
     lastHeartbeat: string | null
+    workerSettings: WorkerSettings
     taskStats: {
       pending: number
       running: number
@@ -151,22 +160,28 @@ export class AgentManagementService {
   }> {
     const [
       agentStatus,
+      config,
       taskStats,
       activitySummary,
       recentTasks,
       recommendedVersion,
     ] = await Promise.all([
       this.getAgentStatus(workspaceId),
+      getAgentConfig(workspaceId),
       getTaskStatistics(workspaceId),
       getAgentActivitySummary(workspaceId, 24),
       getRecentTasks(workspaceId, 10),
       getRecommendedVersion(),
     ])
 
+    // Get worker settings from config, or use defaults
+    const workerSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+
     return {
       agent: agentStatus.agent,
       status: agentStatus.status,
       lastHeartbeat: agentStatus.lastHeartbeat,
+      workerSettings,
       taskStats,
       activitySummary,
       recentTasks,
