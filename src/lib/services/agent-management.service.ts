@@ -11,7 +11,6 @@ import {
   getAgentConfig,
   upsertAgentConfig,
   updateEnabledTaskTypes,
-  updatePollingIntervals,
   updateRateLimits,
 } from '@/lib/db/queries/agent-configs'
 
@@ -50,12 +49,13 @@ import type {
 } from '@/lib/db/types/agent.types'
 
 // Default worker settings when none exist
+// schedule_interval_ms = how often the worker creates tasks
 const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
-  fetcher: { enabled: true, poll_interval_ms: 30000 },
+  fetcher: { enabled: true, schedule_interval_ms: 28800000 },       // 8 hours
   suggestion: { enabled: true },
   apply: { enabled: true },
-  logger: { enabled: false, log_level: 'info', poll_interval_ms: 10000 },
-  maintain: { enabled: false, retention_days: 7, cleanup_interval_ms: 3600000 },
+  logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
+  maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
 }
 
 /**
@@ -294,7 +294,7 @@ export class AgentManagementService {
     userId: string,
     updates: {
       enabledTaskTypes?: AgentTaskType[]
-      pollIntervalMs?: number
+      taskPollIntervalMs?: number
       heartbeatIntervalMs?: number
       maxConcurrentTasks?: number
       maxFetcherTasksPerHour?: number
@@ -302,7 +302,6 @@ export class AgentManagementService {
       maxOpenaiTokensPerHour?: number
       logLevel?: 'debug' | 'info' | 'warn' | 'error'
       logRetentionDays?: number
-      logCleanupIntervalMs?: number
     }
   ): Promise<void> {
     const config: any = {}
@@ -311,8 +310,8 @@ export class AgentManagementService {
       config.enabled_task_types = updates.enabledTaskTypes
     }
 
-    if (updates.pollIntervalMs !== undefined) {
-      config.poll_interval_ms = updates.pollIntervalMs
+    if (updates.taskPollIntervalMs !== undefined) {
+      config.task_poll_interval_ms = updates.taskPollIntervalMs
     }
 
     if (updates.heartbeatIntervalMs !== undefined) {
@@ -341,10 +340,6 @@ export class AgentManagementService {
 
     if (updates.logRetentionDays !== undefined) {
       config.log_retention_days = updates.logRetentionDays
-    }
-
-    if (updates.logCleanupIntervalMs !== undefined) {
-      config.log_cleanup_interval_ms = updates.logCleanupIntervalMs
     }
 
     await upsertAgentConfig(workspaceId, config, userId)
@@ -461,9 +456,6 @@ AZURE_OPENAI_DEPLOYMENT=gpt-4
 AZURE_OPENAI_API_VERSION=2024-02-15-preview
 
 # Optional: Override defaults
-POLL_INTERVAL_MS=30000
-HEARTBEAT_INTERVAL_MS=60000
-MAX_CONCURRENT_TASKS=3
 LOG_LEVEL=info
 HEALTH_PORT=3001
 
@@ -472,9 +464,9 @@ HEALTH_PORT=3001
 
 # The agent will:
 # - Connect to ${apiUrl}
-# - Poll for tasks every 30 seconds
-# - Send heartbeats every 60 seconds
-# - Process ADO sync and clarity suggestion tasks
+# - Fetch configuration (poll intervals, worker settings) from the server
+# - Process tasks based on server-configured schedules
+# - Send heartbeats to maintain online status
 
 # View releases: https://github.com/${repoOwner}/${repoName}/releases`,
     }

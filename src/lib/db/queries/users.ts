@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 
 export interface UserMetadata {
   role?: 'ADMIN' | 'USER'
@@ -125,7 +125,7 @@ export async function countUsers(): Promise<number> {
  * Get current authenticated user
  */
 export async function getCurrentUser() {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: { user }, error } = await supabase.auth.getUser()
 

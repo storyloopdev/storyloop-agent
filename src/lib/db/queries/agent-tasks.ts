@@ -1,4 +1,7 @@
-// @ts-nocheck - Agent tables not yet in database.types.ts
+// @ts-nocheck
+// TypeScript checking disabled: Agent tables (agent_configs, agent_tasks, etc.) are not in
+// Supabase-generated database.types.ts. Types are defined in @/lib/db/types/agent.types.ts
+// and enforced at runtime. To fix: run `npx supabase gen types typescript` after adding tables.
 import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentTask,
@@ -209,7 +212,7 @@ export async function failTask(
 /**
  * Get task by unique key
  */
-async function getTaskByUniqueKey(uniqueKey: string): Promise<AgentTask | null> {
+export async function getTaskByUniqueKey(uniqueKey: string): Promise<AgentTask | null> {
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase

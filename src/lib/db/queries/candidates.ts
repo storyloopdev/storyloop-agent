@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
@@ -15,7 +15,7 @@ export async function findCandidateById(
   id: string,
   workspaceId: string
 ): Promise<Candidate | null> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('candidates')
@@ -174,7 +174,7 @@ export async function upsertCandidateByAdoId(
  * Get next pending candidate for review (workspace-scoped via RLS)
  */
 export async function getNextPendingCandidate(workspaceId: string): Promise<Candidate | null> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('candidates')
@@ -202,7 +202,7 @@ export async function listCandidatesByStatus(
   workspaceId: string,
   limit = 50
 ): Promise<Candidate[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('candidates')
@@ -253,7 +253,7 @@ export async function countCandidatesByStatus(
   status: CandidateStatus,
   workspaceId: string
 ): Promise<number> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { count, error } = await supabase
     .from('candidates')

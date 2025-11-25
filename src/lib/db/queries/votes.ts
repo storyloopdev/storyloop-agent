@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 
 type Vote = Database['public']['Tables']['votes']['Row']
@@ -13,7 +13,7 @@ export async function createVote(
   data: Omit<VoteInsert, 'workspace_id'>,
   workspaceId: string
 ): Promise<Vote> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: vote, error } = await supabase
     .from('votes')
@@ -39,7 +39,7 @@ export async function findVote(
   reviewerId: string,
   workspaceId: string
 ): Promise<Vote | null> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('votes')
@@ -64,7 +64,7 @@ export async function listVotesForCandidate(
   candidateId: string,
   workspaceId: string
 ): Promise<Vote[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('votes')
@@ -88,7 +88,7 @@ export async function listVotesByReviewer(
   workspaceId: string,
   limit = 50
 ): Promise<Vote[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('votes')
@@ -113,7 +113,7 @@ export async function countVotesByResolution(
   resolution: VoteResolution,
   workspaceId: string
 ): Promise<number> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { count, error } = await supabase
     .from('votes')
@@ -156,7 +156,7 @@ export async function getVoteStats(
  * Delete vote (workspace-scoped)
  */
 export async function deleteVote(id: string, workspaceId: string): Promise<void> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { error } = await supabase
     .from('votes')
@@ -176,7 +176,7 @@ export async function countVotesByReviewer(
   reviewerId: string,
   workspaceId: string
 ): Promise<number> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { count, error } = await supabase
     .from('votes')

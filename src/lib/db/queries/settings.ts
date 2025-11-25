@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseAdminClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
 
 type WorkspaceRow = Database['public']['Tables']['workspaces']['Row']

@@ -69,9 +69,3 @@ export function createAdminClient() {
 }
 
 export const createSupabaseAdminClient = createAdminClient
-
-/**
- * Legacy export for backward compatibility
- * @deprecated Use createServerSupabaseClient instead
- */
-export const createSupabaseServerClient = createServerSupabaseClient

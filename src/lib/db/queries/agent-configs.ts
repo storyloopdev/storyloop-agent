@@ -1,10 +1,24 @@
-// @ts-nocheck - Agent tables not yet in database.types.ts
+// @ts-nocheck
+// TypeScript checking disabled: Agent tables (agent_configs, agent_tasks, etc.) are not in
+// Supabase-generated database.types.ts. Types are defined in @/lib/db/types/agent.types.ts
+// and enforced at runtime. To fix: run `npx supabase gen types typescript` after adding tables.
 import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentConfig,
   AgentTaskType,
   GetAgentConfigResponse,
+  WorkerSettings,
 } from '@/lib/db/types/agent.types'
+
+// Default worker settings when none exist
+// schedule_interval_ms = how often the worker creates tasks
+const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
+  fetcher: { enabled: true, schedule_interval_ms: 28800000 },       // 8 hours
+  suggestion: { enabled: true },
+  apply: { enabled: true },
+  logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
+  maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
+}
 
 /**
  * Get agent configuration for a workspace
@@ -69,6 +83,7 @@ export async function upsertAgentConfig(
 
 /**
  * Get agent configuration response for API
+ * Returns the new worker-based structure
  */
 export async function getAgentConfigForApi(
   workspaceId: string
@@ -78,41 +93,111 @@ export async function getAgentConfigForApi(
   if (!config) {
     // Return default config if none exists
     return {
-      poll_interval_ms: 30000,
       heartbeat_interval_ms: 60000,
-      enabled_task_types: ['fetcher', 'suggestion', 'apply', 'logger'],
+      task_poll_interval_ms: 300000,  // 5 minutes default
       max_concurrent_tasks: 1,
+      workers: DEFAULT_WORKER_SETTINGS,
       limits: {
-        max_fetcher_tasks_per_hour: 12,
+        max_ado_syncs_per_hour: 12,
         max_clarity_requests_per_hour: 60,
         max_openai_tokens_per_hour: 100000,
       },
-      log_level: 'info',
-      log_retention_days: 7,
-      log_cleanup_interval_ms: 3600000,
       version: 'v1',
     }
   }
 
+  // Merge stored worker_settings with defaults for any missing fields
+  const workers = mergeWorkerSettings(config.worker_settings)
+
   return {
-    poll_interval_ms: config.poll_interval_ms,
     heartbeat_interval_ms: config.heartbeat_interval_ms,
-    enabled_task_types: config.enabled_task_types as AgentTaskType[],
+    task_poll_interval_ms: config.task_poll_interval_ms ?? 300000,
     max_concurrent_tasks: config.max_concurrent_tasks,
+    workers,
     limits: {
-      max_fetcher_tasks_per_hour: config.max_fetcher_tasks_per_hour,
+      max_ado_syncs_per_hour: config.max_ado_syncs_per_hour,
       max_clarity_requests_per_hour: config.max_clarity_requests_per_hour,
       max_openai_tokens_per_hour: config.max_openai_tokens_per_hour,
     },
-    log_level: config.log_level || 'info',
-    log_retention_days: config.log_retention_days || 7,
-    log_cleanup_interval_ms: config.log_cleanup_interval_ms || 3600000,
     version: config.config_version,
   }
 }
 
 /**
- * Update enabled task types
+ * Merge stored worker settings with defaults
+ * Ensures all worker types have complete settings even if partially stored
+ */
+function mergeWorkerSettings(stored: WorkerSettings | null): WorkerSettings {
+  if (!stored) {
+    return DEFAULT_WORKER_SETTINGS
+  }
+
+  return {
+    fetcher: {
+      ...DEFAULT_WORKER_SETTINGS.fetcher,
+      ...stored.fetcher,
+    },
+    suggestion: {
+      ...DEFAULT_WORKER_SETTINGS.suggestion,
+      ...stored.suggestion,
+    },
+    apply: {
+      ...DEFAULT_WORKER_SETTINGS.apply,
+      ...stored.apply,
+    },
+    logger: {
+      ...DEFAULT_WORKER_SETTINGS.logger,
+      ...stored.logger,
+    },
+    maintain: {
+      ...DEFAULT_WORKER_SETTINGS.maintain,
+      ...stored.maintain,
+    },
+  }
+}
+
+/**
+ * Update worker settings
+ */
+export async function updateWorkerSettings(
+  workspaceId: string,
+  workerSettings: Partial<WorkerSettings>,
+  userId: string
+): Promise<void> {
+  const config = await getAgentConfig(workspaceId)
+  const currentSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+
+  // Merge new settings with current
+  const mergedSettings: WorkerSettings = {
+    ...currentSettings,
+    ...workerSettings,
+    fetcher: workerSettings.fetcher
+      ? { ...currentSettings.fetcher, ...workerSettings.fetcher }
+      : currentSettings.fetcher,
+    suggestion: workerSettings.suggestion
+      ? { ...currentSettings.suggestion, ...workerSettings.suggestion }
+      : currentSettings.suggestion,
+    apply: workerSettings.apply
+      ? { ...currentSettings.apply, ...workerSettings.apply }
+      : currentSettings.apply,
+    logger: workerSettings.logger
+      ? { ...currentSettings.logger, ...workerSettings.logger }
+      : currentSettings.logger,
+    maintain: workerSettings.maintain
+      ? { ...currentSettings.maintain, ...workerSettings.maintain }
+      : currentSettings.maintain,
+  }
+
+  await upsertAgentConfig(
+    workspaceId,
+    { worker_settings: mergedSettings } as any,
+    userId
+  )
+}
+
+/**
+ * Update enabled task types (legacy - use updateWorkerSettings instead)
+ * @deprecated Use updateWorkerSettings to enable/disable workers
  */
 export async function updateEnabledTaskTypes(
   workspaceId: string,
@@ -126,24 +211,6 @@ export async function updateEnabledTaskTypes(
   )
 }
 
-/**
- * Update polling intervals
- */
-export async function updatePollingIntervals(
-  workspaceId: string,
-  pollIntervalMs: number,
-  heartbeatIntervalMs: number,
-  userId: string
-): Promise<void> {
-  await upsertAgentConfig(
-    workspaceId,
-    {
-      poll_interval_ms: pollIntervalMs,
-      heartbeat_interval_ms: heartbeatIntervalMs,
-    },
-    userId
-  )
-}
 
 /**
  * Update rate limits

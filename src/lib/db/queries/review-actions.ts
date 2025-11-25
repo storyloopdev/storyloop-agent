@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
 import type { ClarityReport } from '@shared/types'
 
@@ -20,7 +20,7 @@ export async function createReviewAction(
   },
   workspaceId: string
 ): Promise<ReviewAction> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: action, error } = await supabase
     .from('review_actions')
@@ -49,7 +49,7 @@ export async function listReviewActionsForCandidate(
   candidateId: string,
   workspaceId: string
 ): Promise<ReviewAction[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('review_actions')
@@ -73,7 +73,7 @@ export async function listReviewActionsByReviewer(
   workspaceId: string,
   limit = 50
 ): Promise<ReviewAction[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('review_actions')
@@ -94,7 +94,7 @@ export async function listReviewActionsByReviewer(
  * Get recent review actions (workspace-scoped)
  */
 export async function getRecentReviewActions(workspaceId: string, limit = 100): Promise<ReviewAction[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('review_actions')
@@ -117,7 +117,7 @@ export async function countReviewActionsByResolution(
   resolution: ReviewActionResolution,
   workspaceId: string
 ): Promise<number> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { count, error } = await supabase
     .from('review_actions')
@@ -141,7 +141,7 @@ export async function getReviewActionStats(workspaceId: string): Promise<{
   total: number
   averageClarityScore: number | null
 }> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('review_actions')

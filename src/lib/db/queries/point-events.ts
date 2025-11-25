@@ -1,4 +1,4 @@
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database} from '../database.types'
 
 type PointEvent = Database['public']['Tables']['point_events']['Row']
@@ -46,7 +46,7 @@ export async function awardPoints(
  * Get user's total points (workspace-scoped)
  */
 export async function getUserTotalPoints(userId: string, workspaceId: string): Promise<number> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('point_events')
@@ -94,7 +94,7 @@ export async function getUserPointEvents(
   workspaceId: string,
   limit = 50
 ): Promise<PointEvent[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('point_events')
@@ -130,7 +130,7 @@ export async function getLeaderboard(
   }>
 > {
   const { period = 'alltime', limit = 100, offset = 0 } = options
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   // Build query with filters
   let query = supabase
@@ -183,7 +183,7 @@ export async function getLeaderboard(
  * Get points awarded for a specific candidate (workspace-scoped)
  */
 export async function getCandidatePointEvents(candidateId: string, workspaceId: string): Promise<PointEvent[]> {
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('point_events')
