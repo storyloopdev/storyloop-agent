@@ -1,23 +1,10 @@
 'use client'
 
-import { useState, useTransition, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/dropdown-menu'
-import {
-  Power,
-  Activity,
-  MoreVertical,
-  BookOpen,
-  Key,
-} from 'lucide-react'
+import { Activity } from 'lucide-react'
 import type { AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
@@ -31,7 +18,6 @@ import { WorkersTab } from './tabs/workers-tab'
 import { ConfigurationTab } from './tabs/configuration-tab'
 import { ActionsTab } from './tabs/actions-tab'
 
-import { toggleAgentAction } from './actions'
 
 interface AgentDashboardProps {
   initialData: {
@@ -65,7 +51,6 @@ interface AgentDashboardProps {
 
 export default function AgentDashboard({ initialData }: AgentDashboardProps) {
   const router = useRouter()
-  const [isPending, startTransition] = useTransition()
   const [showSuccessScreen, setShowSuccessScreen] = useState(false)
 
   // Real-time subscription for agent heartbeats (only in not_installed state)
@@ -115,23 +100,6 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
       console.error('Failed to create Supabase subscription:', error)
     }
   }, [initialData.status, router])
-
-  const handleEnableDisable = async () => {
-    const newEnabledState = !initialData.agent?.enabled
-
-    startTransition(async () => {
-      const result = await toggleAgentAction({
-        workspaceId: initialData.agent.workspace_id,
-        enabled: newEnabledState,
-      })
-
-      if (result?.serverError) {
-        alert(`Failed to ${newEnabledState ? 'enable' : 'disable'} agent: ${result.serverError}`)
-      } else {
-        router.refresh()
-      }
-    })
-  }
 
   if (initialData.status === 'not_installed') {
     if (showSuccessScreen) {
@@ -193,45 +161,8 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
       <div className="border rounded-lg overflow-hidden">
         {/* Status Section */}
         <div className="px-4 py-3 border-b">
-          {/* Header with Status and Menu */}
-          <div className="flex items-center justify-between mb-2">
-            <div className="text-xs font-medium text-muted-foreground">Status</div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={isPending}
-                  className="h-6 w-6 p-0 -mr-2"
-                >
-                  <MoreVertical className="h-3.5 w-3.5" />
-                  <span className="sr-only">Open agent actions menu</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem
-                  onClick={handleEnableDisable}
-                  disabled={isPending}
-                >
-                  <Power className="mr-2 h-3 w-3" />
-                  {initialData.agent?.enabled ? 'Disable Agent' : 'Enable Agent'}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => router.push('/settings/api-keys')}
-                >
-                  <Key className="mr-2 h-3 w-3" />
-                  Manage API Keys
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => router.push('/settings/agents/install')}
-                >
-                  <BookOpen className="mr-2 h-3 w-3" />
-                  Installation Instructions
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          {/* Header */}
+          <div className="text-xs font-medium text-muted-foreground mb-2">Status</div>
 
           {/* Status Line */}
           <div className="flex items-center justify-between">
@@ -262,8 +193,8 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
             </span>
           </div>
 
-          {/* Version Info (if exists) */}
-          {(initialData.versionInfo.currentVersion || hasUpdate) && (
+          {/* Version Info & Setup Guide */}
+          {(initialData.versionInfo.currentVersion || hasUpdate || initialData.status === 'offline') && (
             <>
               <div className="h-px bg-border my-2" />
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -285,6 +216,18 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
                 ) : initialData.versionInfo.currentVersion ? (
                   <span>v{initialData.versionInfo.currentVersion}</span>
                 ) : null}
+                {/* Setup guide link - visible when offline */}
+                {initialData.status === 'offline' && (
+                  <>
+                    {initialData.versionInfo.currentVersion && <span>•</span>}
+                    <button
+                      onClick={() => router.push('/settings/agents/install')}
+                      className="text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      Setup guide
+                    </button>
+                  </>
+                )}
               </div>
             </>
           )}
@@ -333,6 +276,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
               <ConfigurationTab
                 workspaceId={initialData.agent?.workspace_id}
                 currentConfig={initialData.agent}
+                agentEnabled={initialData.agent?.enabled ?? true}
               />
             </TabsContent>
 
