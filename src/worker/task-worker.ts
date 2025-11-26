@@ -231,8 +231,8 @@ async function pollConfig() {
 
     // Check for log level changes from agent_configs (system workspace)
     const agentConfig = await getAgentConfigForApi(SYSTEM_WORKSPACE_ID)
-    if (agentConfig && agentConfig.log_level) {
-      const newLogLevel = agentConfig.log_level as LogLevel
+    if (agentConfig?.workers?.logger?.log_level) {
+      const newLogLevel = agentConfig.workers.logger.log_level as LogLevel
       if (newLogLevel !== currentLogLevel) {
         const previousLogLevel = currentLogLevel
         currentLogLevel = newLogLevel
