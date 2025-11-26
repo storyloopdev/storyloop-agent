@@ -125,7 +125,7 @@ function formatMetadataLabel(key: MetadataFieldId | string): string {
 
 function formatMetadataValue(key: MetadataFieldId | string, value: unknown): string {
   if (value === null || value === undefined || value === '') {
-    return '—'
+    return '-'
   }
 
   const stringValue = String(value)

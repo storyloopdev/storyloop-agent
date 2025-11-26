@@ -1,12 +1,12 @@
 ## adno
 
- adno keeps Azure DevOps backlogs naturally clear—one effortless decision at a time.
+ adno keeps Azure DevOps backlogs naturally clear - one effortless decision at a time.
 
 ### Purpose
 
 Backlogs drift from clarity. Titles become shorthand, descriptions collect cruft, and acceptance criteria lose structure. adno restores alignment without adding process.
 
-The product introduces micro-validation: show a single work item field with just enough context and ask a binary question—*Is this clear?* Users tap **Yes** or **No**. "No" responses trigger silent refinement (often powered by AI) and re-presentation later. "Yes" responses reinforce what "good" looks like. The loop keeps teams in-sync while the system learns to write better support material behind the scenes.
+The product introduces micro-validation: show a single work item field with just enough context and ask a binary question - *Is this clear?* Users tap **Yes** or **No**. "No" responses trigger silent refinement (often powered by AI) and re-presentation later. "Yes" responses reinforce what "good" looks like. The loop keeps teams in-sync while the system learns to write better support material behind the scenes.
 
 ### Stack
 
@@ -41,8 +41,8 @@ All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses
 
 - Node.js 20+ and npm
 - A Supabase project (https://supabase.com)
-- Azure DevOps Personal Access Token (Work Items – Read)
-- (Optional) Azure OpenAI resource + API key if you want automated clarity scoring
+- Azure DevOps Personal Access Token (Work Items - Read)
+- (Optional) Azure OpenAI resource + API key if you want automated suggestion scoring
 - The following environment variables:
   - `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Public anon key
@@ -119,7 +119,7 @@ The `worker:dev` script uses `tsx` to run TypeScript directly without compilatio
 
 #### Agent Types
 
-1. **SUGGESTION** - Generates AI-powered suggestions for work items with low clarity scores
+1. **SUGGESTION** - Generates AI-powered suggestions for work items with low suggestion scores
 2. **FETCHER** - Synchronizes Azure DevOps work items in the background (instead of blocking the UI)
 3. **APPLY** - Applies approved suggestions back to Azure DevOps
 
@@ -186,17 +186,17 @@ Returns:
 - Static analysis: `npm run lint`
 - Unit tests (mocked Azure OpenAI): `npm run test`
 
-### AI clarity scoring (optional)
+### AI suggestion scoring (optional)
 
-The review experience can display a Clarity Score, rationale, and rule violations powered by Azure OpenAI. To enable it:
+The review experience can display a Suggestion Score, rationale, and rule violations powered by Azure OpenAI. To enable it:
 
 1. Navigate to **Settings → Azure DevOps** (admin only).
-2. In the **Clarity scoring** card, toggle the feature on and provide:
+2. In the **AI Suggestions** card, toggle the feature on and provide:
    - Azure OpenAI endpoint URL (e.g., `https://your-resource.openai.azure.com/`)
    - Deployment name (e.g., `gpt-4o-mini` or `gpt-4o`)
    - Azure OpenAI API key (stored encrypted at rest)
-3. Select the clarity rules you want enforced (defaults follow INVEST, Definition of Ready, and unambiguous wording guidance).
+3. Select the suggestion rules you want enforced (defaults follow INVEST, Definition of Ready, and unambiguous wording guidance).
 
-Once saved, every synced work item is automatically scored and cached. Reviewers can request a fresh score at any time via the **Rescore clarity** button in the review UI. If you rotate Azure OpenAI credentials, just paste the new key and rescore as needed.
+Once saved, every synced work item is automatically scored and cached. Reviewers can request a fresh score at any time via the **Rescore** button in the review UI. If you rotate Azure OpenAI credentials, just paste the new key and rescore as needed.
 
 _Tip:_ You can override the API version with `AZURE_OPENAI_API_VERSION` in your environment if you need a different preview.

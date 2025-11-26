@@ -3,41 +3,41 @@ import { Badge } from '@/components/badge'
 import { Button } from '@/components/button'
 import { cn } from '@shared/utils'
 import type { ReviewCandidate } from '@shared/types'
-import { CLARITY_VIOLATION_DICTIONARY } from '@shared/clarity/rules'
+import { SUGGESTION_VIOLATION_DICTIONARY } from '@shared/suggestion/rules'
 import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 interface FieldSectionProps {
   candidate: ReviewCandidate
   isLoadingNext?: boolean
-  clarityEnabled?: boolean
+  suggestionEnabled?: boolean
   onRescore?: () => void
   isRescoring?: boolean
-  clarityReady?: boolean
-  clarityError?: string | null
-  isClarityScoring?: boolean
+  suggestionReady?: boolean
+  suggestionError?: string | null
+  isSuggestionScoring?: boolean
 }
 
 export default function FieldSection({
   candidate,
   isLoadingNext = false,
-  clarityEnabled = false,
+  suggestionEnabled = false,
   onRescore,
   isRescoring = false,
-  clarityReady = false,
-  clarityError = null,
-  isClarityScoring = false,
+  suggestionReady = false,
+  suggestionError = null,
+  isSuggestionScoring = false,
 }: FieldSectionProps) {
   const isAcceptanceCriteria = candidate.field === 'ACCEPTANCE_CRITERIA'
   const showActiveField = candidate.field !== 'TITLE'
-  const clarityReport = candidate.clarityReport ?? null
-  const clarityScore =
-    typeof clarityReport?.clarityScore === 'number'
-      ? clarityReport.clarityScore
-      : typeof candidate.clarityScore === 'number'
-        ? candidate.clarityScore
+  const suggestionReport = candidate.suggestionReport ?? null
+  const suggestionScore =
+    typeof suggestionReport?.suggestionScore === 'number'
+      ? suggestionReport.suggestionScore
+      : typeof candidate.suggestionScore === 'number'
+        ? candidate.suggestionScore
         : null
-  const clarityUpdatedAt = candidate.clarityUpdatedAt ?? null
+  const suggestionUpdatedAt = candidate.suggestionUpdatedAt ?? null
 
   return (
     <section className={cn('space-y-6 transition-opacity', isLoadingNext && 'opacity-60')}>
@@ -57,16 +57,16 @@ export default function FieldSection({
           {candidate.title}
         </h1>
 
-        {clarityEnabled && (
-          <ClarityInsight
-            score={clarityScore}
-            report={clarityReport}
-            updatedAt={clarityUpdatedAt}
+        {suggestionEnabled && (
+          <SuggestionInsight
+            score={suggestionScore}
+            report={suggestionReport}
+            updatedAt={suggestionUpdatedAt}
             onRescore={onRescore}
             isRescoring={isRescoring}
-            isScoring={isClarityScoring}
-            isReady={clarityReady}
-            errorMessage={clarityError}
+            isScoring={isSuggestionScoring}
+            isReady={suggestionReady}
+            errorMessage={suggestionError}
           />
         )}
 
@@ -90,9 +90,9 @@ export default function FieldSection({
   )
 }
 
-interface ClarityInsightProps {
+interface SuggestionInsightProps {
   score: number | null
-  report: ReviewCandidate['clarityReport'] | null
+  report: ReviewCandidate['suggestionReport'] | null
   updatedAt: string | null
   onRescore?: () => void
   isRescoring: boolean
@@ -101,7 +101,7 @@ interface ClarityInsightProps {
   errorMessage: string | null
 }
 
-function ClarityInsight({
+function SuggestionInsight({
   score,
   report,
   updatedAt,
@@ -110,9 +110,9 @@ function ClarityInsight({
   isScoring,
   isReady,
   errorMessage,
-}: ClarityInsightProps) {
+}: SuggestionInsightProps) {
   const topViolations = report?.violations?.slice(0, 3) ?? []
-  const formattedUpdatedAt = formatClarityUpdatedAt(updatedAt)
+  const formattedUpdatedAt = formatSuggestionUpdatedAt(updatedAt)
   const hasReport = Boolean(report)
   const loadingLabel = isRescoring ? 'Rescoring…' : 'Scoring…'
 
@@ -121,22 +121,22 @@ function ClarityInsight({
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-zinc-500 dark:text-zinc-400">
-            Clarity score
+            Suggestion score
           </p>
           <p className="text-base font-medium text-zinc-900 dark:text-zinc-100">
             {isScoring && !isRescoring
-              ? 'Evaluating clarity against your rules…'
+              ? 'Evaluating against your rules…'
               : formattedUpdatedAt
                 ? `Updated ${formattedUpdatedAt}`
                 : 'AI feedback tailored to your rules'}
           </p>
         </div>
-        <ClarityScoreBadge score={score} isLoading={isScoring} loadingLabel={loadingLabel} size="lg" />
+        <SuggestionScoreBadge score={score} isLoading={isScoring} loadingLabel={loadingLabel} size="lg" />
       </div>
 
       {!isReady && hasReport && !isRescoring && isScoring && (
         <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-          Refreshing clarity insights for the latest content…
+          Refreshing insights for the latest content…
         </p>
       )}
 
@@ -188,7 +188,7 @@ function ClarityInsight({
               onClick={onRescore}
               disabled={isRescoring || isScoring}
             >
-              {isRescoring || isScoring ? loadingLabel : 'Rescore clarity'}
+              {isRescoring || isScoring ? loadingLabel : 'Rescore'}
             </Button>
           ) : null}
         </div>
@@ -196,8 +196,8 @@ function ClarityInsight({
         <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
             {isScoring
-              ? 'Clarity score is on the way—give it a moment.'
-              : 'Clarity score will appear once the AI finishes evaluating this work item.'}
+              ? 'Score is on the way - give it a moment.'
+              : 'Score will appear once the AI finishes evaluating this work item.'}
           </p>
           {onRescore ? (
             <Button
@@ -207,7 +207,7 @@ function ClarityInsight({
               onClick={onRescore}
               disabled={isRescoring || isScoring}
             >
-              {isRescoring || isScoring ? loadingLabel : 'Run clarity score'}
+              {isRescoring || isScoring ? loadingLabel : 'Run score'}
             </Button>
           ) : null}
         </div>
@@ -216,19 +216,19 @@ function ClarityInsight({
   )
 }
 
-interface ClarityScoreBadgeProps {
+interface SuggestionScoreBadgeProps {
   score: number | null
   isLoading: boolean
   size?: 'md' | 'lg'
   loadingLabel?: string
 }
 
-function ClarityScoreBadge({
+function SuggestionScoreBadge({
   score,
   isLoading,
   size = 'md',
   loadingLabel = 'Scoring…',
-}: ClarityScoreBadgeProps) {
+}: SuggestionScoreBadgeProps) {
   if (isLoading) {
     return (
       <Badge
@@ -270,7 +270,7 @@ function ClarityScoreBadge({
         size === 'lg' ? 'px-4 py-2 text-sm' : 'px-3 py-1',
       )}
     >
-      {score}% clarity
+      {score}%
     </Badge>
   )
 }
@@ -301,12 +301,12 @@ function resolveScoreTone(score: number) {
 
 function formatViolationDescription(code: string): string {
   return (
-    CLARITY_VIOLATION_DICTIONARY[code as keyof typeof CLARITY_VIOLATION_DICTIONARY] ??
+    SUGGESTION_VIOLATION_DICTIONARY[code as keyof typeof SUGGESTION_VIOLATION_DICTIONARY] ??
     code.replace(/_/g, ' ')
   )
 }
 
-function formatClarityUpdatedAt(iso: string | null): string | null {
+function formatSuggestionUpdatedAt(iso: string | null): string | null {
   if (!iso) {
     return null
   }
