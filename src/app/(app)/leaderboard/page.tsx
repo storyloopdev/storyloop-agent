@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 
 export const metadata = {
   title: 'Leaderboard | adno',
-  description: 'Top contributors ranked by clarity review participation',
+  description: 'Top contributors ranked by review participation',
 }
 
 interface LeaderboardPageProps {
@@ -41,7 +41,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
     totalPoints: leaders.reduce((sum, l) => sum + l.totalPoints, 0),
     uniqueUsers: leaders.length,
     eventsByType: {
-      CLARITY_VOTE: leaders.reduce((sum, l) => sum + l.eventCount, 0),
+      SUGGESTION_VOTE: leaders.reduce((sum, l) => sum + l.eventCount, 0),
     },
   }
 
@@ -50,7 +50,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-neutral-900">Leaderboard</h1>
         <p className="text-neutral-600">
-          Top contributors ranked by clarity review participation
+          Top contributors ranked by review participation
         </p>
       </div>
 
@@ -86,7 +86,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-neutral-900">
-              {stats.eventsByType.CLARITY_VOTE}
+              {stats.eventsByType.SUGGESTION_VOTE}
             </div>
           </CardContent>
         </Card>

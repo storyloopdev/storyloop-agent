@@ -8,8 +8,8 @@ vi.mock('@shared/db', () => ({
   },
 }))
 
-vi.mock('@shared/services/clarity.service', () => ({
-  clarityService: {
+vi.mock('@shared/services/suggestion.service', () => ({
+  suggestionService: {
     evaluate: vi.fn(),
   },
 }))
@@ -19,7 +19,7 @@ import type { Database } from '@/lib/db/database.types'
 import { db } from '@shared/db'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
-import { clarityService } from '@shared/services/clarity.service'
+import { suggestionService } from '@shared/services/suggestion.service'
 
 import {
   type SuggestionRateLimiter,
@@ -40,16 +40,16 @@ const defaultCandidate: Candidate = {
   kind: 'ADO_WORK_ITEM',
   approval_count: 0,
   approval_reached: false,
-  clarity_score: 40,
-  clarity_hash: 'hash',
-  clarity_report: {
-    clarityScore: 40,
+  suggestion_score: 40,
+  suggestion_hash: 'hash',
+  suggestion_report: {
+    suggestionScore: 40,
     breakdown: { title: 30, description: 40, acceptanceCriteria: 50 },
     violations: [],
     rationale: 'Needs work',
     suggestedImprovements: { description: 'Improved description' },
   },
-  clarity_updated_at: new Date().toISOString(),
+  suggestion_updated_at: new Date().toISOString(),
   source_candidate_id: null,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
@@ -127,8 +127,8 @@ describe('processSuggestionJob', () => {
   it('skips when no improvements available', async () => {
     jestCandidate({
       ...defaultCandidate,
-      clarityReport: {
-        clarityScore: 80,
+      suggestionReport: {
+        suggestionScore: 80,
         breakdown: { title: 80, description: 80, acceptanceCriteria: 80 },
         violations: [],
         rationale: 'Looks good',
@@ -164,12 +164,12 @@ function jestCandidate(value: Candidate | null) {
     isSuggestion: true,
     sourceCandidateId: value?.id ?? null,
   })
-  ;(clarityService.evaluate as unknown as vi.Mock).mockResolvedValue({
+  ;(suggestionService.evaluate as unknown as vi.Mock).mockResolvedValue({
     status: 'scored',
     hash: 'hash',
     report:
-      (value?.clarityReport as Record<string, unknown>) ??
-      (defaultCandidate.clarityReport as Record<string, unknown>),
+      (value?.suggestionReport as Record<string, unknown>) ??
+      (defaultCandidate.suggestionReport as Record<string, unknown>),
     raw: {},
     completedAt: new Date(),
   })

@@ -72,8 +72,8 @@ export async function GET(request: NextRequest) {
           maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
         },
         limits: {
-          max_ado_syncs_per_hour: 12,
-          max_clarity_requests_per_hour: 60,
+          max_fetcher_requests_per_hour: 12,
+          max_suggestion_requests_per_hour: 60,
           max_openai_tokens_per_hour: 100000,
         },
         version: 'v1',

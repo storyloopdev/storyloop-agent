@@ -5,7 +5,7 @@ type PointEvent = Database['public']['Tables']['point_events']['Row']
 type PointEventInsert = Database['public']['Tables']['point_events']['Insert']
 type Json = Database['public']['Tables']['point_events']['Row']['metadata']
 
-export type PointEventType = 'CLARITY_VOTE' | 'SUGGESTION_APPROVED' | 'FIRST_APPROVAL'
+export type PointEventType = 'SUGGESTION_VOTE' | 'SUGGESTION_APPROVED' | 'FIRST_APPROVAL'
 
 /**
  * Award points to a user (workspace-scoped)

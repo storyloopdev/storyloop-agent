@@ -11,7 +11,7 @@ import type { SetupStep } from './types'
 // Import step components
 import { ADOConnectionStep } from '@/app/(onboarding)/onboarding/_components/steps/ado-connection-step'
 import { MetadataStep } from '@/app/(onboarding)/onboarding/_components/steps/metadata-step'
-import { ClarityStep } from '@/app/(onboarding)/onboarding/_components/steps/clarity-step'
+import { SuggestionStep } from '@/app/(onboarding)/onboarding/_components/steps/suggestion-step'
 
 // Import validation functions
 import { setupService } from '@shared/services/setup.service'
@@ -62,10 +62,10 @@ async function validateMetadata(workspaceId: string): Promise<boolean> {
 }
 
 /**
- * Validate clarity step (always true - optional step)
+ * Validate suggestion step (always true - optional step)
  */
-async function validateClarity(workspaceId: string): Promise<boolean> {
-  return await setupService.hasClarityConfiguration(workspaceId)
+async function validateSuggestion(workspaceId: string): Promise<boolean> {
+  return await setupService.hasSuggestionConfiguration(workspaceId)
 }
 
 
@@ -121,14 +121,14 @@ export function registerDefaultSteps(): void {
     skippable: false, // Not skippable - user always makes a choice (defaults or custom)
   })
 
-  // Step 5: Clarity Configuration (optional)
+  // Step 5: Suggestion Configuration (optional)
   registerStep({
-    id: 'clarity',
-    title: 'Configure Clarity AI',
-    description: 'Set up AI-powered clarity scoring',
+    id: 'suggestion',
+    title: 'Configure AI Suggestions',
+    description: 'Set up AI-powered suggestion scoring',
     required: false,
-    component: ClarityStep,
-    validate: validateClarity,
+    component: SuggestionStep,
+    validate: validateSuggestion,
     dependencies: ['ado-connection'],
     skippable: true,
   })
@@ -138,7 +138,7 @@ export function registerDefaultSteps(): void {
 
   logger.debug('Setup steps registered', {
     stepCount: 5,
-    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'clarity']
+    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'suggestion']
   })
 }
 

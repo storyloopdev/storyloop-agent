@@ -21,7 +21,7 @@ export type Database = {
           heartbeat_interval_ms: number
           id: string
           max_ado_syncs_per_hour: number
-          max_clarity_requests_per_hour: number
+          max_suggestion_requests_per_hour: number
           max_concurrent_tasks: number
           max_openai_tokens_per_hour: number
           poll_interval_ms: number
@@ -35,7 +35,7 @@ export type Database = {
           heartbeat_interval_ms?: number
           id?: string
           max_ado_syncs_per_hour?: number
-          max_clarity_requests_per_hour?: number
+          max_suggestion_requests_per_hour?: number
           max_concurrent_tasks?: number
           max_openai_tokens_per_hour?: number
           poll_interval_ms?: number
@@ -49,7 +49,7 @@ export type Database = {
           heartbeat_interval_ms?: number
           id?: string
           max_ado_syncs_per_hour?: number
-          max_clarity_requests_per_hour?: number
+          max_suggestion_requests_per_hour?: number
           max_concurrent_tasks?: number
           max_openai_tokens_per_hour?: number
           poll_interval_ms?: number
@@ -467,10 +467,10 @@ export type Database = {
           ado_work_item_id: string | null
           approval_count: number
           approval_reached: boolean
-          clarity_hash: string | null
-          clarity_report: Json | null
-          clarity_score: number | null
-          clarity_updated_at: string | null
+          suggestion_hash: string | null
+          suggestion_report: Json | null
+          suggestion_score: number | null
+          suggestion_updated_at: string | null
           context: Json | null
           created_at: string
           description: string | null
@@ -491,10 +491,10 @@ export type Database = {
           ado_work_item_id?: string | null
           approval_count?: number
           approval_reached?: boolean
-          clarity_hash?: string | null
-          clarity_report?: Json | null
-          clarity_score?: number | null
-          clarity_updated_at?: string | null
+          suggestion_hash?: string | null
+          suggestion_report?: Json | null
+          suggestion_score?: number | null
+          suggestion_updated_at?: string | null
           context?: Json | null
           created_at?: string
           description?: string | null
@@ -515,10 +515,10 @@ export type Database = {
           ado_work_item_id?: string | null
           approval_count?: number
           approval_reached?: boolean
-          clarity_hash?: string | null
-          clarity_report?: Json | null
-          clarity_score?: number | null
-          clarity_updated_at?: string | null
+          suggestion_hash?: string | null
+          suggestion_report?: Json | null
+          suggestion_score?: number | null
+          suggestion_updated_at?: string | null
           context?: Json | null
           created_at?: string
           description?: string | null
@@ -600,8 +600,8 @@ export type Database = {
       review_actions: {
         Row: {
           candidate_id: string
-          clarity_report: Json | null
-          clarity_score: number | null
+          suggestion_report: Json | null
+          suggestion_score: number | null
           id: string
           recorded_at: string
           resolution: Database["public"]["Enums"]["vote_resolution"]
@@ -610,8 +610,8 @@ export type Database = {
         }
         Insert: {
           candidate_id: string
-          clarity_report?: Json | null
-          clarity_score?: number | null
+          suggestion_report?: Json | null
+          suggestion_score?: number | null
           id?: string
           recorded_at?: string
           resolution: Database["public"]["Enums"]["vote_resolution"]
@@ -620,8 +620,8 @@ export type Database = {
         }
         Update: {
           candidate_id?: string
-          clarity_report?: Json | null
-          clarity_score?: number | null
+          suggestion_report?: Json | null
+          suggestion_score?: number | null
           id?: string
           recorded_at?: string
           resolution?: Database["public"]["Enums"]["vote_resolution"]
@@ -857,12 +857,12 @@ export type Database = {
           agent_status: string | null
           agent_version: string | null
           approval_threshold: number
-          clarity_api_key_encrypted: string | null
-          clarity_deployment: string | null
-          clarity_endpoint: string | null
-          clarity_rules: string[] | null
-          clarity_updated_at: string | null
-          clarity_vote_points: number
+          suggestion_api_key_encrypted: string | null
+          suggestion_deployment: string | null
+          suggestion_endpoint: string | null
+          suggestion_rules: string[] | null
+          suggestion_updated_at: string | null
+          suggestion_vote_points: number
           created_at: string
           created_by: string | null
           current_onboarding_step: string | null
@@ -886,12 +886,12 @@ export type Database = {
           agent_status?: string | null
           agent_version?: string | null
           approval_threshold?: number
-          clarity_api_key_encrypted?: string | null
-          clarity_deployment?: string | null
-          clarity_endpoint?: string | null
-          clarity_rules?: string[] | null
-          clarity_updated_at?: string | null
-          clarity_vote_points?: number
+          suggestion_api_key_encrypted?: string | null
+          suggestion_deployment?: string | null
+          suggestion_endpoint?: string | null
+          suggestion_rules?: string[] | null
+          suggestion_updated_at?: string | null
+          suggestion_vote_points?: number
           created_at?: string
           created_by?: string | null
           current_onboarding_step?: string | null
@@ -915,12 +915,12 @@ export type Database = {
           agent_status?: string | null
           agent_version?: string | null
           approval_threshold?: number
-          clarity_api_key_encrypted?: string | null
-          clarity_deployment?: string | null
-          clarity_endpoint?: string | null
-          clarity_rules?: string[] | null
-          clarity_updated_at?: string | null
-          clarity_vote_points?: number
+          suggestion_api_key_encrypted?: string | null
+          suggestion_deployment?: string | null
+          suggestion_endpoint?: string | null
+          suggestion_rules?: string[] | null
+          suggestion_updated_at?: string | null
+          suggestion_vote_points?: number
           created_at?: string
           created_by?: string | null
           current_onboarding_step?: string | null
@@ -985,7 +985,7 @@ export type Database = {
       field_type: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
       invitation_status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"
       point_event_type:
-        | "CLARITY_VOTE"
+        | "SUGGESTION_VOTE"
         | "SUGGESTION_APPROVED"
         | "FIRST_APPROVAL"
       sync_status: "RUNNING" | "SUCCESS" | "FAILED"
@@ -1132,7 +1132,7 @@ export const Constants = {
       field_type: ["TITLE", "DESCRIPTION", "ACCEPTANCE_CRITERIA"],
       invitation_status: ["PENDING", "ACCEPTED", "EXPIRED", "CANCELLED"],
       point_event_type: [
-        "CLARITY_VOTE",
+        "SUGGESTION_VOTE",
         "SUGGESTION_APPROVED",
         "FIRST_APPROVAL",
       ],

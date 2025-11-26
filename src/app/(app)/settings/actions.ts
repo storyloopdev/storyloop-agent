@@ -121,7 +121,7 @@ export const updateConnection = adminAction
       project: data.project,
       hasPatToken: !!data.patToken,
       hasMetadataFields: data.metadataFields?.length || 0,
-      hasClarityEndpoint: !!data.clarityEndpoint,
+      hasSuggestionEndpoint: !!data.suggestionEndpoint,
     })
 
     const config = await setupService.getConfiguration(ctx.workspaceId)
@@ -179,11 +179,11 @@ export const updateConnection = adminAction
       project: input.project,
       patToken: input.patToken,
       metadataFields,
-      clarityEndpoint: input.clarityEndpoint ?? null,
-      clarityDeployment: input.clarityDeployment ?? null,
-      clarityApiKey: input.clarityApiKey,
-      clarityRules: input.clarityRules,
-      clarityEnabled: input.clarityEnabled,
+      suggestionEndpoint: input.suggestionEndpoint ?? null,
+      suggestionDeployment: input.suggestionDeployment ?? null,
+      suggestionApiKey: input.suggestionApiKey,
+      suggestionRules: input.suggestionRules,
+      suggestionEnabled: input.suggestionEnabled,
     })
 
     // Mark setup complete after successful configuration

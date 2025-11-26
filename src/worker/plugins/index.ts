@@ -4,5 +4,5 @@
  * Each plugin implements a specific job type handler.
  */
 
-export * from './clarity-suggestion'
-export * from './ado-sync'
+export * from './suggestion'
+export * from './fetcher'

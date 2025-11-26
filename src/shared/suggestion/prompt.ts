@@ -1,6 +1,6 @@
-import type { ClarityRule } from './rules'
+import type { SuggestionRule } from './rules'
 
-export const CLARITY_SYSTEM_PROMPT = `
+export const SUGGESTION_SYSTEM_PROMPT = `
 You are evaluating the clarity and readiness of a single work item (user story/requirement).
 Judge the Title, Description, and Acceptance Criteria against:
 1) INVEST
@@ -27,11 +27,11 @@ ACTIVE RULES:
 {{activeRules}}
 `.trim()
 
-export function buildClarityUserMessage(
+export function buildSuggestionUserMessage(
   title: string,
   description: string,
   acceptanceCriteria: string[],
-  activeRuleDetails: ClarityRule[],
+  activeRuleDetails: SuggestionRule[],
 ): string {
   const safeTitle = title?.trim() || '(no title provided)'
   const safeDescription = description?.trim() || '(no description provided)'
@@ -54,14 +54,14 @@ export function buildClarityUserMessage(
     .replace('{{activeRules}}', formattedRules)
 }
 
-export const CLARITY_RESPONSE_SCHEMA = {
-  name: 'ClarityScoreResponse',
+export const SUGGESTION_RESPONSE_SCHEMA = {
+  name: 'SuggestionScoreResponse',
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['clarityScore', 'breakdown', 'violations', 'rationale', 'suggestedImprovements'],
+    required: ['suggestionScore', 'breakdown', 'violations', 'rationale', 'suggestedImprovements'],
     properties: {
-      clarityScore: {
+      suggestionScore: {
         description: 'Overall score from 0-100',
         type: 'integer',
         minimum: 0,

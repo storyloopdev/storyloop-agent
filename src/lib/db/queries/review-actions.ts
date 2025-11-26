@@ -1,6 +1,6 @@
 import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
-import type { ClarityReport } from '@shared/types'
+import type { SuggestionReport } from '@shared/types'
 
 type ReviewAction = Database['public']['Tables']['review_actions']['Row']
 type ReviewActionInsert = Database['public']['Tables']['review_actions']['Insert']
@@ -15,8 +15,8 @@ export async function createReviewAction(
     candidateId: string
     reviewerId: string | null
     resolution: ReviewActionResolution
-    clarityScore?: number
-    clarityReport?: ClarityReport | null
+    suggestionScore?: number
+    suggestionReport?: SuggestionReport | null
   },
   workspaceId: string
 ): Promise<ReviewAction> {
@@ -28,8 +28,8 @@ export async function createReviewAction(
       candidate_id: data.candidateId,
       reviewer_id: data.reviewerId,
       resolution: data.resolution,
-      clarity_score: data.clarityScore,
-      clarity_report: data.clarityReport as unknown as Json,
+      suggestion_score: data.suggestionScore,
+      suggestion_report: data.suggestionReport as unknown as Json,
       workspace_id: workspaceId,
     })
     .select()
@@ -139,13 +139,13 @@ export async function getReviewActionStats(workspaceId: string): Promise<{
   yesCount: number
   noCount: number
   total: number
-  averageClarityScore: number | null
+  averageSuggestionScore: number | null
 }> {
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('review_actions')
-    .select('resolution, clarity_score')
+    .select('resolution, suggestion_score')
     .eq('workspace_id', workspaceId)
 
   if (error) {
@@ -154,8 +154,8 @@ export async function getReviewActionStats(workspaceId: string): Promise<{
 
   const yesCount = data.filter((a) => a.resolution === 'YES').length
   const noCount = data.filter((a) => a.resolution === 'NO').length
-  const scores = data.filter((a) => a.clarity_score !== null).map((a) => a.clarity_score!)
-  const averageClarityScore = scores.length > 0
+  const scores = data.filter((a) => a.suggestion_score !== null).map((a) => a.suggestion_score!)
+  const averageSuggestionScore = scores.length > 0
     ? scores.reduce((sum, score) => sum + score, 0) / scores.length
     : null
 
@@ -163,6 +163,6 @@ export async function getReviewActionStats(workspaceId: string): Promise<{
     yesCount,
     noCount,
     total: data.length,
-    averageClarityScore,
+    averageSuggestionScore,
   }
 }

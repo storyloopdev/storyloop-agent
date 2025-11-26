@@ -3,8 +3,8 @@ import { ConsoleLogger } from './observability/console-logger'
 import { ExponentialBackoffRetry } from './strategies/exponential-backoff-retry'
 import { OpenAIRateLimiter } from './rate-limiting/openai-rate-limiter'
 import { NoOpRateLimiter } from './rate-limiting/no-op-rate-limiter'
-import { ClaritySuggestionPlugin } from './plugins/clarity-suggestion'
-import { AdoSyncPlugin } from './plugins/ado-sync'
+import { SuggestionPlugin } from './plugins/suggestion'
+import { FetcherPlugin } from './plugins/fetcher'
 import { JobClaimer } from './core/job-claimer'
 import { JobExecutor } from './core/job-executor'
 import { PollingEngine } from './core/polling-engine'
@@ -64,21 +64,21 @@ export class WorkerContainer {
     const noopRateLimiter = new NoOpRateLimiter()
 
     // Register Plugins
-    const clarityPlugin = new ClaritySuggestionPlugin(
+    const suggestionPlugin = new SuggestionPlugin(
       this.openaiRateLimiter,
       retryStrategy,
       3, // max concurrency
       300_000 // 5 min timeout
     )
 
-    const adoSyncPlugin = new AdoSyncPlugin(
+    const fetcherPlugin = new FetcherPlugin(
       retryStrategy,
       1, // max concurrency (one at a time)
       600_000 // 10 min timeout
     )
 
-    await this.pluginRegistry.register(clarityPlugin)
-    await this.pluginRegistry.register(adoSyncPlugin)
+    await this.pluginRegistry.register(suggestionPlugin)
+    await this.pluginRegistry.register(fetcherPlugin)
 
     // Core Components
     const jobClaimer = new JobClaimer(

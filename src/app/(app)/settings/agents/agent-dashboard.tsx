@@ -251,11 +251,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
             </TabsContent>
 
             <TabsContent value="actions" className="mt-0">
-              <ActionsTab
-                workspaceId={initialData.agent?.workspace_id}
-                agentEnabled={initialData.agent?.enabled || false}
-                agentStatus={initialData.status}
-              />
+              <ActionsTab workspaceId={initialData.agent?.workspace_id} />
             </TabsContent>
 
             <TabsContent value="logs" className="mt-0">

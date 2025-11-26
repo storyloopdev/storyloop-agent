@@ -15,8 +15,8 @@ import { VoteInteraction } from './vote-interaction'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
-  title: 'adno · Clarity review',
-  description: 'Review and reinforce clarity of Azure DevOps work items',
+  title: 'adno · Review',
+  description: 'Review and validate Azure DevOps work items',
 }
 
 export const revalidate = 0
@@ -32,9 +32,9 @@ export default async function ReviewPage() {
     throw new Error('No workspace context')
   }
 
-  const [candidate, clarityEnabled, configuration] = await Promise.all([
+  const [candidate, suggestionEnabled, configuration] = await Promise.all([
     getNextCandidate(workspaceId),
-    setupService.hasClarityConfiguration(workspaceId),
+    setupService.hasSuggestionConfiguration(workspaceId),
     setupService.getConfiguration(workspaceId),
   ])
 
@@ -49,7 +49,7 @@ export default async function ReviewPage() {
         <Suspense fallback={<ReviewLoading />}>
           <ReviewBody
             candidate={candidate}
-            clarityEnabled={clarityEnabled}
+            suggestionEnabled={suggestionEnabled}
             metadataFields={metadataFields}
             approvalThreshold={3}
           />
@@ -61,12 +61,12 @@ export default async function ReviewPage() {
 
 function ReviewBody({
   candidate,
-  clarityEnabled,
+  suggestionEnabled,
   metadataFields,
   approvalThreshold,
 }: {
   candidate: ReviewCandidate | null
-  clarityEnabled: boolean
+  suggestionEnabled: boolean
   metadataFields: MetadataFieldId[]
   approvalThreshold: number
 }) {
@@ -90,14 +90,14 @@ function ReviewBody({
   return (
     <ReviewLayout
       candidate={candidate}
-      clarityEnabled={clarityEnabled}
+      suggestionEnabled={suggestionEnabled}
       metadataFields={metadataFields}
       approvalThreshold={approvalThreshold}
     >
       <VoteInteraction
         key={candidate.id}
         candidate={candidate}
-        clarityEnabled={clarityEnabled}
+        suggestionEnabled={suggestionEnabled}
       />
     </ReviewLayout>
   )

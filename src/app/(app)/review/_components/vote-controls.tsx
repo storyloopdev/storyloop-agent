@@ -9,10 +9,10 @@ interface VoteControlsProps {
   isPending: boolean
   errorMessage: string | null
   onVote: (resolution: VoteResolution) => void
-  clarityEnabled?: boolean
-  clarityReady?: boolean
-  isClarityScoring?: boolean
-  clarityError?: string | null
+  suggestionEnabled?: boolean
+  suggestionReady?: boolean
+  isSuggestionScoring?: boolean
+  suggestionError?: string | null
 }
 
 export default function VoteControls({
@@ -20,15 +20,15 @@ export default function VoteControls({
   isPending,
   errorMessage,
   onVote,
-  clarityEnabled = false,
-  clarityReady = false,
-  isClarityScoring = false,
-  clarityError = null,
+  suggestionEnabled = false,
+  suggestionReady = false,
+  isSuggestionScoring = false,
+  suggestionError = null,
 }: VoteControlsProps) {
   const fieldLabel = candidate.field.toLowerCase().replace(/_/g, ' ')
-  const clarityBlocking =
-    clarityEnabled && !clarityError && (!clarityReady || isClarityScoring)
-  const disabled = isPending || clarityBlocking
+  const suggestionBlocking =
+    suggestionEnabled && !suggestionError && (!suggestionReady || isSuggestionScoring)
+  const disabled = isPending || suggestionBlocking
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -69,15 +69,15 @@ export default function VoteControls({
         </Button>
       </div>
 
-      {clarityBlocking && (
+      {suggestionBlocking && (
         <p className="text-sm text-zinc-500 dark:text-zinc-400" role="status">
-          Waiting for the clarity score before you decide…
+          Waiting for the suggestion score before you decide…
         </p>
       )}
 
-      {clarityError && (
+      {suggestionError && (
         <p className="text-sm text-amber-600 dark:text-amber-400" role="status">
-          {clarityError}
+          {suggestionError}
         </p>
       )}
 

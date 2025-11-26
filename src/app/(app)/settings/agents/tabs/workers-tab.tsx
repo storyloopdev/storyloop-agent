@@ -3,40 +3,12 @@
 import { useState, useTransition } from 'react'
 import { WorkerCard } from '../components/worker-card'
 import { updateWorkerSettingsAction } from '../actions'
-import type { WorkerSettings } from '@/lib/db/types/agent.types'
+import { ALL_WORKERS, type WorkerSettings } from '@/lib/db/types/agent.types'
 
 interface WorkersTabProps {
   workspaceId: string
   workerSettings: WorkerSettings
 }
-
-const WORKERS = [
-  {
-    type: 'fetcher' as const,
-    name: 'Fetcher',
-    description: 'Pull new work items from Azure DevOps',
-  },
-  {
-    type: 'suggestion' as const,
-    name: 'Suggestions',
-    description: 'Generate improvement suggestions',
-  },
-  {
-    type: 'apply' as const,
-    name: 'Apply',
-    description: 'Apply approved suggestions to work items',
-  },
-  {
-    type: 'logger' as const,
-    name: 'Logger',
-    description: 'Transfer agent logs to the server',
-  },
-  {
-    type: 'maintain' as const,
-    name: 'Maintain',
-    description: 'Clean up old log files',
-  },
-]
 
 export function WorkersTab({ workspaceId, workerSettings: initialSettings }: WorkersTabProps) {
   const [settings, setSettings] = useState<WorkerSettings>(initialSettings)
@@ -114,12 +86,13 @@ export function WorkersTab({ workspaceId, workerSettings: initialSettings }: Wor
 
   return (
     <div className="space-y-2">
-      {WORKERS.map((worker) => (
+      {ALL_WORKERS.map((worker) => (
         <WorkerCard
           key={worker.type}
           type={worker.type}
           name={worker.name}
           description={worker.description}
+          workerType={worker.executionType}
           settings={settings[worker.type]}
           isLoading={loadingWorker === worker.type}
           onToggle={(enabled) => handleWorkerToggle(worker.type, enabled)}

@@ -8,15 +8,15 @@ export type CandidateKind = 'ADO_WORK_ITEM' | 'AI_SUGGESTION' | 'APPROVED_SUGGES
 
 export type CandidateContext = Partial<Record<MetadataFieldId, string>>
 
-export interface ClarityBreakdown {
+export interface SuggestionBreakdown {
   title: number
   description: number
   acceptanceCriteria: number
 }
 
-export interface ClarityReport {
-  clarityScore: number
-  breakdown: ClarityBreakdown
+export interface SuggestionReport {
+  suggestionScore: number
+  breakdown: SuggestionBreakdown
   violations: string[]
   rationale: string
   suggestedImprovements: {
@@ -35,10 +35,10 @@ export interface Candidate {
   description: string | null
   acceptanceCriteria: string | null
   context?: CandidateContext
-  clarityScore?: number
-  clarityHash?: string | null
-  clarityReport?: ClarityReport | null
-  clarityUpdatedAt?: string | null
+  suggestionScore?: number
+  suggestionHash?: string | null
+  suggestionReport?: SuggestionReport | null
+  suggestionUpdatedAt?: string | null
   kind: CandidateKind
   sourceCandidateId?: string | null
   approvalCount?: number
@@ -50,8 +50,8 @@ export interface Candidate {
 
 export interface ReviewCandidate extends Candidate {
   activeFieldValue: string
-  clarityContentHash: string
-  clarityReady: boolean
+  suggestionContentHash: string
+  suggestionReady: boolean
 }
 
 export interface VotePayload {

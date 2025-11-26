@@ -28,9 +28,9 @@ import {
   getRecentTasks,
   retryFailedTasks,
   cancelPendingTasks,
-  createAdoSyncTask,
-  createClaritySuggestionTask,
-  createConsensusEvaluationTask,
+  createFetcherTask,
+  createSuggestionTask,
+  createApplyTask,
 } from '@/lib/db/queries/agent-tasks'
 
 import {
@@ -208,7 +208,7 @@ export class AgentManagementService {
 
     switch (taskType) {
       case 'fetcher':
-        task = await createAdoSyncTask(workspaceId, {
+        task = await createFetcherTask(workspaceId, {
           triggered_by: 'manual',
         })
         break
@@ -222,6 +222,18 @@ export class AgentManagementService {
         task = await createAgentTask(workspaceId, 'apply', {
           check_all: true,
           triggered_by: triggeredBy,
+        })
+        break
+
+      case 'logger':
+        task = await createAgentTask(workspaceId, 'logger', {
+          triggered_by: 'manual',
+        })
+        break
+
+      case 'maintain':
+        task = await createAgentTask(workspaceId, 'maintain', {
+          triggered_by: 'manual',
         })
         break
 
@@ -302,7 +314,7 @@ export class AgentManagementService {
       heartbeatIntervalMs?: number
       maxConcurrentTasks?: number
       maxFetcherTasksPerHour?: number
-      maxClarityRequestsPerHour?: number
+      maxSuggestionRequestsPerHour?: number
       maxOpenaiTokensPerHour?: number
       logLevel?: 'debug' | 'info' | 'warn' | 'error'
       logRetentionDays?: number
@@ -330,8 +342,8 @@ export class AgentManagementService {
       config.max_fetcher_tasks_per_hour = updates.maxFetcherTasksPerHour
     }
 
-    if (updates.maxClarityRequestsPerHour !== undefined) {
-      config.max_clarity_requests_per_hour = updates.maxClarityRequestsPerHour
+    if (updates.maxSuggestionRequestsPerHour !== undefined) {
+      config.max_suggestion_requests_per_hour = updates.maxSuggestionRequestsPerHour
     }
 
     if (updates.maxOpenaiTokensPerHour !== undefined) {

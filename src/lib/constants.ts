@@ -26,9 +26,9 @@ export const STALE_AGENT_THRESHOLD_MS = 5 * 60 * 1000 // 5 minutes
 // ============================================================================
 
 /**
- * Default points awarded per clarity vote
+ * Default points awarded per suggestion vote
  */
-export const DEFAULT_CLARITY_VOTE_POINTS = 1
+export const DEFAULT_SUGGESTION_VOTE_POINTS = 1
 
 /**
  * Default points awarded when a suggestion is approved

@@ -8,21 +8,21 @@ vi.mock('../crypto/encryption', () => ({
   decrypt: vi.fn((value: string) => value),
 }))
 
-import { clarityService } from './clarity.service'
+import { suggestionService } from './suggestion.service'
 import { getSettings } from '@/lib/db/queries/settings'
-import type { ClarityEvaluationOutcome } from './clarity.service'
+import type { SuggestionEvaluationOutcome } from './suggestion.service'
 
 const mockedGetSettings = getSettings as unknown as ReturnType<typeof vi.fn>
 
 const MOCK_CONFIG = {
-  clarityEndpoint: 'https://example.openai.azure.com',
-  clarityDeployment: 'gpt-4o-mini',
-  clarityApiKeyEncrypted: 'test-key',
-  clarityRules: ['USER_GOAL_FRAMING', 'NO_VAGUE_LANGUAGE'],
+  suggestionEndpoint: 'https://example.openai.azure.com',
+  suggestionDeployment: 'gpt-4o-mini',
+  suggestionApiKeyEncrypted: 'test-key',
+  suggestionRules: ['USER_GOAL_FRAMING', 'NO_VAGUE_LANGUAGE'],
 }
 
 const MOCK_RESPONSE = {
-  clarityScore: 82,
+  suggestionScore: 82,
   breakdown: {
     title: 80,
     description: 85,
@@ -69,18 +69,18 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-describe('clarityService.evaluate', () => {
-  it('returns disabled when clarity config is missing', async () => {
+describe('suggestionService.evaluate', () => {
+  it('returns disabled when suggestion config is missing', async () => {
     mockedGetSettings.mockResolvedValueOnce(null)
 
-    const result = await clarityService.evaluate({
+    const result = await suggestionService.evaluate({
       title: 'As a reviewer, I want guidance so I can approve work confidently.',
       description: '',
       acceptanceCriteria: '',
     })
 
     expect(result.status).toBe<'disabled'>('disabled')
-    expect((result as Extract<ClarityEvaluationOutcome, { status: 'disabled' }>).reason).toMatch(
+    expect((result as Extract<SuggestionEvaluationOutcome, { status: 'disabled' }>).reason).toMatch(
       /not configured/i,
     )
     expect(fetchMock).not.toHaveBeenCalled()
@@ -95,7 +95,7 @@ describe('clarityService.evaluate', () => {
       acceptanceCriteria: '- Given a backlog item\n- When the reviewer picks **No**\n- Then we flag it for refinement',
     }
 
-    const firstResult = await clarityService.evaluate(baseInput, { force: true })
+    const firstResult = await suggestionService.evaluate(baseInput, { force: true })
     expect(firstResult.status).toBe<'scored'>('scored')
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
@@ -106,7 +106,7 @@ describe('clarityService.evaluate', () => {
     expect(requestPayload.messages?.[1]?.content).toContain('ACCEPTANCE CRITERIA (bulleted):')
     expect(requestPayload.messages?.[1]?.content).toContain('- Given a backlog item')
 
-    const secondResult = await clarityService.evaluate({
+    const secondResult = await suggestionService.evaluate({
       ...baseInput,
       previousHash: firstResult.status === 'scored' ? firstResult.hash : undefined,
       previousReport: firstResult.status === 'scored' ? firstResult.report : undefined,

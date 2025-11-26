@@ -1,8 +1,8 @@
 import { createSupabaseAdminClient} from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
 import type { SuggestionTask } from '@shared/jobs/suggestion.service'
-import type { FetcherTask } from '@shared/jobs/ado-sync.service'
-import type { ConsensusTask } from '@shared/jobs/consensus.service'
+import type { FetcherTask } from '@shared/jobs/fetcher.service'
+import type { ApplyTask } from '@shared/jobs/apply.service'
 
 // Note: Using compatibility view for now, will update when migration is applied
 type WorkerTask = Database['public']['Tables']['background_jobs']['Row'] // Will become worker_tasks
@@ -19,7 +19,7 @@ export type WorkerTaskStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 export type TaskPayload =
   | { taskType: 'SUGGESTION'; payload: SuggestionTask }
   | { taskType: 'FETCHER'; payload: FetcherTask }
-  | { taskType: 'APPLY'; payload: ConsensusTask }
+  | { taskType: 'APPLY'; payload: ApplyTask }
   | { taskType: 'LOGGER'; payload: LoggerTask }
 
 /**
@@ -50,13 +50,13 @@ export async function enqueueTask(data: {
 }): Promise<WorkerTask>
 export async function enqueueTask(data: {
   taskType: 'APPLY'
-  payload: ConsensusTask
+  payload: ApplyTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<WorkerTask>
 export async function enqueueTask(data: {
   taskType: WorkerTaskType
-  payload: SuggestionTask | FetcherTask | ConsensusTask
+  payload: SuggestionTask | FetcherTask | ApplyTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<WorkerTask> {

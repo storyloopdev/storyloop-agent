@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateAgent } from '@/lib/db/queries/agent-keys'
 import { updateCandidate, findCandidateById } from '@/lib/db/queries/candidates'
-import type { SubmitClarityReportRequest } from '@/lib/db/types/agent.types'
+import type { SubmitSuggestionReportRequest } from '@/lib/db/types/agent.types'
 
 /**
- * POST /api/agent/clarity/report
- * Submit clarity evaluation report from agent
+ * POST /api/agent/suggestion/report
+ * Submit suggestion report from agent
  */
 export async function POST(request: NextRequest) {
   try {
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse request body
-    const body = await request.json() as SubmitClarityReportRequest
+    const body = await request.json() as SubmitSuggestionReportRequest
 
     if (!body.candidate_id || !body.report) {
       return NextResponse.json(
@@ -45,14 +45,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Update candidate with clarity report
+    // Update candidate with suggestion report
     await updateCandidate(
       body.candidate_id,
       {
-        clarity_score: body.report.clarity_score,
-        clarity_hash: body.hash,
-        clarity_report: body.report,
-        clarity_updated_at: new Date().toISOString(),
+        suggestion_score: body.report.suggestion_score,
+        suggestion_hash: body.hash,
+        suggestion_report: body.report,
+        suggestion_updated_at: new Date().toISOString(),
       },
       authResult.workspace_id
     )
@@ -73,10 +73,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Clarity report submitted successfully',
+      message: 'Suggestion report submitted successfully',
     })
   } catch (error) {
-    console.error('Clarity report submission error:', error)
+    console.error('Suggestion report submission error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

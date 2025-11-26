@@ -36,7 +36,7 @@ describe('handleJobError', () => {
   it('reschedules job with retry when attempts remain', async () => {
     const job: ClaimedJob = {
       id: 'job-1',
-      type: 'CLARITY_SUGGESTION' as BackgroundJobType,
+      type: 'SUGGESTION' as BackgroundJobType,
       payload: { candidateId: 'cand-1' },
       attempts: 1,
       maxAttempts: 3,
@@ -58,7 +58,7 @@ describe('handleJobError', () => {
   it('marks job failed when max attempts exceeded', async () => {
     const job: ClaimedJob = {
       id: 'job-final',
-      type: 'CLARITY_SUGGESTION' as BackgroundJobType,
+      type: 'SUGGESTION' as BackgroundJobType,
       payload: { candidateId: 'cand-1' },
       attempts: 3,
       maxAttempts: 3,

@@ -12,8 +12,8 @@ import {
 import {
   type FetcherTask,
   processFetcherTask,
-} from '@shared/jobs/ado-sync.service'
-import { processConsensusEvaluation, type ConsensusTask } from '@shared/jobs/consensus.service'
+} from '@shared/jobs/fetcher.service'
+import { processApply, type ApplyTask } from '@shared/jobs/apply.service'
 import {
   registerAgent as registerAgentQuery,
   markAgentOffline,
@@ -117,7 +117,7 @@ const baseLogger = createCompatibleLogger(structuredLogger)
 const taskHandlers = new Map<WorkerTaskType, TaskHandler>([
   ['SUGGESTION', createSuggestionHandler()],
   ['FETCHER', createFetcherHandler()],
-  ['APPLY', createConsensusHandler()],
+  ['APPLY', createApplyHandler()],
 ])
 
 /**
@@ -425,20 +425,20 @@ function createFetcherHandler(): TaskHandler {
   }
 }
 
-function createConsensusHandler(): TaskHandler {
+function createApplyHandler(): TaskHandler {
   return async (task, context) => {
-    const consensusTask = task.payload as ConsensusTask | null
-    if (!consensusTask || !consensusTask.candidateId) {
-      throw new Error('Missing ConsensusTask or candidateId')
+    const applyTask = task.payload as ApplyTask | null
+    if (!applyTask || !applyTask.candidateId) {
+      throw new Error('Missing ApplyTask or candidateId')
     }
 
-    const result = await processConsensusEvaluation(consensusTask)
+    const result = await processApply(applyTask)
 
     if (!result.success) {
-      throw new Error(result.error || 'Consensus evaluation failed')
+      throw new Error(result.error || 'Apply task failed')
     }
 
-    context.logger('info', 'Consensus handler result', {
+    context.logger('info', 'Apply handler result', {
       message: result.message,
     })
   }

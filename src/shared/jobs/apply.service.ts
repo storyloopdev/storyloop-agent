@@ -2,11 +2,11 @@ import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import { updateCandidate } from '@/lib/db/queries/candidates'
 import type { Database } from '@/lib/db/database.types'
 
-export interface ConsensusTask {
+export interface ApplyTask {
   candidateId: string
 }
 
-export interface ConsensusResult {
+export interface ApplyResult {
   success: boolean
   consensusReached?: boolean
   message?: string
@@ -14,13 +14,13 @@ export interface ConsensusResult {
 }
 
 /**
- * Process consensus evaluation for AI suggestions.
+ * Process apply task for AI suggestions.
  * When approval_count reaches approval_threshold, mark the candidate as approval_reached.
  * This service is called after each "yes" vote on an AI_SUGGESTION candidate.
  */
-export async function processConsensusEvaluation(
-  task: ConsensusTask,
-): Promise<ConsensusResult> {
+export async function processApply(
+  task: ApplyTask,
+): Promise<ApplyResult> {
   const { candidateId } = task
 
   if (!candidateId) {

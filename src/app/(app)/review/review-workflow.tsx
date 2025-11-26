@@ -2,7 +2,7 @@
  * ReviewWorkflow - Client Component
  *
  * Orchestrates the complete review workflow including vote handling,
- * keyboard shortcuts, and clarity scoring.
+ * keyboard shortcuts, and suggestion scoring.
  *
  * Must be client because:
  * - Uses useState for candidate state management
@@ -23,18 +23,18 @@ import { Card, CardContent } from '@/components/card'
 import type { ReviewCandidate } from '@shared/types'
 import type { MetadataFieldId } from '@shared/metadata'
 
-import { useVote, useReviewKeyboardShortcuts, useClarityScore } from '@/hooks'
+import { useVote, useReviewKeyboardShortcuts, useSuggestionScore } from '@/hooks'
 
 interface ReviewWorkflowProps {
   initialCandidate: ReviewCandidate
-  clarityEnabled: boolean
+  suggestionEnabled: boolean
   metadataFields: MetadataFieldId[]
   approvalThreshold: number
 }
 
 export default function ReviewWorkflow({
   initialCandidate,
-  clarityEnabled,
+  suggestionEnabled,
   metadataFields,
   approvalThreshold,
 }: ReviewWorkflowProps) {
@@ -70,14 +70,14 @@ export default function ReviewWorkflow({
     [candidate, isVoting, isPending, vote]
   )
 
-  // Clarity scoring
+  // Suggestion scoring
   const {
-    isScoring: isClarityScoring,
+    isScoring: isSuggestionScoring,
     isRescoring,
-    error: clarityError,
+    error: suggestionError,
     rescore: handleRescore,
-  } = useClarityScore(candidate, {
-    enabled: clarityEnabled,
+  } = useSuggestionScore(candidate, {
+    enabled: suggestionEnabled,
     onScoreUpdate: (updatedCandidate) => {
       setCandidate(updatedCandidate)
     },
@@ -111,12 +111,12 @@ export default function ReviewWorkflow({
               <FieldSection
                 candidate={candidate}
                 isLoadingNext={isVoting || isPending}
-                clarityEnabled={clarityEnabled}
-                onRescore={clarityEnabled ? handleRescore : undefined}
+                suggestionEnabled={suggestionEnabled}
+                onRescore={suggestionEnabled ? handleRescore : undefined}
                 isRescoring={isRescoring}
-                clarityReady={candidate.clarityReady}
-                clarityError={clarityError}
-                isClarityScoring={isClarityScoring}
+                suggestionReady={candidate.suggestionReady}
+                suggestionError={suggestionError}
+                isSuggestionScoring={isSuggestionScoring}
               />
 
               {candidate.kind === 'AI_SUGGESTION' && (
@@ -131,10 +131,10 @@ export default function ReviewWorkflow({
                 onVote={handleVote}
                 candidate={candidate}
                 errorMessage={voteError}
-                clarityEnabled={clarityEnabled}
-                clarityReady={candidate.clarityReady}
-                isClarityScoring={isClarityScoring}
-                clarityError={clarityError}
+                suggestionEnabled={suggestionEnabled}
+                suggestionReady={candidate.suggestionReady}
+                isSuggestionScoring={isSuggestionScoring}
+                suggestionError={suggestionError}
               />
             </div>
           </CardContent>

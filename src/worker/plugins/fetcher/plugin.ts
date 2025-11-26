@@ -13,22 +13,22 @@ import {
   processFetcherTask,
   type FetcherTask,
   type FetcherTaskResult,
-} from '@shared/jobs/ado-sync.service'
+} from '@shared/jobs/fetcher.service'
 
 /**
- * ADO Sync Plugin
+ * Fetcher Plugin
  *
  * Syncs work items from Azure DevOps to the local database.
  * Runs periodically or on-demand to keep work items up to date.
  */
-export class AdoSyncPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> {
-  readonly type = 'ADO_SYNC' as BackgroundJobType
-  readonly name = 'ado-sync'
+export class FetcherPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> {
+  readonly type = 'FETCHER' as BackgroundJobType
+  readonly name = 'fetcher'
   readonly version = '1.0.0'
 
   constructor(
     private readonly retryStrategy: RetryStrategy,
-    private readonly maxConcurrency: number = 1, // ADO sync is I/O bound, one at a time
+    private readonly maxConcurrency: number = 1, // Fetcher is I/O bound, one at a time
     private readonly timeoutMs: number = 600_000, // 10 minutes
   ) {}
 
@@ -36,15 +36,15 @@ export class AdoSyncPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> 
     payload: unknown,
     context: JobExecutionContext
   ): Promise<JobResult<FetcherTaskResult>> {
-    // Validate payload (ADO sync can run with empty payload)
+    // Validate payload (fetcher can run with empty payload)
     const adoPayload = this.validatePayload(payload)
 
-    // Adapt context logger to ADO sync logger format
+    // Adapt context logger to fetcher logger format
     const logger = (level: 'info' | 'warn' | 'error', message: string, meta?: Record<string, unknown>) => {
       context.logger[level](message, meta)
     }
 
-    // Execute ADO sync job
+    // Execute fetcher job
     try {
       const result: FetcherTaskResult = await processFetcherTask(adoPayload, {
         workerId: context.workerId,
@@ -65,7 +65,7 @@ export class AdoSyncPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> 
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error)
-      context.logger.error('ADO sync job failed with exception', { error: errorMessage })
+      context.logger.error('Fetcher job failed with exception', { error: errorMessage })
 
       return {
         status: 'failed',
@@ -80,7 +80,7 @@ export class AdoSyncPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> 
       maxConcurrency: this.maxConcurrency,
       timeoutMs: this.timeoutMs,
       retryStrategy: this.retryStrategy,
-      // No rate limiter needed for ADO sync
+      // No rate limiter needed for fetcher
       requiredCapabilities: ['ado-access'],
     }
   }
@@ -89,7 +89,7 @@ export class AdoSyncPlugin implements JobPlugin<FetcherTask, FetcherTaskResult> 
     // Could check ADO API connectivity here
     return {
       healthy: true,
-      message: 'ADO sync plugin ready',
+      message: 'Fetcher plugin ready',
     }
   }
 

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { mapCandidateToReview } from '@shared/feed'
-import { computeContentHash } from '@shared/services/clarity.service'
+import { computeContentHash } from '@shared/services/suggestion.service'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
 
@@ -23,10 +23,10 @@ function buildCandidate(overrides: Partial<Candidate> = {}): Candidate {
     kind: 'ADO_WORK_ITEM',
     approval_count: 0,
     approval_reached: false,
-    clarity_score: overrides.clarity_score ?? 75,
-    clarity_hash: overrides.clarity_hash ?? null,
-    clarity_report: overrides.clarity_report ?? null,
-    clarity_updated_at: null,
+    suggestion_score: overrides.suggestion_score ?? 75,
+    suggestion_hash: overrides.suggestion_hash ?? null,
+    suggestion_report: overrides.suggestion_report ?? null,
+    suggestion_updated_at: null,
     source_candidate_id: null,
     ado_work_item_id: null,
     created_at: new Date().toISOString(),
@@ -36,12 +36,12 @@ function buildCandidate(overrides: Partial<Candidate> = {}): Candidate {
 }
 
 describe('mapCandidateToReview', () => {
-  it('marks clarity as ready when the stored hash matches the current content', () => {
+  it('marks suggestion as ready when the stored hash matches the current content', () => {
     const candidate = buildCandidate()
     const hash = computeContentHash(candidate.title, candidate.description, candidate.acceptance_criteria)
-    candidate.clarity_hash = hash
-    candidate.clarity_report = {
-      clarityScore: 80,
+    candidate.suggestion_hash = hash
+    candidate.suggestion_report = {
+      suggestionScore: 80,
       breakdown: { title: 80, description: 80, acceptanceCriteria: 80 },
       violations: [],
       rationale: 'Looks good',
@@ -54,15 +54,15 @@ describe('mapCandidateToReview', () => {
 
     const reviewCandidate = mapCandidateToReview(candidate)
 
-    expect(reviewCandidate.clarityContentHash).toBe(hash)
-    expect(reviewCandidate.clarityReady).toBe(true)
+    expect(reviewCandidate.suggestionContentHash).toBe(hash)
+    expect(reviewCandidate.suggestionReady).toBe(true)
   })
 
-  it('flags clarity as not ready when the hash is missing or mismatched', () => {
+  it('flags suggestion as not ready when the hash is missing or mismatched', () => {
     const candidate = buildCandidate({
-      clarity_hash: 'different-hash',
-      clarity_report: {
-        clarityScore: 60,
+      suggestion_hash: 'different-hash',
+      suggestion_report: {
+        suggestionScore: 60,
         breakdown: { title: 60, description: 60, acceptanceCriteria: 60 },
         violations: ['INCONSISTENT'],
         rationale: 'Needs adjustments',
@@ -72,7 +72,7 @@ describe('mapCandidateToReview', () => {
 
     const reviewCandidate = mapCandidateToReview(candidate)
 
-    expect(reviewCandidate.clarityReady).toBe(false)
+    expect(reviewCandidate.suggestionReady).toBe(false)
   })
 })
 

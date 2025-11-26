@@ -27,6 +27,7 @@ interface WorkerCardProps<T extends WorkerType> {
   type: T
   name: string
   description: string
+  workerType: 'scheduled' | 'event'
   settings: WorkerSettingsMap[T]
   isLoading: boolean
   onToggle: (enabled: boolean) => void
@@ -37,6 +38,7 @@ export function WorkerCard<T extends WorkerType>({
   type,
   name,
   description,
+  workerType,
   settings,
   isLoading,
   onToggle,
@@ -55,7 +57,12 @@ export function WorkerCard<T extends WorkerType>({
       {/* Header row: Name + Description + Toggle */}
       <div className="flex items-center justify-between px-3 py-2.5">
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium">{name}</div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">{name}</span>
+            <span className="bg-muted text-muted-foreground text-xs px-1.5 py-0.5 rounded">
+              {workerType}
+            </span>
+          </div>
           <div className="text-sm text-muted-foreground">{description}</div>
         </div>
         <div className="ml-4 flex items-center flex-shrink-0">

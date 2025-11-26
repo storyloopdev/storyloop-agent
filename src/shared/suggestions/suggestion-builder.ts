@@ -1,14 +1,14 @@
 import { randomUUID } from 'crypto'
 
-import type { ClarityReport } from '../types'
+import type { SuggestionReport } from '../types'
 
 type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 /**
- * Build suggested fields based on clarity report
+ * Build suggested fields based on suggestion report
  */
-export function buildSuggestionFields(candidate: any, clarityReport: ClarityReport) {
-  const improvements = clarityReport.suggestedImprovements
+export function buildSuggestionFields(candidate: any, suggestionReport: SuggestionReport) {
+  const improvements = suggestionReport.suggestedImprovements
   const field = candidate.field as FieldType
 
   switch (field) {

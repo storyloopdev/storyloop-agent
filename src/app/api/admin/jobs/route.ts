@@ -7,7 +7,7 @@ import {
   findJobById,
   updateJobStatus,
 } from '@/lib/db/queries/background-jobs'
-import { processPendingClaritySuggestionJobs } from '@shared/jobs/manual-runner'
+import { processPendingSuggestionJobs } from '@shared/jobs/manual-runner'
 import { requireAdminApi } from '@/lib/auth/api-guards'
 
 /**
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
 
     if (action === 'process') {
       // Manually trigger job processing
-      await processPendingClaritySuggestionJobs()
+      await processPendingSuggestionJobs()
       return NextResponse.json({
         success: true,
         message: 'Job processing triggered',

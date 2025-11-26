@@ -1,7 +1,7 @@
 /**
  * useVote Hook
  *
- * Handles voting logic for clarity review interface.
+ * Handles voting logic for work item review interface.
  * Manages vote submission, error handling, and toast notifications.
  */
 

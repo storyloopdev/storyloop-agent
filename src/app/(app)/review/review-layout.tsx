@@ -15,7 +15,7 @@ import type { MetadataFieldId } from '@shared/metadata'
 
 interface ReviewLayoutProps {
   candidate: ReviewCandidate
-  clarityEnabled: boolean
+  suggestionEnabled: boolean
   metadataFields: MetadataFieldId[]
   approvalThreshold: number
   children: React.ReactNode // For the client-side vote controls
@@ -23,7 +23,7 @@ interface ReviewLayoutProps {
 
 export function ReviewLayout({
   candidate,
-  clarityEnabled,
+  suggestionEnabled,
   metadataFields,
   approvalThreshold,
   children,
@@ -37,10 +37,10 @@ export function ReviewLayout({
               <FieldSection
                 candidate={candidate}
                 isLoadingNext={false}
-                clarityEnabled={clarityEnabled}
-                clarityReady={candidate.clarityReady}
-                clarityError={null}
-                isClarityScoring={false}
+                suggestionEnabled={suggestionEnabled}
+                suggestionReady={candidate.suggestionReady}
+                suggestionError={null}
+                isSuggestionScoring={false}
               />
 
               {candidate.kind === 'AI_SUGGESTION' && (

@@ -137,7 +137,7 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold text-neutral-900">Configure Metadata</h1>
           <p className="text-sm text-neutral-600">
-            Choose which metadata fields reviewers will see during clarity checks. You can change this later in settings.
+            Choose which metadata fields reviewers will see during reviews. You can change this later in settings.
           </p>
         </div>
       </div>
@@ -184,7 +184,7 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
               )}
             </Button>
             <p className="text-center text-xs text-neutral-500">
-              Next: Clarity scoring (optional)
+              Next: AI Suggestions (optional)
             </p>
           </div>
         </div>

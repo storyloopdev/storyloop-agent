@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticateAgent } from '@/lib/db/queries/agent-keys'
 import { updateCandidate, findCandidateById } from '@/lib/db/queries/candidates'
 import { awardPoints } from '@/lib/db/queries/point-events'
-import type { SubmitConsensusResultRequest } from '@/lib/db/types/agent.types'
+import type { SubmitApplyResultRequest } from '@/lib/db/types/agent.types'
 
 /**
- * POST /api/agent/consensus/result
- * Submit consensus evaluation result from agent
+ * POST /api/agent/apply/result
+ * Submit apply result from agent
  */
 export async function POST(request: NextRequest) {
   try {
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse request body
-    const body = await request.json() as SubmitConsensusResultRequest
+    const body = await request.json() as SubmitApplyResultRequest
 
     if (!body.candidate_id) {
       return NextResponse.json(
@@ -89,10 +89,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Consensus result processed successfully',
+      message: 'Apply result processed successfully',
     })
   } catch (error) {
-    console.error('Consensus result error:', error)
+    console.error('Apply result error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

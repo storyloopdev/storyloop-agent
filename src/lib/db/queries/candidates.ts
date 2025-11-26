@@ -220,9 +220,9 @@ export async function listCandidatesByStatus(
 }
 
 /**
- * List candidates with low clarity scores (for suggestion jobs, workspace-scoped)
+ * List candidates with low suggestion scores (for suggestion jobs, workspace-scoped)
  */
-export async function listLowClarityCandidates(
+export async function listLowSuggestionScoreCandidates(
   workspaceId: string,
   threshold = 0.7,
   limit = 10
@@ -234,13 +234,13 @@ export async function listLowClarityCandidates(
     .select('*')
     .eq('status', 'NEEDS_REVISION')
     .eq('workspace_id', workspaceId)
-    .lt('clarity_score', threshold)
+    .lt('suggestion_score', threshold)
     .eq('kind', 'ADO_WORK_ITEM')
-    .order('clarity_score', { ascending: true })
+    .order('suggestion_score', { ascending: true })
     .limit(limit)
 
   if (error) {
-    throw new Error(`Failed to list low clarity candidates: ${error.message}`)
+    throw new Error(`Failed to list low suggestion score candidates: ${error.message}`)
   }
 
   return data

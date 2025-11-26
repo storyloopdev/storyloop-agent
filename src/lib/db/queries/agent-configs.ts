@@ -98,8 +98,8 @@ export async function getAgentConfigForApi(
       max_concurrent_tasks: 1,
       workers: DEFAULT_WORKER_SETTINGS,
       limits: {
-        max_ado_syncs_per_hour: 12,
-        max_clarity_requests_per_hour: 60,
+        max_fetcher_requests_per_hour: 12,
+        max_suggestion_requests_per_hour: 60,
         max_openai_tokens_per_hour: 100000,
       },
       version: 'v1',
@@ -115,8 +115,8 @@ export async function getAgentConfigForApi(
     max_concurrent_tasks: config.max_concurrent_tasks,
     workers,
     limits: {
-      max_ado_syncs_per_hour: config.max_ado_syncs_per_hour,
-      max_clarity_requests_per_hour: config.max_clarity_requests_per_hour,
+      max_fetcher_requests_per_hour: config.max_fetcher_requests_per_hour,
+      max_suggestion_requests_per_hour: config.max_suggestion_requests_per_hour,
       max_openai_tokens_per_hour: config.max_openai_tokens_per_hour,
     },
     version: config.config_version,
@@ -202,7 +202,7 @@ export async function updateRateLimits(
   workspaceId: string,
   limits: {
     max_fetcher_tasks_per_hour?: number
-    max_clarity_requests_per_hour?: number
+    max_suggestion_requests_per_hour?: number
     max_openai_tokens_per_hour?: number
   },
   userId: string

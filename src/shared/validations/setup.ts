@@ -1,11 +1,11 @@
 import { z } from 'zod'
 
 import { DEFAULT_METADATA_FIELDS, METADATA_FIELD_IDS } from '../metadata'
-import { CLARITY_RULE_IDS } from '../clarity/rules'
+import { SUGGESTION_RULE_IDS } from '../suggestion/rules'
 
 const MetadataFieldEnum = z.enum(METADATA_FIELD_IDS)
-const ClarityRuleEnum = z.enum(
-  CLARITY_RULE_IDS as [typeof CLARITY_RULE_IDS[number], ...typeof CLARITY_RULE_IDS[number][]],
+const SuggestionRuleEnum = z.enum(
+  SUGGESTION_RULE_IDS as [typeof SUGGESTION_RULE_IDS[number], ...typeof SUGGESTION_RULE_IDS[number][]],
 )
 
 type MetadataFieldEnumType = z.infer<typeof MetadataFieldEnum>
@@ -29,28 +29,28 @@ export const SetupConnectionSchema = z.object({
     .or(z.literal(''))
     .transform((value) => (value ? value : undefined)),
   metadataFields: z.array(MetadataFieldEnum).optional(),
-  clarityEndpoint: z
+  suggestionEndpoint: z
     .string()
     .url('Enter a valid Azure OpenAI endpoint URL (e.g., https://demo.openai.azure.com/)')
     .optional()
     .or(z.literal(''))
     .transform((value) => (value ? value : undefined)),
-  clarityDeployment: z
+  suggestionDeployment: z
     .string()
     .min(1, 'Deployment name is required when Azure OpenAI is configured')
     .max(100, 'Deployment name too long')
     .optional()
     .or(z.literal(''))
     .transform((value) => (value ? value : undefined)),
-  clarityApiKey: z
+  suggestionApiKey: z
     .string()
     .min(20, 'API key appears too short')
     .max(128, 'API key appears too long')
     .optional()
     .or(z.literal(''))
     .transform((value) => (value ? value : undefined)),
-  clarityRules: z.array(ClarityRuleEnum).optional(),
-  clarityEnabled: z.boolean().optional(),
+  suggestionRules: z.array(SuggestionRuleEnum).optional(),
+  suggestionEnabled: z.boolean().optional(),
 })
 
 /**
@@ -81,25 +81,25 @@ export const transformSetupConnectionInput = (
   project: string
   patToken?: string
   metadataFields: MetadataFieldEnumType[]
-  clarityEndpoint?: string
-  clarityDeployment?: string
-  clarityApiKey?: string
-  clarityRules?: typeof CLARITY_RULE_IDS[number][]
-  clarityEnabled?: boolean
+  suggestionEndpoint?: string
+  suggestionDeployment?: string
+  suggestionApiKey?: string
+  suggestionRules?: typeof SUGGESTION_RULE_IDS[number][]
+  suggestionEnabled?: boolean
 } => {
   const selected = input.metadataFields ?? DEFAULT_METADATA_FIELDS
   const unique = Array.from(new Set(selected))
-  const claritySelected = input.clarityRules ? Array.from(new Set(input.clarityRules)) : undefined
+  const suggestionSelected = input.suggestionRules ? Array.from(new Set(input.suggestionRules)) : undefined
   return {
     organization: input.organization,
     project: input.project,
     patToken: input.patToken,
     metadataFields: unique,
-    clarityEndpoint: input.clarityEndpoint,
-    clarityDeployment: input.clarityDeployment,
-    clarityApiKey: input.clarityApiKey,
-    clarityRules: claritySelected,
-    clarityEnabled: input.clarityEnabled,
+    suggestionEndpoint: input.suggestionEndpoint,
+    suggestionDeployment: input.suggestionDeployment,
+    suggestionApiKey: input.suggestionApiKey,
+    suggestionRules: suggestionSelected,
+    suggestionEnabled: input.suggestionEnabled,
   }
 }
 

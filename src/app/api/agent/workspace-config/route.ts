@@ -58,8 +58,8 @@ export async function GET(request: NextRequest) {
       ado_pat_token: null,
 
       // Azure OpenAI Configuration
-      azure_openai_endpoint: workspace.clarity_endpoint || null,
-      azure_openai_deployment: workspace.clarity_deployment || null,
+      azure_openai_endpoint: workspace.suggestion_endpoint || null,
+      azure_openai_deployment: workspace.suggestion_deployment || null,
       azure_openai_api_key: null,
       azure_openai_api_version: '2024-02-15-preview', // Default version
     }
@@ -75,9 +75,9 @@ export async function GET(request: NextRequest) {
     }
 
     // Decrypt Azure OpenAI API key if present
-    if (workspace.clarity_api_key_encrypted) {
+    if (workspace.suggestion_api_key_encrypted) {
       try {
-        response.azure_openai_api_key = decrypt(workspace.clarity_api_key_encrypted)
+        response.azure_openai_api_key = decrypt(workspace.suggestion_api_key_encrypted)
       } catch (error) {
         console.error('Failed to decrypt Azure OpenAI API key:', error)
         // Don't fail the whole request, just skip the key

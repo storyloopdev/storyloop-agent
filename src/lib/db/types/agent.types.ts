@@ -25,8 +25,8 @@ export interface AgentConfig {
   heartbeat_interval_ms: number  // How often agent sends health signals (30s/60s/2m)
   enabled_task_types: AgentTaskType[]
   max_concurrent_tasks: number
-  max_ado_syncs_per_hour: number
-  max_clarity_requests_per_hour: number
+  max_fetcher_requests_per_hour: number
+  max_suggestion_requests_per_hour: number
   max_openai_tokens_per_hour: number
   // Legacy logging configuration (kept for DB column compatibility)
   log_level: 'debug' | 'info' | 'warn' | 'error'
@@ -68,6 +68,54 @@ export type AgentTaskType =
   | 'apply'
   | 'logger'
   | 'maintain'
+
+// Worker Registry - single source of truth for worker metadata
+export type WorkerExecutionType = 'scheduled' | 'event'
+
+export interface WorkerDefinition {
+  type: AgentTaskType
+  name: string
+  description: string
+  executionType: WorkerExecutionType
+}
+
+export const WORKER_REGISTRY: Record<AgentTaskType, WorkerDefinition> = {
+  fetcher: {
+    type: 'fetcher',
+    name: 'Fetcher',
+    description: 'Pull new work items from Azure DevOps',
+    executionType: 'scheduled',
+  },
+  suggestion: {
+    type: 'suggestion',
+    name: 'Suggestions',
+    description: 'Generate improvement suggestions',
+    executionType: 'event',
+  },
+  apply: {
+    type: 'apply',
+    name: 'Apply',
+    description: 'Apply approved suggestions to work items',
+    executionType: 'event',
+  },
+  logger: {
+    type: 'logger',
+    name: 'Logger',
+    description: 'Transfer agent logs to the server',
+    executionType: 'scheduled',
+  },
+  maintain: {
+    type: 'maintain',
+    name: 'Maintain',
+    description: 'Clean up old log files',
+    executionType: 'scheduled',
+  },
+} as const
+
+// Derived worker lists for different use cases
+export const ALL_WORKERS = Object.values(WORKER_REGISTRY)
+export const SCHEDULED_WORKERS = ALL_WORKERS.filter(w => w.executionType === 'scheduled')
+export const EVENT_WORKERS = ALL_WORKERS.filter(w => w.executionType === 'event')
 
 export type AgentTaskStatus =
   | 'PENDING'
@@ -168,8 +216,8 @@ export interface GetAgentConfigResponse {
   max_concurrent_tasks: number
   workers: WorkerSettings
   limits: {
-    max_ado_syncs_per_hour: number
-    max_clarity_requests_per_hour: number
+    max_fetcher_requests_per_hour: number
+    max_suggestion_requests_per_hour: number
     max_openai_tokens_per_hour: number
   }
   version: string
@@ -239,7 +287,7 @@ export interface FailTaskRequest {
 
 // Task payloads for different task types
 
-export interface AdoSyncPayload {
+export interface FetcherPayload {
   sync_run_id?: string
   triggered_by?: 'manual' | 'scheduled' | 'admin'
 }
@@ -269,10 +317,10 @@ export interface UpsertCandidatesRequest {
   sync_run_id?: string
 }
 
-export interface SubmitClarityReportRequest {
+export interface SubmitSuggestionReportRequest {
   candidate_id: string
   report: {
-    clarity_score: number
+    suggestion_score: number
     issues: string[]
     suggested_improvements?: {
       title?: string
@@ -284,7 +332,7 @@ export interface SubmitClarityReportRequest {
   tokens_used: number
 }
 
-export interface SubmitConsensusResultRequest {
+export interface SubmitApplyResultRequest {
   candidate_id: string
   consensus_reached: boolean
   approval_count: number

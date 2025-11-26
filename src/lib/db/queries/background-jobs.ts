@@ -1,8 +1,8 @@
 import { createSupabaseAdminClient} from '@/lib/supabase/server'
 import type { Database, Json } from '../database.types'
 import type { SuggestionTask } from '@shared/jobs/suggestion.service'
-import type { FetcherTask } from '@shared/jobs/ado-sync.service'
-import type { ConsensusTask } from '@shared/jobs/consensus.service'
+import type { FetcherTask } from '@shared/jobs/fetcher.service'
+import type { ApplyTask } from '@shared/jobs/apply.service'
 
 type BackgroundJob = Database['public']['Tables']['background_jobs']['Row']
 type BackgroundJobInsert = Database['public']['Tables']['background_jobs']['Insert']
@@ -18,7 +18,7 @@ export type BackgroundJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 export type JobPayload =
   | { jobType: 'SUGGESTION'; payload: SuggestionTask }
   | { jobType: 'FETCHER'; payload: FetcherTask }
-  | { jobType: 'APPLY'; payload: ConsensusTask }
+  | { jobType: 'APPLY'; payload: ApplyTask }
 
 /**
  * Enqueue a new background job (workspace-scoped)
@@ -38,13 +38,13 @@ export async function enqueueJob(data: {
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
   jobType: 'APPLY'
-  payload: ConsensusTask
+  payload: ApplyTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob>
 export async function enqueueJob(data: {
   jobType: BackgroundJobType
-  payload: SuggestionTask | FetcherTask | ConsensusTask
+  payload: SuggestionTask | FetcherTask | ApplyTask
   maxAttempts?: number
   workspaceId: string
 }): Promise<BackgroundJob> {

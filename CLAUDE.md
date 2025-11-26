@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**adno** is a micro-validation tool for Azure DevOps backlogs. It presents work item fields (Title, Description, Acceptance Criteria) one at a time and asks users a binary clarity question: "Is this clear?" The product uses a swipe-style interface where users vote Yes/No, with "No" votes triggering silent refinement.
+**adno** is a micro-validation tool for Azure DevOps backlogs. It presents work item fields (Title, Description, Acceptance Criteria) one at a time for review. The product uses a swipe-style interface where users vote Yes/No, with "No" votes triggering silent refinement via AI suggestions.
 
 ## Technology Stack
 
@@ -88,7 +88,7 @@ The Next.js app uses two route groups to organize pages by authentication state:
    - `/auth/complete-profile` - Profile completion for OAuth users
 
 2. **`(app)`**: Authenticated routes with navigation shell
-   - `/review` - Main clarity review interface (swipe yes/no)
+   - `/review` - Main review interface (swipe yes/no)
    - `/settings` - Admin-only settings and manual sync trigger
 
 ### Route Protection and API Conventions
@@ -262,9 +262,9 @@ New users join workspaces via **token-based invitations**:
 All major resources are workspace-scoped:
 
 - **Candidates**: Work items synced from Azure DevOps belong to workspace
-- **Votes**: Clarity votes are scoped to workspace's candidates
+- **Votes**: Review votes are scoped to workspace's candidates
 - **Settings**: ADO configuration is per-workspace (`workspaces` table)
-- **Background Jobs**: Jobs are workspace-specific (e.g., ADO sync for workspace X)
+- **Background Jobs**: Jobs are workspace-specific (e.g., fetcher for workspace X)
 - **Sync Runs**: Sync history tracked per workspace
 - **Point Events**: Gamification points are per user per workspace
 
@@ -434,7 +434,7 @@ The database schema is defined in `supabase/migrations/`:
 - **workspaces**: Top-level tenant isolation boundary
   - `id` (uuid), `name`, `slug` (unique URL-friendly identifier)
   - `ado_organization`, `ado_project`, `encrypted_pat_token` (ADO config per workspace - note: `ado_organization` refers to Azure DevOps organization, not our app's workspace concept)
-  - `clarity_*` fields for AI scoring configuration
+  - `suggestion_*` fields for AI scoring configuration
   - `created_by` (references auth.users), `created_at`
 
 - **workspace_members**: User membership in workspaces
@@ -452,7 +452,7 @@ The database schema is defined in `supabase/migrations/`:
 #### Core Application Tables
 
 - **auth.users** (Supabase managed): Authentication with `email`, `user_metadata` containing `{role, name, username, current_workspace_id}`
-- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `clarity_score`, `is_suggestion`, `ado_work_item_id` (link to ADO), and **`workspace_id`** (foreign key to workspaces)
+- **candidates**: Work item with `title`, `description`, `acceptance_criteria`, `field` (which field is being reviewed), `status` (PENDING/ACCEPTED/NEEDS_REVISION), `suggestion_score`, `is_suggestion`, `ado_work_item_id` (link to ADO), and **`workspace_id`** (foreign key to workspaces)
 - **votes**: Records user decisions with `resolution` (YES/NO), `candidate_id` foreign key, `reviewer_id` (references auth.users), and **`workspace_id`**
 - **agents**: Background worker registration and health tracking
 - **background_jobs**: Job queue for async processing with **`workspace_id`** for workspace-specific jobs
@@ -548,7 +548,7 @@ src/lib/
 │       ├── background-jobs.ts      # Background job queries
 │       ├── point-events.ts         # Gamification queries
 │       ├── review-actions.ts       # Review action queries
-│       └── consensus.ts            # Consensus queries
+│       └── agent-configs.ts        # Agent configuration queries
 ├── types.ts                        # Shared TypeScript types and interfaces
 ├── a11y.ts                         # Keyboard binding registration helpers
 ├── format.ts                       # Markdown/text formatting utilities
@@ -637,7 +637,7 @@ The system follows a **multi-process architecture** with three separate services
 
 Workers are organized by **logical agent type**, not by container or process. Each agent type handles specific job categories:
 
-- **SUGGESTION** - Generates AI-powered suggestions for candidates with low clarity scores
+- **SUGGESTION** - Generates AI-powered suggestions for candidates with low suggestion scores
 - **FETCHER** - Synchronizes work items from Azure DevOps in the background
 - **APPLY** - Applies approved suggestions back to Azure DevOps
 
@@ -757,9 +757,9 @@ When an agent type is disabled via the admin UI:
   - `src/lib/db/queries/background-jobs.ts` - Job queue operations
 - **Services**:
   - `src/shared/services/agent-management.service.ts` - Admin operations (enable, disable, trigger, retry)
-  - `src/shared/jobs/ado-sync.service.ts` - Fetcher job handler
+  - `src/shared/jobs/fetcher.service.ts` - Fetcher job handler
   - `src/shared/jobs/suggestion.service.ts` - Suggestion job handler
-  - `src/shared/jobs/consensus.service.ts` - Apply job handler
+  - `src/shared/jobs/apply.service.ts` - Apply job handler
 - **Worker**:
   - `src/worker/job-worker.ts` - Main worker loop, handler registry, health check server
   - `src/worker/rate-limiter.ts` - OpenAI token bucket rate limiter
@@ -792,8 +792,8 @@ To add a new agent type:
    ```typescript
    const jobHandlers = new Map<BackgroundJobType, JobHandler>([
      ['SUGGESTION', createSuggestionHandler()],
-     ['FETCHER', createAdoSyncHandler()],
-     ['APPLY', createConsensusHandler()],
+     ['FETCHER', createFetcherHandler()],
+     ['APPLY', createApplyHandler()],
      ['MY_NEW_TYPE', createMyNewHandler()],  // Add here
    ])
    ```

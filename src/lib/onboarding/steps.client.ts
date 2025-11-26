@@ -13,7 +13,7 @@ import { ProfileStep } from '@/app/(onboarding)/onboarding/_components/steps/pro
 import { WorkspaceStep } from '@/app/(onboarding)/onboarding/_components/steps/workspace-step'
 import { ADOConnectionStep } from '@/app/(onboarding)/onboarding/_components/steps/ado-connection-step'
 import { MetadataStep } from '@/app/(onboarding)/onboarding/_components/steps/metadata-step'
-import { ClarityStep } from '@/app/(onboarding)/onboarding/_components/steps/clarity-step'
+import { SuggestionStep } from '@/app/(onboarding)/onboarding/_components/steps/suggestion-step'
 
 /**
  * Stub validation function
@@ -74,13 +74,13 @@ export function registerDefaultStepsClient(): void {
     layout: 'narrow',
   })
 
-  // Step 5: Clarity Configuration (narrow layout - optional)
+  // Step 5: Suggestion Configuration (narrow layout - optional)
   registerStep({
-    id: 'clarity',
-    title: 'Clarity Scoring',
-    description: 'Set up AI-powered clarity scoring',
+    id: 'suggestion',
+    title: 'AI Suggestions',
+    description: 'Set up AI-powered suggestion scoring',
     required: false,
-    component: ClarityStep,
+    component: SuggestionStep,
     validate: noValidation,
     dependencies: ['ado-connection'],
     skippable: true,

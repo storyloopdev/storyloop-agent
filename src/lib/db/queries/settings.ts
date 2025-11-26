@@ -20,12 +20,12 @@ export interface AdoConfiguration {
   patToken: string
   lastSync?: string
   itemCount?: number
-  clarity_endpoint?: string | null
-  clarity_deployment?: string | null
-  clarity_api_key_encrypted?: string | null
-  clarity_rules?: string[]
-  clarity_updated_at?: string | null
-  clarity_vote_points?: number
+  suggestion_endpoint?: string | null
+  suggestion_deployment?: string | null
+  suggestion_api_key_encrypted?: string | null
+  suggestion_rules?: string[]
+  suggestion_updated_at?: string | null
+  suggestion_vote_points?: number
   metadata_fields?: string[]
   pat_token_encrypted?: string
 }
@@ -73,12 +73,12 @@ export async function getAdoConfiguration(workspaceId: string): Promise<AdoConfi
     pat_token_encrypted: workspace.ado_pat_token_encrypted,
     lastSync: workspace.ado_last_sync_at || undefined,
     itemCount: workspace.ado_last_sync_item_count || undefined,
-    clarity_endpoint: workspace.clarity_endpoint,
-    clarity_deployment: workspace.clarity_deployment,
-    clarity_api_key_encrypted: workspace.clarity_api_key_encrypted,
-    clarity_rules: workspace.clarity_rules || [],
-    clarity_updated_at: workspace.clarity_updated_at || undefined,
-    clarity_vote_points: workspace.clarity_vote_points || 1,
+    suggestion_endpoint: workspace.suggestion_endpoint,
+    suggestion_deployment: workspace.suggestion_deployment,
+    suggestion_api_key_encrypted: workspace.suggestion_api_key_encrypted,
+    suggestion_rules: workspace.suggestion_rules || [],
+    suggestion_updated_at: workspace.suggestion_updated_at || undefined,
+    suggestion_vote_points: workspace.suggestion_vote_points || 1,
     metadata_fields: workspace.ado_metadata_fields || [],
   }
 }
@@ -109,13 +109,13 @@ export async function setAdoConfiguration(
   }
   if (config.lastSync !== undefined) updateData.ado_last_sync_at = config.lastSync
   if (config.itemCount !== undefined) updateData.ado_last_sync_item_count = config.itemCount
-  if (config.clarity_endpoint !== undefined) updateData.clarity_endpoint = config.clarity_endpoint
-  if (config.clarity_deployment !== undefined) updateData.clarity_deployment = config.clarity_deployment
-  if (config.clarity_api_key_encrypted !== undefined)
-    updateData.clarity_api_key_encrypted = config.clarity_api_key_encrypted
-  if (config.clarity_rules !== undefined) updateData.clarity_rules = config.clarity_rules
-  if (config.clarity_updated_at !== undefined) updateData.clarity_updated_at = config.clarity_updated_at
-  if (config.clarity_vote_points !== undefined) updateData.clarity_vote_points = config.clarity_vote_points
+  if (config.suggestion_endpoint !== undefined) updateData.suggestion_endpoint = config.suggestion_endpoint
+  if (config.suggestion_deployment !== undefined) updateData.suggestion_deployment = config.suggestion_deployment
+  if (config.suggestion_api_key_encrypted !== undefined)
+    updateData.suggestion_api_key_encrypted = config.suggestion_api_key_encrypted
+  if (config.suggestion_rules !== undefined) updateData.suggestion_rules = config.suggestion_rules
+  if (config.suggestion_updated_at !== undefined) updateData.suggestion_updated_at = config.suggestion_updated_at
+  if (config.suggestion_vote_points !== undefined) updateData.suggestion_vote_points = config.suggestion_vote_points
   if (config.metadata_fields !== undefined) updateData.ado_metadata_fields = config.metadata_fields
 
   const { error } = await supabase

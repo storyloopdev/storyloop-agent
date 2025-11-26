@@ -1,10 +1,10 @@
 ﻿import type { Database } from '@/lib/db/database.types'
 import { findCandidateById, getNextPendingCandidate } from '@/lib/db/queries/candidates'
-import { computeContentHash } from '@shared/services/clarity.service'
+import { computeContentHash } from '@shared/services/suggestion.service'
 import { fetchWorkItemById } from '@shared/ado/fetch-by-id'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { decrypt } from '@shared/crypto/encryption'
-import type { CandidateContext, ClarityReport, ReviewCandidate } from '@shared/types'
+import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@shared/types'
 import type { ADOConfig } from '@shared/ado-client'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
@@ -56,13 +56,13 @@ export async function mapCandidateToReview(candidate: Candidate, workspaceId: st
   }
 
   const field = candidate.field as Field
-  const clarityContentHash = computeContentHash(
+  const suggestionContentHash = computeContentHash(
     title,
     description,
     acceptanceCriteria,
   )
-  const clarityReport = (candidate.clarity_report as ClarityReport | null) ?? null
-  const clarityReady = Boolean(clarityReport) && candidate.clarity_hash === clarityContentHash
+  const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
+  const suggestionReady = Boolean(suggestionReport) && candidate.suggestion_hash === suggestionContentHash
 
   return {
     id: candidate.id,
@@ -72,10 +72,10 @@ export async function mapCandidateToReview(candidate: Candidate, workspaceId: st
     description,
     acceptanceCriteria,
     context,
-    clarityScore: candidate.clarity_score ?? undefined,
-    clarityHash: candidate.clarity_hash ?? undefined,
-    clarityReport: clarityReport ?? undefined,
-    clarityUpdatedAt: candidate.clarity_updated_at ?? undefined,
+    suggestionScore: candidate.suggestion_score ?? undefined,
+    suggestionHash: candidate.suggestion_hash ?? undefined,
+    suggestionReport: suggestionReport ?? undefined,
+    suggestionUpdatedAt: candidate.suggestion_updated_at ?? undefined,
     kind: candidate.kind,
     sourceCandidateId: candidate.source_candidate_id ?? undefined,
     approvalCount: candidate.approval_count ?? undefined,
@@ -85,8 +85,8 @@ export async function mapCandidateToReview(candidate: Candidate, workspaceId: st
         : field === 'ACCEPTANCE_CRITERIA'
           ? acceptanceCriteria
           : description,
-    clarityContentHash,
-    clarityReady,
+    suggestionContentHash,
+    suggestionReady,
   }
 }
 

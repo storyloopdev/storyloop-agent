@@ -1,22 +1,22 @@
 /**
- * useClarityScore Hook
+ * useSuggestionScore Hook
  *
- * Manages clarity scoring for candidates in the review interface.
+ * Manages suggestion scoring for candidates in the review interface.
  * Handles automatic scoring, rescoring, and error states.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import type { ReviewCandidate } from '@shared/types'
-import { ensureClarityScore, rescoreClarity } from '@/app/(app)/review/actions'
+import { ensureSuggestionScore, rescoreSuggestion } from '@/app/(app)/review/actions'
 
-export interface UseClarityScoreOptions {
+export interface UseSuggestionScoreOptions {
   enabled: boolean
   onScoreUpdate?: (candidate: ReviewCandidate) => void
   onError?: (error: string) => void
 }
 
-export interface UseClarityScoreReturn {
+export interface UseSuggestionScoreReturn {
   isScoring: boolean
   isRescoring: boolean
   error: string | null
@@ -25,32 +25,32 @@ export interface UseClarityScoreReturn {
 }
 
 /**
- * Custom hook for managing clarity score for a candidate
+ * Custom hook for managing suggestion score for a candidate
  *
  * @param candidate - The candidate to score
  * @param options - Configuration options
  *
  * @example
  * ```tsx
- * const { isScoring, rescore, error } = useClarityScore(candidate, {
- *   enabled: clarityEnabled,
+ * const { isScoring, rescore, error } = useSuggestionScore(candidate, {
+ *   enabled: suggestionEnabled,
  *   onScoreUpdate: (updated) => setCandidate(updated)
  * })
  * ```
  */
-export function useClarityScore(
+export function useSuggestionScore(
   candidate: ReviewCandidate | null,
-  options: UseClarityScoreOptions
-): UseClarityScoreReturn {
+  options: UseSuggestionScoreOptions
+): UseSuggestionScoreReturn {
   const { enabled, onScoreUpdate, onError } = options
   const [error, setError] = useState<string | null>(null)
-  const clarityRequestIds = useRef<Set<string>>(new Set())
+  const suggestionRequestIds = useRef<Set<string>>(new Set())
 
   // Rescore action
   const {
     execute: executeRescore,
     status: rescoreStatus,
-  } = useAction(rescoreClarity, {
+  } = useAction(rescoreSuggestion, {
     onSuccess: ({ data }) => {
       if (data?.candidate) {
         setError(null)
@@ -58,24 +58,24 @@ export function useClarityScore(
       }
     },
     onError: ({ error: actionError }) => {
-      const errorMsg = actionError.serverError || 'Unable to rescore clarity. Please try again.'
+      const errorMsg = actionError.serverError || 'Unable to rescore suggestion. Please try again.'
       setError(errorMsg)
       onError?.(errorMsg)
     },
   })
 
-  // Ensure clarity score action (automatic)
+  // Ensure suggestion score action (automatic)
   const {
-    execute: executeEnsureClarity,
+    execute: executeEnsureSuggestion,
     status: ensureStatus,
-  } = useAction(ensureClarityScore, {
+  } = useAction(ensureSuggestionScore, {
     onSuccess: ({ data, input }) => {
       if (data?.candidate) {
         onScoreUpdate?.(data.candidate)
       }
 
       if (data?.status === 'disabled') {
-        setError('Clarity scoring is not configured.')
+        setError('Suggestion scoring is not configured.')
       } else {
         setError(null)
       }
@@ -83,16 +83,16 @@ export function useClarityScore(
       // Remove from tracking set
       const candidateId = input?.candidateId ?? data?.candidate?.id
       if (candidateId) {
-        clarityRequestIds.current.delete(candidateId)
+        suggestionRequestIds.current.delete(candidateId)
       }
     },
     onError: ({ error: actionError, input }) => {
-      const errorMsg = actionError.serverError || 'Unable to score clarity. Please try again.'
+      const errorMsg = actionError.serverError || 'Unable to score suggestion. Please try again.'
       setError(errorMsg)
       onError?.(errorMsg)
 
       if (input?.candidateId) {
-        clarityRequestIds.current.delete(input.candidateId)
+        suggestionRequestIds.current.delete(input.candidateId)
       }
     },
   })
@@ -111,7 +111,7 @@ export function useClarityScore(
     setError(null)
   }, [])
 
-  // Automatic clarity scoring when candidate changes
+  // Automatic suggestion scoring when candidate changes
   useEffect(() => {
     const candidateId = candidate?.id
 
@@ -120,23 +120,23 @@ export function useClarityScore(
     }
 
     // Already scored
-    if (candidate?.clarityReady) {
-      clarityRequestIds.current.delete(candidateId)
+    if (candidate?.suggestionReady) {
+      suggestionRequestIds.current.delete(candidateId)
       return
     }
 
     // Already requesting or in progress
-    if (clarityRequestIds.current.has(candidateId) || ensureStatus === 'executing') {
+    if (suggestionRequestIds.current.has(candidateId) || ensureStatus === 'executing') {
       return
     }
 
-    // Request clarity score
-    clarityRequestIds.current.add(candidateId)
-    executeEnsureClarity({ candidateId })
-  }, [candidate?.id, candidate?.clarityReady, enabled, ensureStatus, executeEnsureClarity])
+    // Request suggestion score
+    suggestionRequestIds.current.add(candidateId)
+    executeEnsureSuggestion({ candidateId })
+  }, [candidate?.id, candidate?.suggestionReady, enabled, ensureStatus, executeEnsureSuggestion])
 
   const isRescoring = rescoreStatus === 'executing'
-  const isScoring = enabled && !!candidate && (!candidate.clarityReady || ensureStatus === 'executing' || isRescoring)
+  const isScoring = enabled && !!candidate && (!candidate.suggestionReady || ensureStatus === 'executing' || isRescoring)
 
   return {
     isScoring,

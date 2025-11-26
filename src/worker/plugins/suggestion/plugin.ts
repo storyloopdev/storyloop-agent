@@ -19,14 +19,14 @@ import {
 import { OpenAIRateLimiter } from '@/worker/rate-limiting'
 
 /**
- * Clarity Suggestion Plugin
+ * Suggestion Plugin
  *
- * Generates AI-powered suggestions for work items with low clarity scores.
+ * Generates AI-powered suggestions for work items with low suggestion scores.
  * Uses Azure OpenAI to improve title, description, and acceptance criteria.
  */
-export class ClaritySuggestionPlugin implements JobPlugin<SuggestionTask, { suggestionId: string }> {
-  readonly type = 'CLARITY_SUGGESTION' as BackgroundJobType
-  readonly name = 'clarity-suggestion'
+export class SuggestionPlugin implements JobPlugin<SuggestionTask, { suggestionId: string }> {
+  readonly type = 'SUGGESTION' as BackgroundJobType
+  readonly name = 'suggestion'
   readonly version = '1.0.0'
 
   constructor(
@@ -64,7 +64,7 @@ export class ClaritySuggestionPlugin implements JobPlugin<SuggestionTask, { sugg
       const result: SuggestionTaskResult = await processSuggestionTask(suggestionPayload, {
         logger,
         workerId: context.workerId,
-        generateClarityIfMissing: true,
+        generateSuggestionIfMissing: true,
         rateLimiter,
       })
 

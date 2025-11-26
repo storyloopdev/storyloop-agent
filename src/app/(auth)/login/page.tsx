@@ -20,7 +20,7 @@ export default async function LoginPage() {
         <div className="text-center space-y-2">
           <h1 className="text-5xl font-bold text-zinc-900">adno</h1>
           <p className="text-base text-zinc-600">
-            Multi-tenant clarity review platform
+            Work item micro-validation platform
           </p>
         </div>
 

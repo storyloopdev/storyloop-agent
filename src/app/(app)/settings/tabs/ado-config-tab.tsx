@@ -18,13 +18,13 @@ import {
   type MetadataFieldId,
   isMetadataFieldId,
 } from '@shared/metadata'
-import type { ClarityRule, ClarityRuleId } from '@shared/clarity/rules'
+import type { SuggestionRule, SuggestionRuleId } from '@shared/suggestion/rules'
 
 import { updateConnection, testConnection } from '../actions'
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
-  clarityRules: ClarityRule[]
+  suggestionRules: SuggestionRule[]
 }
 
 function arraysEqual(a: MetadataFieldId[], b: MetadataFieldId[]): boolean {
@@ -41,7 +41,7 @@ function stringArraysEqual(a: string[], b: string[]): boolean {
   return aSorted.every((value, index) => value === bSorted[index])
 }
 
-export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps) {
+export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabProps) {
   const initialMetadata = useMemo<MetadataFieldId[]>(() => {
     const configured = config?.metadata_fields?.filter(isMetadataFieldId)
     if (configured && configured.length > 0) {
@@ -50,19 +50,19 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
     return DEFAULT_METADATA_FIELDS
   }, [config?.metadata_fields])
 
-  const initialClaritySelection = useMemo<ClarityRuleId[]>(() => {
-    const validIds = new Set<ClarityRuleId>(clarityRules.map((rule) => rule.id))
-    const configured = config?.clarity_rules?.filter((rule): rule is ClarityRuleId =>
-      validIds.has(rule as ClarityRuleId),
+  const initialSuggestionSelection = useMemo<SuggestionRuleId[]>(() => {
+    const validIds = new Set<SuggestionRuleId>(suggestionRules.map((rule) => rule.id))
+    const configured = config?.suggestion_rules?.filter((rule): rule is SuggestionRuleId =>
+      validIds.has(rule as SuggestionRuleId),
     )
     if (configured && configured.length > 0) {
       return configured
     }
-    return clarityRules.filter((rule) => rule.defaultOn !== false).map((rule) => rule.id)
-  }, [clarityRules, config?.clarity_rules])
+    return suggestionRules.filter((rule) => rule.defaultOn !== false).map((rule) => rule.id)
+  }, [suggestionRules, config?.suggestion_rules])
 
-  const initialClarityEnabled = Boolean(
-    config?.clarity_endpoint && config?.clarity_deployment && config?.clarity_api_key_encrypted,
+  const initialSuggestionEnabled = Boolean(
+    config?.suggestion_endpoint && config?.suggestion_deployment && config?.suggestion_api_key_encrypted,
   )
 
   const [organization, setOrganization] = useState(config?.organization || '')
@@ -71,12 +71,12 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
   const [metadataFields, setMetadataFields] = useState<MetadataFieldId[]>(initialMetadata)
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
   const [metadataError, setMetadataError] = useState<string | null>(null)
-  const [clarityEnabled, setClarityEnabled] = useState(initialClarityEnabled)
-  const [clarityEndpoint, setClarityEndpoint] = useState(config?.clarity_endpoint ?? '')
-  const [clarityDeployment, setClarityDeployment] = useState(config?.clarity_deployment ?? '')
-  const [clarityApiKey, setClarityApiKey] = useState('')
-  const [selectedClarityRules, setSelectedClarityRules] = useState<ClarityRuleId[]>(initialClaritySelection)
-  const [clarityError, setClarityError] = useState<string | null>(null)
+  const [suggestionEnabled, setSuggestionEnabled] = useState(initialSuggestionEnabled)
+  const [suggestionEndpoint, setSuggestionEndpoint] = useState(config?.suggestion_endpoint ?? '')
+  const [suggestionDeployment, setSuggestionDeployment] = useState(config?.suggestion_deployment ?? '')
+  const [suggestionApiKey, setSuggestionApiKey] = useState('')
+  const [selectedSuggestionRules, setSelectedSuggestionRules] = useState<SuggestionRuleId[]>(initialSuggestionSelection)
+  const [suggestionError, setSuggestionError] = useState<string | null>(null)
 
   const organizationChanged = config ? organization !== config.organization : organization.length > 0
   const projectChanged = config ? project !== config.project : project.length > 0
@@ -114,15 +114,15 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
     )
   }
 
-  const handleClarityEnabledToggle = (checked: boolean) => {
-    setClarityEnabled(checked)
-    if (checked && selectedClarityRules.length === 0) {
-      setSelectedClarityRules(initialClaritySelection)
+  const handleSuggestionEnabledToggle = (checked: boolean) => {
+    setSuggestionEnabled(checked)
+    if (checked && selectedSuggestionRules.length === 0) {
+      setSelectedSuggestionRules(initialSuggestionSelection)
     }
   }
 
-  const handleClarityRuleToggle = (id: ClarityRuleId, checked: boolean) => {
-    setSelectedClarityRules((current) => {
+  const handleSuggestionRuleToggle = (id: SuggestionRuleId, checked: boolean) => {
+    setSelectedSuggestionRules((current) => {
       if (checked) {
         return current.includes(id) ? current : [...current, id]
       }
@@ -141,7 +141,7 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
 
   const handleSave = () => {
     setMetadataError(null)
-    setClarityError(null)
+    setSuggestionError(null)
 
     if (metadataFields.length === 0) {
       setMetadataError('Select at least one metadata field to display.')
@@ -158,17 +158,17 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
       return
     }
 
-    if (clarityEnabled) {
-      if (!clarityEndpoint || !clarityDeployment) {
-        setClarityError('Provide both the Azure OpenAI endpoint and deployment to enable clarity scoring.')
+    if (suggestionEnabled) {
+      if (!suggestionEndpoint || !suggestionDeployment) {
+        setSuggestionError('Provide both the Azure OpenAI endpoint and deployment to enable suggestion scoring.')
         return
       }
-      if (!config?.clarity_api_key_encrypted && !clarityApiKey) {
-        setClarityError('Enter your Azure OpenAI API key to enable clarity scoring.')
+      if (!config?.suggestion_api_key_encrypted && !suggestionApiKey) {
+        setSuggestionError('Enter your Azure OpenAI API key to enable suggestion scoring.')
         return
       }
-      if (selectedClarityRules.length === 0) {
-        setClarityError('Select at least one clarity rule to evaluate.')
+      if (selectedSuggestionRules.length === 0) {
+        setSuggestionError('Select at least one suggestion rule to evaluate.')
         return
       }
     }
@@ -178,30 +178,30 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
       project,
       patToken: patToken || undefined,
       metadataFields,
-      clarityEnabled,
-      clarityEndpoint: clarityEnabled ? clarityEndpoint : undefined,
-      clarityDeployment: clarityEnabled ? clarityDeployment : undefined,
-      clarityApiKey: clarityEnabled ? clarityApiKey || undefined : undefined,
-      clarityRules: clarityEnabled ? selectedClarityRules : [],
+      suggestionEnabled,
+      suggestionEndpoint: suggestionEnabled ? suggestionEndpoint : undefined,
+      suggestionDeployment: suggestionEnabled ? suggestionDeployment : undefined,
+      suggestionApiKey: suggestionEnabled ? suggestionApiKey || undefined : undefined,
+      suggestionRules: suggestionEnabled ? selectedSuggestionRules : [],
     })
   }
 
   const isLoading = status === 'executing'
   const isTesting = testStatus === 'executing'
-  const clarityFieldsChanged =
-    clarityEnabled !== initialClarityEnabled ||
-    (clarityEnabled &&
-      (clarityEndpoint !== (config?.clarity_endpoint ?? '') ||
-        clarityDeployment !== (config?.clarity_deployment ?? '') ||
-        clarityApiKey !== '' ||
-        !stringArraysEqual(selectedClarityRules, initialClaritySelection)))
+  const suggestionFieldsChanged =
+    suggestionEnabled !== initialSuggestionEnabled ||
+    (suggestionEnabled &&
+      (suggestionEndpoint !== (config?.suggestion_endpoint ?? '') ||
+        suggestionDeployment !== (config?.suggestion_deployment ?? '') ||
+        suggestionApiKey !== '' ||
+        !stringArraysEqual(selectedSuggestionRules, initialSuggestionSelection)))
 
   const hasChanges =
     organization !== (config?.organization || '') ||
     project !== (config?.project || '') ||
     patToken !== '' ||
     !arraysEqual(metadataFields, initialMetadata) ||
-    clarityFieldsChanged
+    suggestionFieldsChanged
 
   return (
     <div className="space-y-8">
@@ -317,63 +317,63 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
         <CardHeader className="space-y-2">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
-              <CardTitle>Clarity scoring</CardTitle>
-              <CardDescription>Manage Azure OpenAI credentials and the clarity rules used for scoring.</CardDescription>
+              <CardTitle>Suggestion scoring</CardTitle>
+              <CardDescription>Manage Azure OpenAI credentials and the suggestion rules used for scoring.</CardDescription>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm text-neutral-600">Enabled</span>
               <Switch
-                checked={clarityEnabled}
-                onCheckedChange={handleClarityEnabledToggle}
+                checked={suggestionEnabled}
+                onCheckedChange={handleSuggestionEnabledToggle}
                 disabled={isLoading}
-                aria-label="Toggle clarity scoring"
+                aria-label="Toggle suggestion scoring"
               />
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          {clarityEnabled ? (
+          {suggestionEnabled ? (
             <>
               <FormSection title="Azure OpenAI">
                 <div className="grid gap-4 md:grid-cols-2">
-                  <FieldBlock id="clarity-endpoint" label="Endpoint URL" required>
+                  <FieldBlock id="suggestion-endpoint" label="Endpoint URL" required>
                     <Input
-                      id="clarity-endpoint"
+                      id="suggestion-endpoint"
                       type="url"
-                      value={clarityEndpoint}
-                      onChange={(event) => setClarityEndpoint(event.target.value)}
+                      value={suggestionEndpoint}
+                      onChange={(event) => setSuggestionEndpoint(event.target.value)}
                       placeholder="https://your-resource.openai.azure.com/"
                       disabled={isLoading}
                     />
                   </FieldBlock>
-                  <FieldBlock id="clarity-deployment" label="Deployment name" required>
+                  <FieldBlock id="suggestion-deployment" label="Deployment name" required>
                     <Input
-                      id="clarity-deployment"
-                      value={clarityDeployment}
-                      onChange={(event) => setClarityDeployment(event.target.value)}
+                      id="suggestion-deployment"
+                      value={suggestionDeployment}
+                      onChange={(event) => setSuggestionDeployment(event.target.value)}
                       placeholder="gpt-4o-mini"
                       disabled={isLoading}
                     />
                   </FieldBlock>
                 </div>
                 <RevealableInput
-                  id="clarity-api-key"
+                  id="suggestion-api-key"
                   label="API key"
-                  value={clarityApiKey}
-                  onChange={(event) => setClarityApiKey(event.target.value)}
-                  placeholder={config?.clarity_api_key_encrypted ? 'Key stored - enter to replace' : '••••••••••'}
+                  value={suggestionApiKey}
+                  onChange={(event) => setSuggestionApiKey(event.target.value)}
+                  placeholder={config?.suggestion_api_key_encrypted ? 'Key stored - enter to replace' : '••••••••••'}
                   helpText="Stored encrypted at rest. Leave blank to keep the current key."
                   disabled={isLoading}
                 />
               </FormSection>
 
               <FormSection
-                title="Active clarity rules"
+                title="Active suggestion rules"
                 description="Turn rules on or off to reflect how your team defines a ready story."
               >
                 <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200 dark:divide-neutral-700 dark:border-neutral-700">
-                  {clarityRules.map((rule) => {
-                    const checked = selectedClarityRules.includes(rule.id)
+                  {suggestionRules.map((rule) => {
+                    const checked = selectedSuggestionRules.includes(rule.id)
                     return (
                       <li key={rule.id} className="flex items-start justify-between gap-4 bg-white px-4 py-3 dark:bg-neutral-900">
                         <div>
@@ -382,7 +382,7 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
                         </div>
                         <Switch
                           checked={checked}
-                          onCheckedChange={(value) => handleClarityRuleToggle(rule.id, value)}
+                          onCheckedChange={(value) => handleSuggestionRuleToggle(rule.id, value)}
                           disabled={isLoading}
                           aria-label={`Toggle ${rule.title}`}
                         />
@@ -394,11 +394,11 @@ export default function ADOConfigTab({ config, clarityRules }: ADOConfigTabProps
             </>
           ) : (
             <p className="text-sm text-neutral-500">
-              Clarity scoring is currently disabled. Flip the toggle to connect Azure OpenAI and run automated clarity checks.
+              Suggestion scoring is currently disabled. Flip the toggle to connect Azure OpenAI and run automated suggestion checks.
             </p>
           )}
 
-          {clarityError ? <p className="text-xs text-rose-600">{clarityError}</p> : null}
+          {suggestionError ? <p className="text-xs text-rose-600">{suggestionError}</p> : null}
         </CardContent>
       </Card>
     </div>

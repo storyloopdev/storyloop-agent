@@ -33,7 +33,7 @@ const formatAgentType = (type: AgentType): string => {
 const getAgentDescription = (type: AgentType): string => {
   switch (type) {
     case 'SUGGESTION':
-      return 'Analyzes work items with low clarity scores and generates improvements for titles, descriptions, and acceptance criteria.'
+      return 'Analyzes work items with low suggestion scores and generates improvements for titles, descriptions, and acceptance criteria.'
     case 'FETCHER':
       return 'Synchronizes work items from your Azure DevOps project to the local database, keeping your review queue up-to-date.'
     case 'APPLY':

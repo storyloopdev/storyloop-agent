@@ -9,10 +9,10 @@ import {
 } from '@/lib/db/queries/settings'
 import { DEFAULT_METADATA_FIELDS, isMetadataFieldId } from '../metadata'
 import {
-  DEFAULT_ACTIVE_CLARITY_RULE_IDS,
-  DEFAULT_CLARITY_RULES,
-  type ClarityRuleId,
-} from '../clarity/rules'
+  DEFAULT_ACTIVE_SUGGESTION_RULE_IDS,
+  DEFAULT_SUGGESTION_RULES,
+  type SuggestionRuleId,
+} from '../suggestion/rules'
 import type { Database } from '@/lib/db/database.types'
 
 type Workspace = Database['public']['Tables']['workspaces']['Row']
@@ -185,11 +185,11 @@ export class SetupService {
       team?: string
       patToken?: string
       metadataFields?: string[]
-      clarityEndpoint?: string | null
-      clarityDeployment?: string | null
-      clarityApiKey?: string
-      clarityRules?: ClarityRuleId[]
-      clarityEnabled?: boolean
+      suggestionEndpoint?: string | null
+      suggestionDeployment?: string | null
+      suggestionApiKey?: string
+      suggestionRules?: SuggestionRuleId[]
+      suggestionEnabled?: boolean
     }
   ): Promise<Workspace> {
     const existing = await getAdoConfiguration(workspaceId)
@@ -204,63 +204,63 @@ export class SetupService {
       : existing?.pat_token_encrypted
 
     const previouslyEnabled = Boolean(
-      existing?.clarity_endpoint && existing?.clarity_deployment && existing?.clarity_api_key_encrypted,
+      existing?.suggestion_endpoint && existing?.suggestion_deployment && existing?.suggestion_api_key_encrypted,
     )
-    const clarityEnabled = config.clarityEnabled ?? previouslyEnabled
+    const suggestionEnabled = config.suggestionEnabled ?? previouslyEnabled
 
-    const clarityEndpoint = clarityEnabled
-      ? config.clarityEndpoint ?? existing?.clarity_endpoint ?? null
+    const suggestionEndpoint = suggestionEnabled
+      ? config.suggestionEndpoint ?? existing?.suggestion_endpoint ?? null
       : null
-    const clarityDeployment = clarityEnabled
-      ? config.clarityDeployment ?? existing?.clarity_deployment ?? null
+    const suggestionDeployment = suggestionEnabled
+      ? config.suggestionDeployment ?? existing?.suggestion_deployment ?? null
       : null
 
-    const normalizedClarityRules = clarityEnabled
+    const normalizedSuggestionRules = suggestionEnabled
       ? Array.from(
           new Set(
-            (config.clarityRules && config.clarityRules.length > 0
-              ? config.clarityRules
-              : existing?.clarity_rules?.length
-                ? (existing.clarity_rules as unknown as ClarityRuleId[])
-                : DEFAULT_ACTIVE_CLARITY_RULE_IDS) as ClarityRuleId[],
+            (config.suggestionRules && config.suggestionRules.length > 0
+              ? config.suggestionRules
+              : existing?.suggestion_rules?.length
+                ? (existing.suggestion_rules as unknown as SuggestionRuleId[])
+                : DEFAULT_ACTIVE_SUGGESTION_RULE_IDS) as SuggestionRuleId[],
           ),
         )
       : []
 
-    const clarityApiKeyEncrypted = clarityEnabled
-      ? config.clarityApiKey
-        ? encrypt(config.clarityApiKey)
-        : existing?.clarity_api_key_encrypted ?? null
+    const suggestionApiKeyEncrypted = suggestionEnabled
+      ? config.suggestionApiKey
+        ? encrypt(config.suggestionApiKey)
+        : existing?.suggestion_api_key_encrypted ?? null
       : null
 
-    const existingClarityRules = (existing?.clarity_rules as unknown as ClarityRuleId[] | undefined) ?? []
-    const clarityRulesChanged = clarityEnabled
-      ? normalizedClarityRules.length !== existingClarityRules.length ||
-        normalizedClarityRules.some((rule) => !existingClarityRules.includes(rule))
-      : existingClarityRules.length > 0
-    const clarityEndpointChanged = clarityEnabled
-      ? clarityEndpoint !== existing?.clarity_endpoint
-      : Boolean(existing?.clarity_endpoint)
-    const clarityDeploymentChanged = clarityEnabled
-      ? clarityDeployment !== existing?.clarity_deployment
-      : Boolean(existing?.clarity_deployment)
-    const clarityApiKeyChanged = clarityEnabled ? Boolean(config.clarityApiKey) : Boolean(existing?.clarity_api_key_encrypted)
-    const clarityEnabledChanged = clarityEnabled !== previouslyEnabled
-    const clarityUpdatedAt =
-      clarityEnabledChanged ||
-      clarityEndpointChanged ||
-      clarityDeploymentChanged ||
-      clarityApiKeyChanged ||
-      clarityRulesChanged
+    const existingSuggestionRules = (existing?.suggestion_rules as unknown as SuggestionRuleId[] | undefined) ?? []
+    const suggestionRulesChanged = suggestionEnabled
+      ? normalizedSuggestionRules.length !== existingSuggestionRules.length ||
+        normalizedSuggestionRules.some((rule) => !existingSuggestionRules.includes(rule))
+      : existingSuggestionRules.length > 0
+    const suggestionEndpointChanged = suggestionEnabled
+      ? suggestionEndpoint !== existing?.suggestion_endpoint
+      : Boolean(existing?.suggestion_endpoint)
+    const suggestionDeploymentChanged = suggestionEnabled
+      ? suggestionDeployment !== existing?.suggestion_deployment
+      : Boolean(existing?.suggestion_deployment)
+    const suggestionApiKeyChanged = suggestionEnabled ? Boolean(config.suggestionApiKey) : Boolean(existing?.suggestion_api_key_encrypted)
+    const suggestionEnabledChanged = suggestionEnabled !== previouslyEnabled
+    const suggestionUpdatedAt =
+      suggestionEnabledChanged ||
+      suggestionEndpointChanged ||
+      suggestionDeploymentChanged ||
+      suggestionApiKeyChanged ||
+      suggestionRulesChanged
         ? new Date().toISOString()
-        : existing?.clarity_updated_at ?? null
+        : existing?.suggestion_updated_at ?? null
 
-    if (clarityEnabled) {
-      if (!clarityEndpoint || !clarityDeployment) {
-        throw new Error('Azure OpenAI endpoint and deployment are required for clarity scoring.')
+    if (suggestionEnabled) {
+      if (!suggestionEndpoint || !suggestionDeployment) {
+        throw new Error('Azure OpenAI endpoint and deployment are required for suggestion scoring.')
       }
-      if (!clarityApiKeyEncrypted) {
-        throw new Error('Azure OpenAI API key is required for clarity scoring.')
+      if (!suggestionApiKeyEncrypted) {
+        throw new Error('Azure OpenAI API key is required for suggestion scoring.')
       }
     }
 
@@ -274,11 +274,11 @@ export class SetupService {
       team: config.team,
       pat_token_encrypted: patTokenEncrypted,
       metadata_fields: selectedMetadata,
-      clarity_endpoint: clarityEndpoint,
-      clarity_deployment: clarityDeployment,
-      clarity_api_key_encrypted: clarityApiKeyEncrypted,
-      clarity_rules: normalizedClarityRules as unknown as string[],
-      clarity_updated_at: clarityUpdatedAt,
+      suggestion_endpoint: suggestionEndpoint,
+      suggestion_deployment: suggestionDeployment,
+      suggestion_api_key_encrypted: suggestionApiKeyEncrypted,
+      suggestion_rules: normalizedSuggestionRules as unknown as string[],
+      suggestion_updated_at: suggestionUpdatedAt,
     })
   }
 
@@ -308,20 +308,20 @@ export class SetupService {
     await clearConfigSetupComplete(workspaceId)
   }
 
-  getDefaultClarityRules() {
-    return DEFAULT_CLARITY_RULES
+  getDefaultSuggestionRules() {
+    return DEFAULT_SUGGESTION_RULES
   }
 
   /**
-   * Checks if clarity configuration exists for a workspace
+   * Checks if suggestion configuration exists for a workspace
    */
-  async hasClarityConfiguration(workspaceId: string): Promise<boolean> {
+  async hasSuggestionConfiguration(workspaceId: string): Promise<boolean> {
     const config = await getAdoConfiguration(workspaceId)
     if (!config) {
       return false
     }
 
-    return Boolean(config.clarity_endpoint && config.clarity_deployment && config.clarity_api_key_encrypted)
+    return Boolean(config.suggestion_endpoint && config.suggestion_deployment && config.suggestion_api_key_encrypted)
   }
 }
 

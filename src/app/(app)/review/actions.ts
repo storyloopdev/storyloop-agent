@@ -11,8 +11,8 @@ import { createVote } from '@/lib/db/queries/votes'
 import { awardPoints } from '@/lib/db/queries/point-events'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { VoteSchema } from '@shared/validations/review'
-import { clarityService } from '@shared/services/clarity.service'
-import type { ClarityReport } from '@shared/types'
+import { suggestionService } from '@shared/services/suggestion.service'
+import type { SuggestionReport } from '@shared/types'
 import type { Json } from '@/lib/db/database.types'
 
 type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
@@ -23,7 +23,7 @@ const VoteNoSchema = VoteSchema.omit({ resolution: true })
 const RescoreSchema = z.object({
   candidateId: z.string().min(1),
 })
-const EnsureClaritySchema = z.object({
+const EnsureSuggestionSchema = z.object({
   candidateId: z.string().min(1),
   force: z.boolean().optional(),
 })
@@ -44,7 +44,7 @@ export const voteYes = authActionWithWorkspace
       throw new Error('Field mismatch for candidate')
     }
 
-    const clarityReport = (candidate.clarity_report as ClarityReport | null) ?? null
+    const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
 
     // Create vote record
     await createVote({
@@ -57,18 +57,18 @@ export const voteYes = authActionWithWorkspace
       candidateId: payload.candidateId,
       reviewerId: ctx.userId,
       resolution: 'YES',
-      clarityScore: candidate.clarity_score ?? undefined,
-      clarityReport: clarityReport ?? undefined,
+      suggestionScore: candidate.suggestion_score ?? undefined,
+      suggestionReport: suggestionReport ?? undefined,
     }, ctx.workspaceId)
 
-    // Award clarity vote points
+    // Award suggestion vote points
     const settings = await getAdoConfiguration(ctx.workspaceId)
-    const clarityVotePoints = settings?.clarity_vote_points ?? 1
+    const suggestionVotePoints = settings?.suggestion_vote_points ?? 1
 
     const pointEvent = await awardPoints({
       userId: ctx.userId,
-      pointValue: clarityVotePoints,
-      eventType: 'CLARITY_VOTE',
+      pointValue: suggestionVotePoints,
+      eventType: 'SUGGESTION_VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'YES' },
     }, ctx.workspaceId)
@@ -99,7 +99,7 @@ export const voteYes = authActionWithWorkspace
 
     return {
       nextCandidate,
-      pointsAwarded: pointEvent ? clarityVotePoints : 0,
+      pointsAwarded: pointEvent ? suggestionVotePoints : 0,
     }
   })
 
@@ -119,7 +119,7 @@ export const voteNo = authActionWithWorkspace
       throw new Error('Field mismatch for candidate')
     }
 
-    const clarityReport = (candidate.clarity_report as ClarityReport | null) ?? null
+    const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
 
     // Create vote record
     await createVote({
@@ -137,23 +137,23 @@ export const voteNo = authActionWithWorkspace
       candidateId: payload.candidateId,
       reviewerId: ctx.userId,
       resolution: 'NO',
-      clarityScore: candidate.clarity_score ?? undefined,
-      clarityReport: clarityReport ?? undefined,
+      suggestionScore: candidate.suggestion_score ?? undefined,
+      suggestionReport: suggestionReport ?? undefined,
     }, ctx.workspaceId)
 
-    // Award clarity vote points
+    // Award suggestion vote points
     const settings = await getAdoConfiguration(ctx.workspaceId)
-    const clarityVotePoints = settings?.clarity_vote_points ?? 1
+    const suggestionVotePoints = settings?.suggestion_vote_points ?? 1
 
     const pointEvent = await awardPoints({
       userId: ctx.userId,
-      pointValue: clarityVotePoints,
-      eventType: 'CLARITY_VOTE',
+      pointValue: suggestionVotePoints,
+      eventType: 'SUGGESTION_VOTE',
       sourceCandidateId: payload.candidateId,
       metadata: { field: candidate.field, resolution: 'NO' },
     }, ctx.workspaceId)
 
-    if (clarityReport) {
+    if (suggestionReport) {
       // Enqueue background job for suggestion generation
       // Worker process will poll and process this job
       await enqueueJob({
@@ -171,12 +171,12 @@ export const voteNo = authActionWithWorkspace
 
     return {
       nextCandidate,
-      pointsAwarded: pointEvent ? clarityVotePoints : 0,
+      pointsAwarded: pointEvent ? suggestionVotePoints : 0,
     }
   })
 
-export const ensureClarityScore = authActionWithWorkspace
-  .schema(EnsureClaritySchema)
+export const ensureSuggestionScore = authActionWithWorkspace
+  .schema(EnsureSuggestionSchema)
   .action(async ({ parsedInput, ctx }) => {
     const candidate = await findCandidateById(parsedInput.candidateId, ctx.workspaceId)
     if (!candidate) {
@@ -184,7 +184,7 @@ export const ensureClarityScore = authActionWithWorkspace
     }
 
     try {
-      const evaluation = await clarityService.evaluate(
+      const evaluation = await suggestionService.evaluate(
         {
           candidateId: parsedInput.candidateId,
           workspaceId: ctx.workspaceId,
@@ -202,10 +202,10 @@ export const ensureClarityScore = authActionWithWorkspace
 
       if (evaluation.status === 'scored') {
         await updateCandidate(candidate.id, {
-          clarity_score: evaluation.report.clarityScore,
-          clarity_hash: evaluation.hash,
-          clarity_report: evaluation.report as unknown as Json,
-          clarity_updated_at: evaluation.completedAt.toISOString(),
+          suggestion_score: evaluation.report.suggestionScore,
+          suggestion_hash: evaluation.hash,
+          suggestion_report: evaluation.report as unknown as Json,
+          suggestion_updated_at: evaluation.completedAt.toISOString(),
         }, ctx.workspaceId)
       }
 
@@ -217,16 +217,16 @@ export const ensureClarityScore = authActionWithWorkspace
         }
       }
 
-      throw new Error('Clarity scoring did not return a result.')
+      throw new Error('Suggestion scoring did not return a result.')
     } catch (error) {
-      console.error(`Failed to evaluate clarity for candidate ${candidate.id}:`, error)
+      console.error(`Failed to evaluate suggestion for candidate ${candidate.id}:`, error)
       throw new Error(
-        error instanceof Error ? error.message : 'Unexpected error while scoring clarity.',
+        error instanceof Error ? error.message : 'Unexpected error while scoring suggestion.',
       )
     }
   })
 
-export const rescoreClarity = authActionWithWorkspace
+export const rescoreSuggestion = authActionWithWorkspace
   .schema(RescoreSchema)
   .action(async ({ parsedInput, ctx }) => {
     const candidate = await findCandidateById(parsedInput.candidateId, ctx.workspaceId)
@@ -235,7 +235,7 @@ export const rescoreClarity = authActionWithWorkspace
     }
 
     try {
-      const evaluation = await clarityService.evaluate(
+      const evaluation = await suggestionService.evaluate(
         {
           candidateId: parsedInput.candidateId,
           workspaceId: ctx.workspaceId,
@@ -244,18 +244,18 @@ export const rescoreClarity = authActionWithWorkspace
       )
 
       if (evaluation.status === 'disabled') {
-        throw new Error('Clarity scoring is not configured.')
+        throw new Error('Suggestion scoring is not configured.')
       }
 
       if (evaluation.status !== 'scored') {
-        throw new Error('Clarity scoring did not return a result.')
+        throw new Error('Suggestion scoring did not return a result.')
       }
 
       await updateCandidate(candidate.id, {
-        clarity_score: evaluation.report.clarityScore,
-        clarity_hash: evaluation.hash,
-        clarity_report: evaluation.report as unknown as Json,
-        clarity_updated_at: evaluation.completedAt.toISOString(),
+        suggestion_score: evaluation.report.suggestionScore,
+        suggestion_hash: evaluation.hash,
+        suggestion_report: evaluation.report as unknown as Json,
+        suggestion_updated_at: evaluation.completedAt.toISOString(),
       }, ctx.workspaceId)
 
       const refreshed = await getCandidateById(candidate.id, ctx.workspaceId)
@@ -264,9 +264,9 @@ export const rescoreClarity = authActionWithWorkspace
         candidate: refreshed,
       }
     } catch (error) {
-      console.error(`Failed to rescore clarity for candidate ${candidate.id}:`, error)
+      console.error(`Failed to rescore suggestion for candidate ${candidate.id}:`, error)
       throw new Error(
-        error instanceof Error ? error.message : 'Unexpected error while rescoring clarity.',
+        error instanceof Error ? error.message : 'Unexpected error while rescoring suggestion.',
       )
     }
   })

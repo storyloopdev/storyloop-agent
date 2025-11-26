@@ -8,24 +8,24 @@ import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { findCandidateById } from '@/lib/db/queries/candidates'
 import { fetchWorkItemById } from '../ado/fetch-by-id'
 import {
-  CLARITY_RULES_BY_ID,
-  DEFAULT_ACTIVE_CLARITY_RULE_IDS,
-  type ClarityRule,
-  type ClarityRuleId,
-} from '../clarity/rules'
+  SUGGESTION_RULES_BY_ID,
+  DEFAULT_ACTIVE_SUGGESTION_RULE_IDS,
+  type SuggestionRule,
+  type SuggestionRuleId,
+} from '../suggestion/rules'
 import {
-  CLARITY_SYSTEM_PROMPT,
-  CLARITY_RESPONSE_SCHEMA,
-  buildClarityUserMessage,
-} from '../clarity/prompt'
-import type { ClarityReport } from '../types'
+  SUGGESTION_SYSTEM_PROMPT,
+  SUGGESTION_RESPONSE_SCHEMA,
+  buildSuggestionUserMessage,
+} from '../suggestion/prompt'
+import type { SuggestionReport } from '../types'
 import type { ADOConfig } from '../ado-client'
 
 const DEFAULT_API_VERSION = sharedEnv.azureOpenAiApiVersion
 const DEFAULT_TIMEOUT_MS = 30000
 
-const ClarityResponseValidator = z.object({
-  clarityScore: z.coerce.number(),
+const SuggestionResponseValidator = z.object({
+  suggestionScore: z.coerce.number(),
   breakdown: z.object({
     title: z.coerce.number(),
     description: z.coerce.number(),
@@ -42,22 +42,22 @@ const ClarityResponseValidator = z.object({
     .default({}),
 })
 
-interface ClarityConfig {
+interface SuggestionConfig {
   endpoint: string
   deployment: string
   apiKey: string
-  rules: ClarityRule[]
+  rules: SuggestionRule[]
 }
 
-export interface ClarityEvaluationInput {
+export interface SuggestionEvaluationInput {
   candidateId: string
   workspaceId: string
 }
 
-export type ClarityEvaluationOutcome =
+export type SuggestionEvaluationOutcome =
   | { status: 'disabled'; reason: string }
-  | { status: 'skipped'; hash: string; report: ClarityReport | null }
-  | { status: 'scored'; hash: string; report: ClarityReport; raw: unknown; completedAt: Date }
+  | { status: 'skipped'; hash: string; report: SuggestionReport | null }
+  | { status: 'scored'; hash: string; report: SuggestionReport; raw: unknown; completedAt: Date }
 
 function clampScore(value: number): number {
   if (Number.isNaN(value)) return 0
@@ -91,11 +91,11 @@ function normalizeAcceptanceCriteria(value: string): string[] {
     .filter(Boolean)
 }
 
-function normalizeClarityReport(data: z.infer<typeof ClarityResponseValidator>): ClarityReport {
+function normalizeSuggestionReport(data: z.infer<typeof SuggestionResponseValidator>): SuggestionReport {
   const acceptanceCriteria = data.suggestedImprovements?.acceptanceCriteria ?? []
 
   return {
-    clarityScore: clampScore(data.clarityScore),
+    suggestionScore: clampScore(data.suggestionScore),
     breakdown: {
       title: clampScore(data.breakdown.title),
       description: clampScore(data.breakdown.description),
@@ -127,8 +127,8 @@ export function computeContentHash(
     .digest('hex')
 }
 
-function resolveActiveRules(ruleIds: ClarityRuleId[] | undefined): ClarityRule[] {
-  const fallback = DEFAULT_ACTIVE_CLARITY_RULE_IDS.map((id) => CLARITY_RULES_BY_ID[id])
+function resolveActiveRules(ruleIds: SuggestionRuleId[] | undefined): SuggestionRule[] {
+  const fallback = DEFAULT_ACTIVE_SUGGESTION_RULE_IDS.map((id) => SUGGESTION_RULES_BY_ID[id])
 
   if (!ruleIds || ruleIds.length === 0) {
     return fallback
@@ -136,47 +136,47 @@ function resolveActiveRules(ruleIds: ClarityRuleId[] | undefined): ClarityRule[]
 
   const rules = ruleIds
     .map((ruleId) => {
-      const rule = CLARITY_RULES_BY_ID[ruleId as ClarityRuleId]
+      const rule = SUGGESTION_RULES_BY_ID[ruleId as SuggestionRuleId]
       return rule ?? null
     })
-    .filter((rule): rule is ClarityRule => Boolean(rule))
+    .filter((rule): rule is SuggestionRule => Boolean(rule))
 
   return rules.length > 0 ? rules : fallback
 }
 
-async function fetchClarityConfig(workspaceId: string): Promise<ClarityConfig | null> {
+async function fetchSuggestionConfig(workspaceId: string): Promise<SuggestionConfig | null> {
   const config = await getAdoConfiguration(workspaceId)
   if (!config) {
     return null
   }
 
-  const { clarity_endpoint, clarity_deployment, clarity_api_key_encrypted, clarity_rules } = config
+  const { suggestion_endpoint, suggestion_deployment, suggestion_api_key_encrypted, suggestion_rules } = config
 
-  if (!clarity_endpoint || !clarity_deployment || !clarity_api_key_encrypted) {
+  if (!suggestion_endpoint || !suggestion_deployment || !suggestion_api_key_encrypted) {
     return null
   }
 
-  const apiKey = decrypt(clarity_api_key_encrypted)
-  const rules = resolveActiveRules(clarity_rules as ClarityRuleId[])
+  const apiKey = decrypt(suggestion_api_key_encrypted)
+  const rules = resolveActiveRules(suggestion_rules as SuggestionRuleId[])
 
   return {
-    endpoint: clarity_endpoint,
-    deployment: clarity_deployment,
+    endpoint: suggestion_endpoint,
+    deployment: suggestion_deployment,
     apiKey,
     rules,
   }
 }
 
-export class ClarityService {
+export class SuggestionService {
   constructor(
     private readonly apiVersion: string = DEFAULT_API_VERSION,
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
   ) {}
 
   async evaluate(
-    input: ClarityEvaluationInput,
+    input: SuggestionEvaluationInput,
     options: { force?: boolean } = {},
-  ): Promise<ClarityEvaluationOutcome> {
+  ): Promise<SuggestionEvaluationOutcome> {
     const { candidateId, workspaceId } = input
 
     // Step 1: Fetch candidate from database
@@ -223,21 +223,21 @@ export class ClarityService {
     // Step 3: Compute hash and check for staleness
     const hash = computeContentHash(title, description, acceptanceCriteria)
 
-    const clarityConfig = await fetchClarityConfig(workspaceId)
+    const suggestionConfig = await fetchSuggestionConfig(workspaceId)
 
-    if (!clarityConfig) {
+    if (!suggestionConfig) {
       return {
         status: 'disabled',
-        reason: 'Clarity scoring is not configured.',
+        reason: 'Suggestion scoring is not configured.',
       }
     }
 
     // Step 4: Skip if content hasn't changed (unless forced)
-    if (!options.force && candidate.clarity_hash && candidate.clarity_hash === hash && candidate.clarity_report) {
+    if (!options.force && candidate.suggestion_hash && candidate.suggestion_hash === hash && candidate.suggestion_report) {
       return {
         status: 'skipped',
         hash,
-        report: candidate.clarity_report as unknown as ClarityReport,
+        report: candidate.suggestion_report as unknown as SuggestionReport,
       }
     }
 
@@ -245,15 +245,15 @@ export class ClarityService {
     const messages = [
       {
         role: 'system',
-        content: CLARITY_SYSTEM_PROMPT,
+        content: SUGGESTION_SYSTEM_PROMPT,
       },
       {
         role: 'user',
-        content: buildClarityUserMessage(
+        content: buildSuggestionUserMessage(
           title,
           description,
           normalizeAcceptanceCriteria(acceptanceCriteria),
-          clarityConfig.rules,
+          suggestionConfig.rules,
         ),
       },
     ]
@@ -264,7 +264,7 @@ export class ClarityService {
       max_tokens: 800,
       response_format: {
         type: 'json_schema',
-        json_schema: CLARITY_RESPONSE_SCHEMA,
+        json_schema: SUGGESTION_RESPONSE_SCHEMA,
       },
     }
 
@@ -273,12 +273,12 @@ export class ClarityService {
 
     try {
       const response = await fetch(
-        `${clarityConfig.endpoint}/openai/deployments/${clarityConfig.deployment}/chat/completions?api-version=${this.apiVersion}`,
+        `${suggestionConfig.endpoint}/openai/deployments/${suggestionConfig.deployment}/chat/completions?api-version=${this.apiVersion}`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'api-key': clarityConfig.apiKey,
+            'api-key': suggestionConfig.apiKey,
           },
           body: JSON.stringify(requestPayload),
           signal: controller.signal,
@@ -298,8 +298,8 @@ export class ClarityService {
       }
 
       const parsed = JSON.parse(content)
-      const validated = ClarityResponseValidator.parse(parsed)
-      const report = normalizeClarityReport(validated)
+      const validated = SuggestionResponseValidator.parse(parsed)
+      const report = normalizeSuggestionReport(validated)
 
       return {
         status: 'scored',
@@ -310,7 +310,7 @@ export class ClarityService {
       }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Clarity scoring request timed out. Please try again.')
+        throw new Error('Suggestion scoring request timed out. Please try again.')
       }
       throw error
     } finally {
@@ -319,4 +319,4 @@ export class ClarityService {
   }
 }
 
-export const clarityService = new ClarityService()
+export const suggestionService = new SuggestionService()

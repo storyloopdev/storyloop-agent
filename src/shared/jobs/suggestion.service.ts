@@ -4,8 +4,8 @@ import { buildSuggestionFields, buildSuggestionSlug } from '@shared/suggestions/
 import { fetchWorkItemById } from '@shared/ado/fetch-by-id'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { decrypt } from '@shared/crypto/encryption'
-import type { ClarityReport } from '@shared/types'
-import { clarityService } from '@shared/services/clarity.service'
+import type { SuggestionReport } from '@shared/types'
+import { suggestionService } from '@shared/services/suggestion.service'
 import type { Database } from '@/lib/db/database.types'
 import type { Json } from '@/lib/db/database.types'
 import type { ADOConfig } from '@shared/ado-client'
@@ -46,7 +46,7 @@ export interface SuggestionRateLimiter {
 export interface ProcessSuggestionOptions {
   logger?: SuggestionTaskLogger
   workerId?: string
-  generateClarityIfMissing?: boolean
+  generateSuggestionIfMissing?: boolean
   rateLimiter?: SuggestionRateLimiter
 }
 
@@ -59,7 +59,7 @@ export async function processSuggestionTask(
   task: SuggestionTask,
   options: ProcessSuggestionOptions = {}
 ): Promise<SuggestionTaskResult> {
-  const { logger, workerId, generateClarityIfMissing = true, rateLimiter } = options
+  const { logger, workerId, generateSuggestionIfMissing = true, rateLimiter } = options
 
   if (!task?.candidateId) {
     return { status: 'missing', reason: 'candidateId missing in task' }
@@ -118,19 +118,19 @@ export async function processSuggestionTask(
     }
   }
 
-  let clarityReport = candidate.clarity_report as ClarityReport | null
+  let suggestionReport = candidate.suggestion_report as SuggestionReport | null
 
-  if (!clarityReport && generateClarityIfMissing) {
-    clarityReport = await generateClarityReport(candidate, workspaceId, { logger, workerId, rateLimiter })
+  if (!suggestionReport && generateSuggestionIfMissing) {
+    suggestionReport = await generateSuggestionReport(candidate, workspaceId, { logger, workerId, rateLimiter })
   }
 
-  if (!clarityReport || !clarityReport.suggestedImprovements) {
+  if (!suggestionReport || !suggestionReport.suggestedImprovements) {
     log(logger, 'info', `No suggested improvements for candidate ${candidate.id}`, { workerId })
     return { status: 'skipped', reason: 'No improvements suggested' }
   }
 
   // Use enriched candidate (with fresh ADO data) to build suggestions
-  const suggestionFields = buildSuggestionFields(enrichedCandidate, clarityReport)
+  const suggestionFields = buildSuggestionFields(enrichedCandidate, suggestionReport)
 
   if (!suggestionFields) {
     log(logger, 'info', `No actionable improvements for ${candidate.field}`, {
@@ -168,10 +168,10 @@ export async function processSuggestionTask(
     context: candidate.context ?? undefined,
     kind: 'AI_SUGGESTION',
     source_candidate_id: candidate.id,
-    clarity_score: clarityReport.clarityScore,
-    clarity_hash: null,
-    clarity_report: null,
-    clarity_updated_at: null,
+    suggestion_score: suggestionReport.suggestionScore,
+    suggestion_hash: null,
+    suggestion_report: null,
+    suggestion_updated_at: null,
     status: 'PENDING',
   }, workspaceId)
 
@@ -183,7 +183,7 @@ export async function processSuggestionTask(
   return { status: 'created', suggestionId: suggestion.id }
 }
 
-async function generateClarityReport(
+async function generateSuggestionReport(
   candidate: Candidate,
   workspaceId: string,
   options: {
@@ -191,7 +191,7 @@ async function generateClarityReport(
     workerId?: string
     rateLimiter?: SuggestionRateLimiter
   }
-): Promise<ClarityReport | null> {
+): Promise<SuggestionReport | null> {
   const { logger, workerId, rateLimiter } = options
 
   let estimatedTokens: number | null = null
@@ -213,7 +213,7 @@ async function generateClarityReport(
     log(logger, 'debug', 'Rate limiter status', { workerId, status })
   }
 
-  const evaluation = await clarityService.evaluate(
+  const evaluation = await suggestionService.evaluate(
     {
       candidateId: candidate.id,
       workspaceId: workspaceId,
@@ -222,7 +222,7 @@ async function generateClarityReport(
   )
 
   if (evaluation.status !== 'scored') {
-    log(logger, 'warn', `Clarity scoring unavailable: ${evaluation.status}`, { workerId })
+    log(logger, 'warn', `Suggestion scoring unavailable: ${evaluation.status}`, { workerId })
     return null
   }
 
@@ -231,10 +231,10 @@ async function generateClarityReport(
   }
 
   await updateCandidate(candidate.id, {
-    clarity_score: evaluation.report.clarityScore,
-    clarity_hash: evaluation.hash,
-    clarity_report: evaluation.report as unknown as Json,
-    clarity_updated_at: evaluation.completedAt.toISOString(),
+    suggestion_score: evaluation.report.suggestionScore,
+    suggestion_hash: evaluation.hash,
+    suggestion_report: evaluation.report as unknown as Json,
+    suggestion_updated_at: evaluation.completedAt.toISOString(),
   }, workspaceId)
 
   return evaluation.report

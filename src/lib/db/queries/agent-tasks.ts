@@ -7,9 +7,9 @@ import type {
   AgentTask,
   AgentTaskType,
   AgentTaskStatus,
-  AdoSyncPayload,
-  ClaritySuggestionPayload,
-  ConsensusEvaluationPayload,
+  FetcherPayload,
+  SuggestionPayload,
+  ApplyPayload,
 } from '@/lib/db/types/agent.types'
 
 /**
@@ -409,32 +409,32 @@ export async function cancelPendingTasks(
 
 // Helper functions to create specific task types
 
-export async function createAdoSyncTask(
+export async function createFetcherTask(
   workspaceId: string,
-  payload: AdoSyncPayload
+  payload: FetcherPayload
 ): Promise<AgentTask> {
-  return createAgentTask(workspaceId, 'ado_sync', payload, {
+  return createAgentTask(workspaceId, 'fetcher', payload, {
     priority: 1,
-    unique_key: `ado_sync_${workspaceId}_${Date.now()}`,
+    unique_key: `fetcher_${workspaceId}_${Date.now()}`,
   })
 }
 
-export async function createClaritySuggestionTask(
+export async function createSuggestionTask(
   workspaceId: string,
-  payload: ClaritySuggestionPayload
+  payload: SuggestionPayload
 ): Promise<AgentTask> {
-  return createAgentTask(workspaceId, 'clarity_suggestion', payload, {
+  return createAgentTask(workspaceId, 'suggestion', payload, {
     priority: 0,
-    unique_key: `clarity_${payload.candidate_id}`,
+    unique_key: `suggestion_${payload.candidate_id}`,
   })
 }
 
-export async function createConsensusEvaluationTask(
+export async function createApplyTask(
   workspaceId: string,
-  payload: ConsensusEvaluationPayload
+  payload: ApplyPayload
 ): Promise<AgentTask> {
-  return createAgentTask(workspaceId, 'consensus_evaluation', payload, {
+  return createAgentTask(workspaceId, 'apply', payload, {
     priority: 0,
-    unique_key: `consensus_${payload.candidate_id}`,
+    unique_key: `apply_${payload.candidate_id}`,
   })
 }

@@ -16,7 +16,7 @@ import {
 const MAX_JOBS_PER_TICK = 5
 const MAX_BACKOFF_MS = 60_000
 
-export async function processPendingClaritySuggestionJobs(
+export async function processPendingSuggestionJobs(
   logger?: SuggestionTaskLogger
 ): Promise<void> {
   for (let processed = 0; processed < MAX_JOBS_PER_TICK; processed += 1) {
@@ -38,7 +38,7 @@ export async function processPendingClaritySuggestionJobs(
     try {
       const result = await processSuggestionTask(payload, {
         logger: (level, message, meta) => logger?.(level, message, { ...meta, jobId: job.id }),
-        generateClarityIfMissing: false,
+        generateSuggestionIfMissing: false,
       })
 
       if (result.status === 'created') {

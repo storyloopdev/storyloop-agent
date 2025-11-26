@@ -128,7 +128,7 @@ export class OpenAIRateLimiter implements RateLimiter {
   }
 
   /**
-   * Estimate tokens for a clarity scoring request
+   * Estimate tokens for a suggestion scoring request
    */
   estimateTokens(title: string, description: string, acceptanceCriteria: string): number {
     // Rough estimation: ~4 chars per token
