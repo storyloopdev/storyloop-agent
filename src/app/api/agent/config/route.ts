@@ -58,34 +58,32 @@ export async function GET(request: NextRequest) {
       : null
 
     if (!config) {
-      // Return default config if none exists
-      const defaultConfig: GetAgentConfigResponse = {
-        poll_interval_ms: 30000,
+      // getAgentConfigForApi returns defaults when config is null
+      // This shouldn't happen but just in case
+      return NextResponse.json({
         heartbeat_interval_ms: 60000,
-        enabled_task_types: ['fetcher', 'suggestion', 'apply', 'logger'],
+        task_poll_interval_ms: 300000,  // 5 minutes
         max_concurrent_tasks: 1,
+        workers: {
+          fetcher: { enabled: true, schedule_interval_ms: 28800000 },       // 8 hours
+          suggestion: { enabled: true },
+          apply: { enabled: true },
+          logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
+          maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
+        },
         limits: {
           max_ado_syncs_per_hour: 12,
           max_clarity_requests_per_hour: 60,
           max_openai_tokens_per_hour: 100000,
         },
-        // Logging configuration
-        log_level: 'info',
-        log_retention_days: 7,
-        log_cleanup_interval_ms: 3600000, // 1 hour
         version: 'v1',
         version_info: versionInfo,
-      }
-      return NextResponse.json(defaultConfig)
+      })
     }
 
-    // Add version info and ensure log config is included
+    // Return config with version info
     return NextResponse.json({
       ...config,
-      // Ensure log configuration is present (with defaults if missing)
-      log_level: config.log_level || 'info',
-      log_retention_days: config.log_retention_days || 7,
-      log_cleanup_interval_ms: config.log_cleanup_interval_ms || 3600000,
       version_info: versionInfo,
     })
   } catch (error) {

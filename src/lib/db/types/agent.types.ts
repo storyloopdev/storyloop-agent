@@ -20,17 +20,17 @@ export interface AgentKey {
 export interface AgentConfig {
   id: string
   workspace_id: string
-  poll_interval_ms: number
-  heartbeat_interval_ms: number
+  // Global polling/timing settings
+  task_poll_interval_ms: number  // How often agent checks task queue (5m/15m/60m)
+  heartbeat_interval_ms: number  // How often agent sends health signals (30s/60s/2m)
   enabled_task_types: AgentTaskType[]
   max_concurrent_tasks: number
   max_ado_syncs_per_hour: number
   max_clarity_requests_per_hour: number
   max_openai_tokens_per_hour: number
-  // Logging configuration (legacy - migrated to worker_settings)
+  // Legacy logging configuration (kept for DB column compatibility)
   log_level: 'debug' | 'info' | 'warn' | 'error'
   log_retention_days: number
-  log_cleanup_interval_ms: number
   // Per-worker configuration
   worker_settings: WorkerSettings | null
   config_version: string
@@ -116,7 +116,7 @@ export interface WorkspaceWithAgent {
 
 export interface FetcherWorkerSettings {
   enabled: boolean
-  poll_interval_ms: number
+  schedule_interval_ms: number  // How often fetcher creates sync tasks (1h/8h/24h)
 }
 
 export interface SuggestionWorkerSettings {
@@ -130,13 +130,13 @@ export interface ApplyWorkerSettings {
 export interface LoggerWorkerSettings {
   enabled: boolean
   log_level: 'debug' | 'info' | 'warn' | 'error'
-  poll_interval_ms: number
+  schedule_interval_ms: number  // How often logger sends logs to backend (10s/30s/60s)
 }
 
 export interface MaintainWorkerSettings {
   enabled: boolean
   retention_days: number
-  cleanup_interval_ms: number
+  schedule_interval_ms: number  // How often maintain runs cleanup (1h/6h/24h)
 }
 
 export interface WorkerSettings {
@@ -164,6 +164,7 @@ export interface RegisterAgentResponse {
 
 export interface GetAgentConfigResponse {
   heartbeat_interval_ms: number
+  task_poll_interval_ms: number  // How often agent should poll for tasks
   max_concurrent_tasks: number
   workers: WorkerSettings
   limits: {
@@ -200,6 +201,20 @@ export interface GetAgentTasksResponse {
     scheduled_at: string
     priority: number
   }>
+  // Config piggyback - included when config version changes
+  config?: GetAgentConfigResponse | null
+}
+
+// Request to create a task (used by worker schedulers)
+export interface CreateTaskRequest {
+  type: AgentTaskType
+  priority?: 'low' | 'normal' | 'high'
+  payload?: Record<string, unknown>
+}
+
+export interface CreateTaskResponse {
+  task_id: string
+  status: 'pending' | 'already_pending'
 }
 
 export interface ClaimTaskRequest {

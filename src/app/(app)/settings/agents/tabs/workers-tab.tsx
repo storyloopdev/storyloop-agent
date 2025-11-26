@@ -1,65 +1,110 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Switch } from '@/components/switch'
-import { Loader2 } from 'lucide-react'
-import { updateWorkerStateAction } from '../actions'
+import { WorkerCard } from '../components/worker-card'
+import { updateWorkerSettingsAction } from '../actions'
+import type { WorkerSettings } from '@/lib/db/types/agent.types'
 
 interface WorkersTabProps {
   workspaceId: string
-  enabledWorkers: string[]
+  workerSettings: WorkerSettings
 }
 
 const WORKERS = [
   {
-    value: 'fetcher',
+    type: 'fetcher' as const,
     name: 'Fetcher',
-    description: 'Pull new work items from Azure DevOps'
+    description: 'Pull new work items from Azure DevOps',
   },
   {
-    value: 'suggestion',
+    type: 'suggestion' as const,
     name: 'Suggestions',
-    description: 'Generate improvement suggestions'
+    description: 'Generate improvement suggestions',
   },
   {
-    value: 'apply',
+    type: 'apply' as const,
     name: 'Apply',
-    description: 'Apply approved suggestions to work items'
-  }
+    description: 'Apply approved suggestions to work items',
+  },
+  {
+    type: 'logger' as const,
+    name: 'Logger',
+    description: 'Transfer agent logs to the server',
+  },
+  {
+    type: 'maintain' as const,
+    name: 'Maintain',
+    description: 'Clean up old log files',
+  },
 ]
 
-export function WorkersTab({ workspaceId, enabledWorkers: initialWorkers }: WorkersTabProps) {
-  const [enabledWorkers, setEnabledWorkers] = useState<string[]>(initialWorkers)
+export function WorkersTab({ workspaceId, workerSettings: initialSettings }: WorkersTabProps) {
+  const [settings, setSettings] = useState<WorkerSettings>(initialSettings)
   const [loadingWorker, setLoadingWorker] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
-  const handleWorkerToggle = async (workerValue: string, enabled: boolean) => {
-    // Optimistic update
-    const previousWorkers = [...enabledWorkers]
-    if (enabled) {
-      setEnabledWorkers([...enabledWorkers, workerValue])
-    } else {
-      setEnabledWorkers(enabledWorkers.filter(w => w !== workerValue))
-    }
+  const handleWorkerToggle = async (workerType: keyof WorkerSettings, enabled: boolean) => {
+    const previousSettings = { ...settings }
 
-    setLoadingWorker(workerValue)
+    // Optimistic update
+    setSettings((prev) => ({
+      ...prev,
+      [workerType]: { ...prev[workerType], enabled },
+    }))
+
+    setLoadingWorker(workerType)
 
     startTransition(async () => {
       try {
-        const result = await updateWorkerStateAction({
+        const result = await updateWorkerSettingsAction({
           workspaceId,
-          workerType: workerValue,
-          enabled,
-          currentEnabledWorkers: enabledWorkers
+          workerType,
+          settings: { enabled },
         })
 
         if (result?.serverError) {
           // Revert on error
-          setEnabledWorkers(previousWorkers)
+          setSettings(previousSettings)
           console.error('Failed to update worker state:', result.serverError)
-        } else if (result?.data?.enabledWorkers) {
-          // Update with server's authoritative list
-          setEnabledWorkers(result.data.enabledWorkers)
+        } else if (result?.data?.workerSettings) {
+          // Update with server's authoritative settings
+          setSettings(result.data.workerSettings)
+        }
+      } finally {
+        setLoadingWorker(null)
+      }
+    })
+  }
+
+  const handleSettingsChange = async <T extends keyof WorkerSettings>(
+    workerType: T,
+    workerSettings: Partial<WorkerSettings[T]>
+  ) => {
+    const previousSettings = { ...settings }
+
+    // Optimistic update
+    setSettings((prev) => ({
+      ...prev,
+      [workerType]: { ...prev[workerType], ...workerSettings },
+    }))
+
+    setLoadingWorker(workerType)
+
+    startTransition(async () => {
+      try {
+        const result = await updateWorkerSettingsAction({
+          workspaceId,
+          workerType,
+          settings: workerSettings,
+        })
+
+        if (result?.serverError) {
+          // Revert on error
+          setSettings(previousSettings)
+          console.error('Failed to update worker settings:', result.serverError)
+        } else if (result?.data?.workerSettings) {
+          // Update with server's authoritative settings
+          setSettings(result.data.workerSettings)
         }
       } finally {
         setLoadingWorker(null)
@@ -69,32 +114,20 @@ export function WorkersTab({ workspaceId, enabledWorkers: initialWorkers }: Work
 
   return (
     <div className="space-y-2">
-      {WORKERS.map((worker) => {
-        const isEnabled = enabledWorkers.includes(worker.value)
-        const isLoading = loadingWorker === worker.value
-
-        return (
-          <div
-            key={worker.value}
-            className="flex items-center justify-between px-3 py-2.5 border rounded-lg hover:bg-muted/20 transition-colors"
-          >
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium">{worker.name}</div>
-              <div className="text-sm text-muted-foreground">{worker.description}</div>
-            </div>
-            <div className="ml-4 flex items-center flex-shrink-0">
-              {isLoading && (
-                <Loader2 className="h-3 w-3 animate-spin mr-2 text-muted-foreground" />
-              )}
-              <Switch
-                checked={isEnabled}
-                onCheckedChange={(checked) => handleWorkerToggle(worker.value, checked)}
-                disabled={isLoading}
-              />
-            </div>
-          </div>
-        )
-      })}
+      {WORKERS.map((worker) => (
+        <WorkerCard
+          key={worker.type}
+          type={worker.type}
+          name={worker.name}
+          description={worker.description}
+          settings={settings[worker.type]}
+          isLoading={loadingWorker === worker.type}
+          onToggle={(enabled) => handleWorkerToggle(worker.type, enabled)}
+          onSettingsChange={(workerSettings) =>
+            handleSettingsChange(worker.type, workerSettings)
+          }
+        />
+      ))}
     </div>
   )
 }

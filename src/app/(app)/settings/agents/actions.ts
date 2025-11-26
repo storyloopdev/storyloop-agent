@@ -3,7 +3,9 @@
 import { z } from 'zod'
 import { adminAction } from '@/lib/actions'
 import { agentManagementService } from '@/lib/services/agent-management.service'
+import { updateWorkerSettings, getAgentConfig } from '@/lib/db/queries/agent-configs'
 import { revalidatePath } from 'next/cache'
+import type { WorkerSettings } from '@/lib/db/types/agent.types'
 
 // Schema definitions
 const RegisterAgentSchema = z.object({
@@ -29,12 +31,11 @@ const RetryFailedTasksSchema = z.object({
 const UpdateConfigSchema = z.object({
   workspaceId: z.string(),
   enabledTaskTypes: z.array(z.string()).optional(),
-  pollIntervalMs: z.number().optional(),
+  taskPollIntervalMs: z.number().optional(),  // How often to poll for tasks (5m/15m/60m)
   heartbeatIntervalMs: z.number().optional(),
-  maxConcurrentTasks: z.number().optional(),
+  maxConcurrentTasks: z.number().min(1).max(10).optional(),
   logLevel: z.enum(['debug', 'info', 'warn', 'error']).optional(),
   logRetentionDays: z.number().min(1).max(30).optional(),
-  logCleanupIntervalMs: z.number().min(300000).optional(), // Minimum 5 minutes
 })
 
 const UpdateWorkerStateSchema = z.object({
@@ -42,6 +43,12 @@ const UpdateWorkerStateSchema = z.object({
   workerType: z.string(),
   enabled: z.boolean(),
   currentEnabledWorkers: z.array(z.string()),
+})
+
+const UpdateWorkerSettingsSchema = z.object({
+  workspaceId: z.string(),
+  workerType: z.enum(['fetcher', 'suggestion', 'apply', 'logger', 'maintain']),
+  settings: z.record(z.string(), z.unknown()),
 })
 
 /**
@@ -137,12 +144,11 @@ export const updateAgentConfigAction = adminAction
       ctx.userId,
       {
         enabledTaskTypes: data.enabledTaskTypes as any,
-        pollIntervalMs: data.pollIntervalMs,
+        taskPollIntervalMs: data.taskPollIntervalMs,
         heartbeatIntervalMs: data.heartbeatIntervalMs,
         maxConcurrentTasks: data.maxConcurrentTasks,
         logLevel: data.logLevel,
         logRetentionDays: data.logRetentionDays,
-        logCleanupIntervalMs: data.logCleanupIntervalMs,
       }
     )
 
@@ -178,9 +184,6 @@ export const updateWorkerStateAction = adminAction
       ctx.userId,
       {
         enabledTaskTypes: enabledWorkers as any,
-        pollIntervalMs: undefined,
-        heartbeatIntervalMs: undefined,
-        maxConcurrentTasks: undefined,
       }
     )
 
@@ -189,5 +192,45 @@ export const updateWorkerStateAction = adminAction
     return {
       success: true,
       enabledWorkers,
+    }
+  })
+
+// Default worker settings when none exist
+// schedule_interval_ms = how often the worker creates tasks
+const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
+  fetcher: { enabled: true, schedule_interval_ms: 28800000 },       // 8 hours
+  suggestion: { enabled: true },
+  apply: { enabled: true },
+  logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
+  maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
+}
+
+/**
+ * Update worker settings
+ */
+export const updateWorkerSettingsAction = adminAction
+  .schema(UpdateWorkerSettingsSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Get current config to retrieve existing worker_settings
+    const config = await getAgentConfig(data.workspaceId)
+    const currentSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+
+    // Merge the new settings for the specific worker
+    const updatedSettings: WorkerSettings = {
+      ...currentSettings,
+      [data.workerType]: {
+        ...currentSettings[data.workerType],
+        ...data.settings,
+      },
+    }
+
+    // Update the worker settings in the database
+    await updateWorkerSettings(data.workspaceId, updatedSettings, ctx.userId)
+
+    revalidatePath('/settings/agents')
+
+    return {
+      success: true,
+      workerSettings: updatedSettings,
     }
   })

@@ -19,11 +19,10 @@ export interface WorkerConfig {
 }
 
 export interface GlobalConfig {
-  poll_interval_ms: number
+  task_poll_interval_ms: number
   heartbeat_interval_ms: number
   log_level: 'debug' | 'info' | 'warn' | 'error'
   log_retention_days: number
-  log_cleanup_interval_ms: number
 }
 
 /**
@@ -180,7 +179,7 @@ export async function getGlobalConfig(
 
   const { data, error } = await supabase
     .from('agent_configs' as any)
-    .select('poll_interval_ms, heartbeat_interval_ms, log_level, log_retention_days, log_cleanup_interval_ms')
+    .select('task_poll_interval_ms, heartbeat_interval_ms, log_level, log_retention_days')
     .eq('workspace_id', workspaceId)
     .single()
 
@@ -188,22 +187,20 @@ export async function getGlobalConfig(
     if (error.code === 'PGRST116') {
       // Return defaults if no config exists
       return {
-        poll_interval_ms: 30000,
-        heartbeat_interval_ms: 60000,
+        task_poll_interval_ms: 300000,  // 5 minutes
+        heartbeat_interval_ms: 60000,    // 60 seconds
         log_level: 'info',
         log_retention_days: 7,
-        log_cleanup_interval_ms: 3600000,
       }
     }
     throw new Error(`Failed to get global config: ${error.message}`)
   }
 
   return {
-    poll_interval_ms: data.poll_interval_ms || 30000,
+    task_poll_interval_ms: data.task_poll_interval_ms || 300000,
     heartbeat_interval_ms: data.heartbeat_interval_ms || 60000,
     log_level: data.log_level || 'info',
     log_retention_days: data.log_retention_days || 7,
-    log_cleanup_interval_ms: data.log_cleanup_interval_ms || 3600000,
   }
 }
 
