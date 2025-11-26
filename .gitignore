@@ -47,5 +47,7 @@ next-env.d.ts
 # windows reserved file
 nul
 
-# one-off scripts (archive before committing)
+# one-off scripts
 /scripts
+/supabase/.temp
+/.claude
