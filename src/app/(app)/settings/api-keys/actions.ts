@@ -14,7 +14,7 @@ import { revalidatePath } from 'next/cache'
 // Schema for creating a new API key
 const CreateApiKeySchema = z.object({
   workspaceId: z.string(),
-  name: z.string().optional(),
+  name: z.string().min(1, 'Name is required').max(100, 'Name must be 100 characters or less'),
   expiresInDays: z.number().int().positive().optional(),
 })
 

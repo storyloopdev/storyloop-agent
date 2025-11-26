@@ -67,9 +67,18 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   const [isMutating, startMutateTransition] = useTransition()
   const router = useRouter()
 
+  // Filter out revoked keys older than 30 days
+  const filteredKeys = initialKeys.filter(key => {
+    if (!key.revoked_at) return true
+    const revokedDate = new Date(key.revoked_at)
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    return revokedDate > thirtyDaysAgo
+  })
+
   // Optimistic updates
   const [optimisticKeys, updateOptimisticKeys] = useOptimistic(
-    initialKeys,
+    filteredKeys,
     (state: AgentKey[], update: { action: string; agentId?: string; updates?: Partial<AgentKey> }) => {
       if (update.action === 'disable') {
         return state.map(key =>
@@ -78,7 +87,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       }
       if (update.action === 'enable') {
         return state.map(key =>
-          key.id === update.agentId ? { ...key, enabled: true } : { ...key, enabled: false }
+          key.id === update.agentId ? { ...key, enabled: true } : key
         )
       }
       if (update.action === 'revoke') {
@@ -114,13 +123,19 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   }
 
   const handleConfirmCreate = async () => {
+    // Validate name is provided
+    if (!keyName.trim()) {
+      alert('Please provide a name for the API key')
+      return
+    }
+
     // Calculate expiry days from selected option
     const expiresInDays = expiryOption !== 'never' ? parseInt(expiryOption) : undefined
 
     startCreateTransition(async () => {
       const result = await createApiKeyAction({
         workspaceId,
-        name: keyName || undefined,
+        name: keyName.trim(),
         expiresInDays,
       })
 
@@ -337,13 +352,14 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label htmlFor="key-name">
-                Name <span className="text-xs text-neutral-500">(optional)</span>
+                Name <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="key-name"
                 placeholder="e.g., Production agent"
                 value={keyName}
                 onChange={(e) => setKeyName(e.target.value)}
+                required
               />
             </div>
             <div className="space-y-2">
@@ -366,7 +382,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
             <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleConfirmCreate} disabled={isCreating}>
+            <Button onClick={handleConfirmCreate} disabled={isCreating || !keyName.trim()}>
               {isCreating ? 'Generating...' : 'Generate key'}
             </Button>
           </DialogFooter>
