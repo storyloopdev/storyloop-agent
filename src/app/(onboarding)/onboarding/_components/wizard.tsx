@@ -17,7 +17,7 @@ interface WizardProps {
 }
 
 export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }: WizardProps) {
-  const [currentStepId, setCurrentStepId] = useState<string | null>(null)
+  const [currentStepId, setCurrentStepId] = useState<string | null>(initialStepId || null)
   const [completedStepIds, setCompletedStepIds] = useState<string[]>([])
   const [steps, setSteps] = useState<SetupStep[]>([])
   const hasInitializedRef = useRef(false)
