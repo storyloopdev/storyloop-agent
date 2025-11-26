@@ -179,10 +179,26 @@ export async function GET(request: Request) {
       console.log('[AuthCallback] Redirecting to /onboarding (incomplete profile or no workspace)')
       return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
     }
+
+    // Check if setup is complete (all required onboarding steps done)
+    const { isSetupComplete } = await import('@/lib/onboarding/status')
+    const workspaceId = userWorkspaces[0].id  // We know workspaces exist from hasWorkspace check
+    const setupComplete = await isSetupComplete(workspaceId)
+
+    console.log('[AuthCallback] Setup completion check:', {
+      workspaceId,
+      setupComplete,
+      workspaceCount: userWorkspaces.length
+    })
+
+    if (!setupComplete) {
+      console.log('[AuthCallback] Redirecting to /onboarding (setup incomplete)')
+      return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
+    }
   }
 
-  // Profile and workspace complete, redirect to app
+  // All checks passed - profile + workspace + setup complete
   // Layout will handle further redirects (e.g., setup wizard for admins)
-  console.log('[AuthCallback] Redirecting to /review (profile complete)')
+  console.log('[AuthCallback] Redirecting to /review (fully onboarded)')
   return NextResponse.redirect(new URL('/review', request.url))
 }

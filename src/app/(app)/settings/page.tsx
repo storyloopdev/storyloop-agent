@@ -1,12 +1,10 @@
 ﻿import { redirect } from 'next/navigation'
-import { requireAuth } from '@/lib/auth/guards'
-import { getUserRole } from '@/lib/db/queries/users'
+import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SettingsPage() {
-  const session = await requireAuth()
-  const isAdmin = getUserRole(session.user) === 'ADMIN'
+  await requireWorkspaceAdmin()
 
   // Redirect to first settings tab (Azure DevOps) - better UX than showing a landing page
   redirect('/settings/ado')

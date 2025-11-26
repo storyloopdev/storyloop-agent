@@ -56,9 +56,9 @@ export default async function AppLayout({
     isAdmin: WorkspacePermissions.isAdmin(session.workspaceRole),
   })
 
-  // Redirect incomplete admins to onboarding wizard
+  // Redirect users with incomplete setup to onboarding wizard
   // This is safe now - onboarding is in different route group, no infinite loops
-  if (currentWorkspaceId && WorkspacePermissions.isAdmin(session.workspaceRole)) {
+  if (currentWorkspaceId) {
     const { isSetupComplete } = await import('@/lib/onboarding/status')
     const setupComplete = await isSetupComplete(currentWorkspaceId)
     logger.debug('Setup completion check', { setupComplete })
