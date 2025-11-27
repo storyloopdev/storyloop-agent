@@ -6,25 +6,23 @@ import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 import { FormSection } from '@/components/form-section'
 import { FieldBlock } from '@/components/field-block'
+import { FormError } from '@/components/form-error'
 import { RevealableInput } from '@/components/revealable-input'
 import { ToggleTile } from '@/components/toggle-tile'
 import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 import { Input } from '@/components/input'
-import { Switch } from '@/components/switch'
 import {
   DEFAULT_METADATA_FIELDS,
   METADATA_FIELDS,
   type MetadataFieldId,
   isMetadataFieldId,
 } from '@shared/metadata'
-import type { SuggestionRule, SuggestionRuleId } from '@shared/suggestion/rules'
 
 import { updateConnection, testConnection } from '../actions'
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
-  suggestionRules: SuggestionRule[]
 }
 
 function arraysEqual(a: MetadataFieldId[], b: MetadataFieldId[]): boolean {
@@ -34,14 +32,7 @@ function arraysEqual(a: MetadataFieldId[], b: MetadataFieldId[]): boolean {
   return aSorted.every((value, index) => value === bSorted[index])
 }
 
-function stringArraysEqual(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false
-  const aSorted = [...a].sort()
-  const bSorted = [...b].sort()
-  return aSorted.every((value, index) => value === bSorted[index])
-}
-
-export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabProps) {
+export default function ADOConfigTab({ config }: ADOConfigTabProps) {
   const initialMetadata = useMemo<MetadataFieldId[]>(() => {
     const configured = config?.metadata_fields?.filter(isMetadataFieldId)
     if (configured && configured.length > 0) {
@@ -50,33 +41,12 @@ export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabPr
     return DEFAULT_METADATA_FIELDS
   }, [config?.metadata_fields])
 
-  const initialSuggestionSelection = useMemo<SuggestionRuleId[]>(() => {
-    const validIds = new Set<SuggestionRuleId>(suggestionRules.map((rule) => rule.id))
-    const configured = config?.suggestion_rules?.filter((rule): rule is SuggestionRuleId =>
-      validIds.has(rule as SuggestionRuleId),
-    )
-    if (configured && configured.length > 0) {
-      return configured
-    }
-    return suggestionRules.filter((rule) => rule.defaultOn !== false).map((rule) => rule.id)
-  }, [suggestionRules, config?.suggestion_rules])
-
-  const initialSuggestionEnabled = Boolean(
-    config?.suggestion_endpoint && config?.suggestion_deployment && config?.suggestion_api_key_encrypted,
-  )
-
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
   const [metadataFields, setMetadataFields] = useState<MetadataFieldId[]>(initialMetadata)
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
   const [metadataError, setMetadataError] = useState<string | null>(null)
-  const [suggestionEnabled, setSuggestionEnabled] = useState(initialSuggestionEnabled)
-  const [suggestionEndpoint, setSuggestionEndpoint] = useState(config?.suggestion_endpoint ?? '')
-  const [suggestionDeployment, setSuggestionDeployment] = useState(config?.suggestion_deployment ?? '')
-  const [suggestionApiKey, setSuggestionApiKey] = useState('')
-  const [selectedSuggestionRules, setSelectedSuggestionRules] = useState<SuggestionRuleId[]>(initialSuggestionSelection)
-  const [suggestionError, setSuggestionError] = useState<string | null>(null)
 
   const organizationChanged = config ? organization !== config.organization : organization.length > 0
   const projectChanged = config ? project !== config.project : project.length > 0
@@ -114,22 +84,6 @@ export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabPr
     )
   }
 
-  const handleSuggestionEnabledToggle = (checked: boolean) => {
-    setSuggestionEnabled(checked)
-    if (checked && selectedSuggestionRules.length === 0) {
-      setSelectedSuggestionRules(initialSuggestionSelection)
-    }
-  }
-
-  const handleSuggestionRuleToggle = (id: SuggestionRuleId, checked: boolean) => {
-    setSelectedSuggestionRules((current) => {
-      if (checked) {
-        return current.includes(id) ? current : [...current, id]
-      }
-      return current.filter((rule) => rule !== id)
-    })
-  }
-
   const handleTest = () => {
     setTestResult(null)
     executeTest({
@@ -141,7 +95,6 @@ export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabPr
 
   const handleSave = () => {
     setMetadataError(null)
-    setSuggestionError(null)
 
     if (metadataFields.length === 0) {
       setMetadataError('Select at least one metadata field to display.')
@@ -158,50 +111,22 @@ export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabPr
       return
     }
 
-    if (suggestionEnabled) {
-      if (!suggestionEndpoint || !suggestionDeployment) {
-        setSuggestionError('Provide both the Azure OpenAI endpoint and deployment to enable suggestion scoring.')
-        return
-      }
-      if (!config?.suggestion_api_key_encrypted && !suggestionApiKey) {
-        setSuggestionError('Enter your Azure OpenAI API key to enable suggestion scoring.')
-        return
-      }
-      if (selectedSuggestionRules.length === 0) {
-        setSuggestionError('Select at least one suggestion rule to evaluate.')
-        return
-      }
-    }
-
     execute({
       organization,
       project,
       patToken: patToken || undefined,
       metadataFields,
-      suggestionEnabled,
-      suggestionEndpoint: suggestionEnabled ? suggestionEndpoint : undefined,
-      suggestionDeployment: suggestionEnabled ? suggestionDeployment : undefined,
-      suggestionApiKey: suggestionEnabled ? suggestionApiKey || undefined : undefined,
-      suggestionRules: suggestionEnabled ? selectedSuggestionRules : [],
     })
   }
 
   const isLoading = status === 'executing'
   const isTesting = testStatus === 'executing'
-  const suggestionFieldsChanged =
-    suggestionEnabled !== initialSuggestionEnabled ||
-    (suggestionEnabled &&
-      (suggestionEndpoint !== (config?.suggestion_endpoint ?? '') ||
-        suggestionDeployment !== (config?.suggestion_deployment ?? '') ||
-        suggestionApiKey !== '' ||
-        !stringArraysEqual(selectedSuggestionRules, initialSuggestionSelection)))
 
   const hasChanges =
     organization !== (config?.organization || '') ||
     project !== (config?.project || '') ||
     patToken !== '' ||
-    !arraysEqual(metadataFields, initialMetadata) ||
-    suggestionFieldsChanged
+    !arraysEqual(metadataFields, initialMetadata)
 
   return (
     <div className="space-y-8">
@@ -309,96 +234,7 @@ export default function ADOConfigTab({ config, suggestionRules }: ADOConfigTabPr
               />
             ))}
           </div>
-          {metadataError ? <p className="text-xs text-rose-600">{metadataError}</p> : null}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="space-y-2">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <CardTitle>Suggestion scoring</CardTitle>
-              <CardDescription>Manage Azure OpenAI credentials and the suggestion rules used for scoring.</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-neutral-600">Enabled</span>
-              <Switch
-                checked={suggestionEnabled}
-                onCheckedChange={handleSuggestionEnabledToggle}
-                disabled={isLoading}
-                aria-label="Toggle suggestion scoring"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {suggestionEnabled ? (
-            <>
-              <FormSection title="Azure OpenAI">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <FieldBlock id="suggestion-endpoint" label="Endpoint URL" required>
-                    <Input
-                      id="suggestion-endpoint"
-                      type="url"
-                      value={suggestionEndpoint}
-                      onChange={(event) => setSuggestionEndpoint(event.target.value)}
-                      placeholder="https://your-resource.openai.azure.com/"
-                      disabled={isLoading}
-                    />
-                  </FieldBlock>
-                  <FieldBlock id="suggestion-deployment" label="Deployment name" required>
-                    <Input
-                      id="suggestion-deployment"
-                      value={suggestionDeployment}
-                      onChange={(event) => setSuggestionDeployment(event.target.value)}
-                      placeholder="gpt-4o-mini"
-                      disabled={isLoading}
-                    />
-                  </FieldBlock>
-                </div>
-                <RevealableInput
-                  id="suggestion-api-key"
-                  label="API key"
-                  value={suggestionApiKey}
-                  onChange={(event) => setSuggestionApiKey(event.target.value)}
-                  placeholder={config?.suggestion_api_key_encrypted ? 'Key stored - enter to replace' : '••••••••••'}
-                  helpText="Stored encrypted at rest. Leave blank to keep the current key."
-                  disabled={isLoading}
-                />
-              </FormSection>
-
-              <FormSection
-                title="Active suggestion rules"
-                description="Turn rules on or off to reflect how your team defines a ready story."
-              >
-                <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200 dark:divide-neutral-700 dark:border-neutral-700">
-                  {suggestionRules.map((rule) => {
-                    const checked = selectedSuggestionRules.includes(rule.id)
-                    return (
-                      <li key={rule.id} className="flex items-start justify-between gap-4 bg-white px-4 py-3 dark:bg-neutral-900">
-                        <div>
-                          <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{rule.title}</p>
-                          <p className="text-xs text-neutral-500 dark:text-neutral-400">{rule.description}</p>
-                        </div>
-                        <Switch
-                          checked={checked}
-                          onCheckedChange={(value) => handleSuggestionRuleToggle(rule.id, value)}
-                          disabled={isLoading}
-                          aria-label={`Toggle ${rule.title}`}
-                        />
-                      </li>
-                    )
-                  })}
-                </ul>
-              </FormSection>
-            </>
-          ) : (
-            <p className="text-sm text-neutral-500">
-              Suggestion scoring is currently disabled. Flip the toggle to connect Azure OpenAI and run automated suggestion checks.
-            </p>
-          )}
-
-          {suggestionError ? <p className="text-xs text-rose-600">{suggestionError}</p> : null}
+          <FormError error={metadataError} />
         </CardContent>
       </Card>
     </div>

@@ -6,9 +6,8 @@ import { cn } from '@shared/utils'
 
 interface RevealableInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   id: string
-  label: string
+  label?: string
   helpText?: string
-  error?: string
   revealed?: boolean
   required?: boolean
 }
@@ -18,7 +17,6 @@ export function RevealableInput({
   label,
   value,
   helpText,
-  error,
   revealed = false,
   className,
   required,
@@ -26,19 +24,20 @@ export function RevealableInput({
 }: RevealableInputProps) {
   const [isRevealed, setIsRevealed] = React.useState(revealed)
   const helpTextId = helpText ? `${id}-help` : undefined
-  const errorId = error ? `${id}-error` : undefined
-  const describedBy = [helpTextId, errorId].filter(Boolean).join(' ') || undefined
+  const describedBy = helpTextId || undefined
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={id} className="text-sm text-neutral-500">
-        {label}
-        {required && (
-          <span className="text-red-500 ml-0.5" aria-label="required">
-            *
-          </span>
-        )}
-      </label>
+      {label && (
+        <label htmlFor={id} className="text-sm text-neutral-500">
+          {label}
+          {required && (
+            <span className="text-red-500 ml-0.5" aria-label="required">
+              *
+            </span>
+          )}
+        </label>
+      )}
       <div className="relative">
         <Input
           id={id}
@@ -47,7 +46,6 @@ export function RevealableInput({
           className="pr-16"
           autoComplete="off"
           aria-required={required}
-          aria-invalid={!!error}
           aria-describedby={describedBy}
           {...props}
         />
@@ -57,7 +55,7 @@ export function RevealableInput({
           size="sm"
           onClick={() => setIsRevealed((prev) => !prev)}
           aria-pressed={isRevealed}
-          aria-label={`${isRevealed ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          aria-label={`${isRevealed ? 'Hide' : 'Show'} ${label ? label.toLowerCase() : 'value'}`}
           className="absolute right-1.5 top-1/2 h-7 -translate-y-1/2 px-2 text-xs text-neutral-600 hover:text-neutral-900"
         >
           {isRevealed ? 'Hide' : 'Show'}
@@ -66,11 +64,6 @@ export function RevealableInput({
       {helpText && (
         <p id={helpTextId} className="text-xs text-neutral-500">
           {helpText}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} role="alert" className="text-xs text-red-600">
-          {error}
         </p>
       )}
     </div>

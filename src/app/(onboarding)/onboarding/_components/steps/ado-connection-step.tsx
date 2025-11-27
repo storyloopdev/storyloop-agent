@@ -2,14 +2,17 @@
 
 import { useState, useEffect } from 'react'
 import { useAction } from 'next-safe-action/hooks'
+import { toast } from 'sonner'
 import { AlertCircle, CheckCircle2, Loader2, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { RevealableInput } from '@/components/revealable-input'
 import { FieldBlock } from '@/components/field-block'
 import { FormSection } from '@/components/form-section'
+import { FormError } from '@/components/form-error'
 import { Alert, AlertDescription } from '@/components/alert'
-import { testConnection, updateConnection } from '@/app/(app)/settings/actions'
+import { testConnection, updateConnectionOnboarding } from '@/app/(app)/settings/actions'
+import { extractFieldErrors } from '@/lib/errors/extract-zod-errors'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
@@ -20,18 +23,12 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
   const [isSaved, setIsSaved] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string>('')
 
   // Check if already configured
   const config = initialConfig as AdoConfiguration | null | undefined
   const isConfigured = Boolean(config?.organization && config?.project && config?.pat_token_encrypted)
-
-  console.log('[ADOConnectionStep] Render state:', {
-    isConfigured,
-    isEditing,
-    hasOrg: !!config?.organization,
-    hasProject: !!config?.project,
-    hasPAT: !!config?.pat_token_encrypted,
-  })
 
   // Load existing config from props
   useEffect(() => {
@@ -70,44 +67,61 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
     },
   })
 
-  const { execute: executeSave, status: saveStatus } = useAction(updateConnection, {
+  const { execute: executeSave, status: saveStatus } = useAction(updateConnectionOnboarding, {
     onSuccess: ({ data }) => {
       if (data?.success) {
+        // Clear errors on success
+        setFieldErrors({})
+        setFormError('')
+        setTestResult(null)
         setIsSaved(true)
+        toast.success('Azure DevOps connection saved successfully')
         // Mark step as complete
         setTimeout(() => {
           onComplete()
         }, 500)
+      } else {
+        setFormError('Failed to save configuration. Please try again.')
       }
     },
     onError: ({ error }) => {
-      let errorMessage = 'Failed to save configuration.'
-
-      if (error.serverError) {
-        errorMessage = String(error.serverError)
-      } else if (error.validationErrors) {
-        const firstError = error.validationErrors?._errors?.[0]
-        if (firstError) {
-          errorMessage = firstError
-        }
+      // Extract and display field-level validation errors
+      if (error.validationErrors) {
+        const errors = extractFieldErrors(error.validationErrors)
+        setFieldErrors(errors)
+        setFormError('') // Clear form-level error when showing field errors
+        setTestResult(null) // Clear test result when showing validation errors
+      } else if (error.serverError) {
+        // Display server errors as form-level errors
+        setFormError(error.serverError)
+        setFieldErrors({}) // Clear field errors when showing form error
+        setTestResult(null)
+      } else {
+        setFormError('Failed to save configuration. Please try again.')
+        setFieldErrors({})
+        setTestResult(null)
       }
-
-      setTestResult({
-        success: false,
-        message: errorMessage,
-      })
     },
   })
 
-  const handleTest = () => {
-    console.log('[ADOConnectionStep] handleTest called:', {
-      hasOrganization: !!organization,
-      hasProject: !!project,
-      hasPatToken: !!patToken,
-    })
+  // Input handlers that clear field errors on change
+  const handleOrganizationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFieldErrors(prev => ({ ...prev, organization: '' }))
+    setOrganization(e.target.value)
+  }
 
+  const handleProjectChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFieldErrors(prev => ({ ...prev, project: '' }))
+    setProject(e.target.value)
+  }
+
+  const handlePatTokenChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFieldErrors(prev => ({ ...prev, patToken: '' }))
+    setPatToken(e.target.value)
+  }
+
+  const handleTest = () => {
     if (!organization || !project || !patToken) {
-      console.log('[ADOConnectionStep] Missing required fields for test')
       setTestResult({
         success: false,
         message: 'Please fill in all fields before testing.',
@@ -124,17 +138,8 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
   }
 
   const handleSave = async () => {
-    console.log('[ADOConnectionStep] handleSave called:', {
-      isConfigured,
-      isEditing,
-      hasOrganization: !!organization,
-      hasProject: !!project,
-      hasPatToken: !!patToken,
-    })
-
     // If already configured and not editing, save to mark as complete
     if (isConfigured && !isEditing) {
-      console.log('[ADOConnectionStep] Already configured - saving to mark complete')
       // Save with existing Azure DevOps org/project (no PAT = keep existing encrypted value)
       executeSave({
         organization,
@@ -182,12 +187,6 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
       })
       return
     }
-
-    console.log('[ADOConnectionStep] Saving configuration:', {
-      organization,
-      project,
-      updatingPAT: isUpdatingPat,
-    })
 
     executeSave({
       organization,
@@ -250,7 +249,7 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
 
               {/* Continue button for already configured */}
               <div className="pt-4">
-                <Button onClick={handleSave} className="w-full" size="lg" variant="default">
+                <Button type="button" onClick={handleSave} className="w-full" size="lg" variant="default">
                   Continue
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
@@ -266,6 +265,7 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
                   id="organization"
                   label="Organization"
                   required
+                  error={fieldErrors.organization}
                   helpText={
                     <span>
                       From https://dev.azure.com/<span className="font-medium">your-organization</span>
@@ -275,17 +275,17 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
                   <Input
                     id="organization"
                     value={organization}
-                    onChange={(e) => setOrganization(e.target.value)}
+                    onChange={handleOrganizationChange}
                     placeholder="your-organization"
                     disabled={isLoading}
                   />
                 </FieldBlock>
 
-                <FieldBlock id="project" label="Project" required>
+                <FieldBlock id="project" label="Project" required error={fieldErrors.project}>
                   <Input
                     id="project"
                     value={project}
-                    onChange={(e) => setProject(e.target.value)}
+                    onChange={handleProjectChange}
                     placeholder="MyProject"
                     disabled={isLoading}
                   />
@@ -293,23 +293,28 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
 
                 {/* PAT token - show when editing (optional to update) */}
                 {isEditing && (
-                  <RevealableInput
+                  <FieldBlock
                     id="patToken"
                     label="Personal access token"
-                    value={patToken}
-                    onChange={(event) => {
-                      setPatToken(event.target.value)
-                      setTestResult(null) // Clear test result when token changes
-                    }}
-                    placeholder="••••••••••"
-                    disabled={isLoading || isTesting}
-                    required={!isConfigured} // Only required on first setup
+                    required={!isConfigured}
+                    error={fieldErrors.patToken}
                     helpText={
                       isConfigured
                         ? "Leave blank to keep existing token. Enter new token to update."
                         : "Create a PAT in Azure DevOps with Work Items - Read permissions."
                     }
-                  />
+                  >
+                    <RevealableInput
+                      id="patToken"
+                      value={patToken}
+                      onChange={(event) => {
+                        handlePatTokenChange(event)
+                        setTestResult(null) // Clear test result when token changes
+                      }}
+                      placeholder="••••••••••"
+                      disabled={isLoading || isTesting}
+                    />
+                  </FieldBlock>
                 )}
               </FormSection>
 
@@ -345,9 +350,13 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
                 </div>
               )}
 
+              {/* Form-level error display */}
+              {formError && <FormError error={formError} />}
+
               {/* Continue button */}
               <div className="pt-2">
                 <Button
+                  type="button"
                   onClick={handleSave}
                   className="w-full"
                   disabled={!canProceed || isLoading}
