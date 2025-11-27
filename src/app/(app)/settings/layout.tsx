@@ -7,6 +7,7 @@ const adminNavGroups = [
     title: 'Configuration',
     items: [
       { href: '/settings/ado', label: 'Azure DevOps' },
+      { href: '/settings/openai', label: 'Azure OpenAI' },
       { href: '/settings/api-keys', label: 'API Keys' },
     ],
   },

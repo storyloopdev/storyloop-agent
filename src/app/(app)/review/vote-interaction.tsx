@@ -21,10 +21,9 @@ import type { ReviewCandidate } from '@shared/types'
 
 interface VoteInteractionProps {
   candidate: ReviewCandidate
-  suggestionEnabled: boolean
 }
 
-export function VoteInteraction({ candidate, suggestionEnabled }: VoteInteractionProps) {
+export function VoteInteraction({ candidate }: VoteInteractionProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
@@ -66,10 +65,6 @@ export function VoteInteraction({ candidate, suggestionEnabled }: VoteInteractio
       onVote={handleVote}
       candidate={candidate}
       errorMessage={voteError}
-      suggestionEnabled={suggestionEnabled}
-      suggestionReady={candidate.suggestionReady}
-      isSuggestionScoring={false}
-      suggestionError={null}
     />
   )
 }

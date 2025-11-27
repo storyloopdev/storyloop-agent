@@ -8,11 +8,6 @@ import {
   clearSetupComplete as clearConfigSetupComplete
 } from '@/lib/db/queries/settings'
 import { DEFAULT_METADATA_FIELDS, isMetadataFieldId } from '../metadata'
-import {
-  DEFAULT_ACTIVE_SUGGESTION_RULE_IDS,
-  DEFAULT_SUGGESTION_RULES,
-  type SuggestionRuleId,
-} from '../suggestion/rules'
 import type { Database } from '@/lib/db/database.types'
 
 type Workspace = Database['public']['Tables']['workspaces']['Row']
@@ -188,7 +183,6 @@ export class SetupService {
       suggestionEndpoint?: string | null
       suggestionDeployment?: string | null
       suggestionApiKey?: string
-      suggestionRules?: SuggestionRuleId[]
       suggestionEnabled?: boolean
     }
   ): Promise<Workspace> {
@@ -215,29 +209,12 @@ export class SetupService {
       ? config.suggestionDeployment ?? existing?.suggestion_deployment ?? null
       : null
 
-    const normalizedSuggestionRules = suggestionEnabled
-      ? Array.from(
-          new Set(
-            (config.suggestionRules && config.suggestionRules.length > 0
-              ? config.suggestionRules
-              : existing?.suggestion_rules?.length
-                ? (existing.suggestion_rules as unknown as SuggestionRuleId[])
-                : DEFAULT_ACTIVE_SUGGESTION_RULE_IDS) as SuggestionRuleId[],
-          ),
-        )
-      : []
-
     const suggestionApiKeyEncrypted = suggestionEnabled
       ? config.suggestionApiKey
         ? encrypt(config.suggestionApiKey)
         : existing?.suggestion_api_key_encrypted ?? null
       : null
 
-    const existingSuggestionRules = (existing?.suggestion_rules as unknown as SuggestionRuleId[] | undefined) ?? []
-    const suggestionRulesChanged = suggestionEnabled
-      ? normalizedSuggestionRules.length !== existingSuggestionRules.length ||
-        normalizedSuggestionRules.some((rule) => !existingSuggestionRules.includes(rule))
-      : existingSuggestionRules.length > 0
     const suggestionEndpointChanged = suggestionEnabled
       ? suggestionEndpoint !== existing?.suggestion_endpoint
       : Boolean(existing?.suggestion_endpoint)
@@ -246,21 +223,13 @@ export class SetupService {
       : Boolean(existing?.suggestion_deployment)
     const suggestionApiKeyChanged = suggestionEnabled ? Boolean(config.suggestionApiKey) : Boolean(existing?.suggestion_api_key_encrypted)
     const suggestionEnabledChanged = suggestionEnabled !== previouslyEnabled
-    const suggestionUpdatedAt =
-      suggestionEnabledChanged ||
-      suggestionEndpointChanged ||
-      suggestionDeploymentChanged ||
-      suggestionApiKeyChanged ||
-      suggestionRulesChanged
-        ? new Date().toISOString()
-        : existing?.suggestion_updated_at ?? null
 
     if (suggestionEnabled) {
       if (!suggestionEndpoint || !suggestionDeployment) {
-        throw new Error('Azure OpenAI endpoint and deployment are required for suggestion scoring.')
+        throw new Error('Azure OpenAI endpoint and deployment are required to enable AI suggestions.')
       }
       if (!suggestionApiKeyEncrypted) {
-        throw new Error('Azure OpenAI API key is required for suggestion scoring.')
+        throw new Error('Azure OpenAI API key is required to enable AI suggestions.')
       }
     }
 
@@ -277,8 +246,6 @@ export class SetupService {
       suggestion_endpoint: suggestionEndpoint,
       suggestion_deployment: suggestionDeployment,
       suggestion_api_key_encrypted: suggestionApiKeyEncrypted,
-      suggestion_rules: normalizedSuggestionRules as unknown as string[],
-      suggestion_updated_at: suggestionUpdatedAt,
     })
   }
 
@@ -306,10 +273,6 @@ export class SetupService {
    */
   async clearSetupCompletion(workspaceId: string): Promise<void> {
     await clearConfigSetupComplete(workspaceId)
-  }
-
-  getDefaultSuggestionRules() {
-    return DEFAULT_SUGGESTION_RULES
   }
 
   /**

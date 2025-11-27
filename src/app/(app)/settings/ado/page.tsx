@@ -1,7 +1,6 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
 import ADOConfigTab from '../tabs/ado-config-tab'
-import { DEFAULT_SUGGESTION_RULES } from '@shared/suggestion/rules'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +26,7 @@ export default async function ADOSettingsPage() {
           </div>
         )}
 
-        <ADOConfigTab config={config} suggestionRules={DEFAULT_SUGGESTION_RULES} />
+        <ADOConfigTab config={config} />
       </div>
     </section>
   )

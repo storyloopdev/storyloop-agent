@@ -23,8 +23,6 @@ export interface AdoConfiguration {
   suggestion_endpoint?: string | null
   suggestion_deployment?: string | null
   suggestion_api_key_encrypted?: string | null
-  suggestion_rules?: string[]
-  suggestion_updated_at?: string | null
   suggestion_vote_points?: number
   metadata_fields?: string[]
   pat_token_encrypted?: string
@@ -76,8 +74,6 @@ export async function getAdoConfiguration(workspaceId: string): Promise<AdoConfi
     suggestion_endpoint: workspace.suggestion_endpoint,
     suggestion_deployment: workspace.suggestion_deployment,
     suggestion_api_key_encrypted: workspace.suggestion_api_key_encrypted,
-    suggestion_rules: workspace.suggestion_rules || [],
-    suggestion_updated_at: workspace.suggestion_updated_at || undefined,
     suggestion_vote_points: workspace.suggestion_vote_points || 1,
     metadata_fields: workspace.ado_metadata_fields || [],
   }
@@ -113,8 +109,6 @@ export async function setAdoConfiguration(
   if (config.suggestion_deployment !== undefined) updateData.suggestion_deployment = config.suggestion_deployment
   if (config.suggestion_api_key_encrypted !== undefined)
     updateData.suggestion_api_key_encrypted = config.suggestion_api_key_encrypted
-  if (config.suggestion_rules !== undefined) updateData.suggestion_rules = config.suggestion_rules
-  if (config.suggestion_updated_at !== undefined) updateData.suggestion_updated_at = config.suggestion_updated_at
   if (config.suggestion_vote_points !== undefined) updateData.suggestion_vote_points = config.suggestion_vote_points
   if (config.metadata_fields !== undefined) updateData.ado_metadata_fields = config.metadata_fields
 

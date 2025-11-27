@@ -1,12 +1,8 @@
 import { z } from 'zod'
 
 import { DEFAULT_METADATA_FIELDS, METADATA_FIELD_IDS } from '../metadata'
-import { SUGGESTION_RULE_IDS } from '../suggestion/rules'
 
 const MetadataFieldEnum = z.enum(METADATA_FIELD_IDS)
-const SuggestionRuleEnum = z.enum(
-  SUGGESTION_RULE_IDS as [typeof SUGGESTION_RULE_IDS[number], ...typeof SUGGESTION_RULE_IDS[number][]],
-)
 
 type MetadataFieldEnumType = z.infer<typeof MetadataFieldEnum>
 
@@ -49,7 +45,6 @@ export const SetupConnectionSchema = z.object({
     .optional()
     .or(z.literal(''))
     .transform((value) => (value ? value : undefined)),
-  suggestionRules: z.array(SuggestionRuleEnum).optional(),
   suggestionEnabled: z.boolean().optional(),
 })
 
@@ -84,12 +79,10 @@ export const transformSetupConnectionInput = (
   suggestionEndpoint?: string
   suggestionDeployment?: string
   suggestionApiKey?: string
-  suggestionRules?: typeof SUGGESTION_RULE_IDS[number][]
   suggestionEnabled?: boolean
 } => {
   const selected = input.metadataFields ?? DEFAULT_METADATA_FIELDS
   const unique = Array.from(new Set(selected))
-  const suggestionSelected = input.suggestionRules ? Array.from(new Set(input.suggestionRules)) : undefined
   return {
     organization: input.organization,
     project: input.project,
@@ -98,7 +91,6 @@ export const transformSetupConnectionInput = (
     suggestionEndpoint: input.suggestionEndpoint,
     suggestionDeployment: input.suggestionDeployment,
     suggestionApiKey: input.suggestionApiKey,
-    suggestionRules: suggestionSelected,
     suggestionEnabled: input.suggestionEnabled,
   }
 }

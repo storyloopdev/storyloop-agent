@@ -1,43 +1,21 @@
 ﻿import FieldPill from './field-pill'
 import { Badge } from '@/components/badge'
-import { Button } from '@/components/button'
 import { cn } from '@shared/utils'
 import type { ReviewCandidate } from '@shared/types'
-import { SUGGESTION_VIOLATION_DICTIONARY } from '@shared/suggestion/rules'
 import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 interface FieldSectionProps {
   candidate: ReviewCandidate
   isLoadingNext?: boolean
-  suggestionEnabled?: boolean
-  onRescore?: () => void
-  isRescoring?: boolean
-  suggestionReady?: boolean
-  suggestionError?: string | null
-  isSuggestionScoring?: boolean
 }
 
 export default function FieldSection({
   candidate,
   isLoadingNext = false,
-  suggestionEnabled = false,
-  onRescore,
-  isRescoring = false,
-  suggestionReady = false,
-  suggestionError = null,
-  isSuggestionScoring = false,
 }: FieldSectionProps) {
   const isAcceptanceCriteria = candidate.field === 'ACCEPTANCE_CRITERIA'
   const showActiveField = candidate.field !== 'TITLE'
-  const suggestionReport = candidate.suggestionReport ?? null
-  const suggestionScore =
-    typeof suggestionReport?.suggestionScore === 'number'
-      ? suggestionReport.suggestionScore
-      : typeof candidate.suggestionScore === 'number'
-        ? candidate.suggestionScore
-        : null
-  const suggestionUpdatedAt = candidate.suggestionUpdatedAt ?? null
 
   return (
     <section className={cn('space-y-6 transition-opacity', isLoadingNext && 'opacity-60')}>
@@ -57,19 +35,6 @@ export default function FieldSection({
           {candidate.title}
         </h1>
 
-        {suggestionEnabled && (
-          <SuggestionInsight
-            score={suggestionScore}
-            report={suggestionReport}
-            updatedAt={suggestionUpdatedAt}
-            onRescore={onRescore}
-            isRescoring={isRescoring}
-            isScoring={isSuggestionScoring}
-            isReady={suggestionReady}
-            errorMessage={suggestionError}
-          />
-        )}
-
         {showActiveField && (
           <div
             className={cn(
@@ -88,238 +53,6 @@ export default function FieldSection({
       </div>
     </section>
   )
-}
-
-interface SuggestionInsightProps {
-  score: number | null
-  report: ReviewCandidate['suggestionReport'] | null
-  updatedAt: string | null
-  onRescore?: () => void
-  isRescoring: boolean
-  isScoring: boolean
-  isReady: boolean
-  errorMessage: string | null
-}
-
-function SuggestionInsight({
-  score,
-  report,
-  updatedAt,
-  onRescore,
-  isRescoring,
-  isScoring,
-  isReady,
-  errorMessage,
-}: SuggestionInsightProps) {
-  const topViolations = report?.violations?.slice(0, 3) ?? []
-  const formattedUpdatedAt = formatSuggestionUpdatedAt(updatedAt)
-  const hasReport = Boolean(report)
-  const loadingLabel = isRescoring ? 'Rescoring…' : 'Scoring…'
-
-  return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-5 transition-colors dark:border-zinc-800 dark:bg-zinc-900/40">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-zinc-500 dark:text-zinc-400">
-            Suggestion score
-          </p>
-          <p className="text-base font-medium text-zinc-900 dark:text-zinc-100">
-            {isScoring && !isRescoring
-              ? 'Evaluating against your rules…'
-              : formattedUpdatedAt
-                ? `Updated ${formattedUpdatedAt}`
-                : 'AI feedback tailored to your rules'}
-          </p>
-        </div>
-        <SuggestionScoreBadge score={score} isLoading={isScoring} loadingLabel={loadingLabel} size="lg" />
-      </div>
-
-      {!isReady && hasReport && !isRescoring && isScoring && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-          Refreshing insights for the latest content…
-        </p>
-      )}
-
-      {errorMessage && (
-        <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{errorMessage}</p>
-      )}
-
-      {hasReport ? (
-        <div className="mt-4 space-y-4">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-              Top signals
-            </p>
-            {topViolations.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {topViolations.map((violation) => (
-                  <span
-                    key={violation}
-                    className="rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                    title={formatViolationDescription(violation)}
-                  >
-                    {violation}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">No violations detected.</p>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-              Rationale
-            </p>
-            <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-200">{report!.rationale}</p>
-          </div>
-
-          <div className="text-xs text-zinc-500 dark:text-zinc-400">
-            <span className="font-semibold text-zinc-600 dark:text-zinc-200">Breakdown:</span>{' '}
-            Title {report!.breakdown.title} • Description {report!.breakdown.description} • AC{' '}
-            {report!.breakdown.acceptanceCriteria}
-          </div>
-
-          {onRescore ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRescore}
-              disabled={isRescoring || isScoring}
-            >
-              {isRescoring || isScoring ? loadingLabel : 'Rescore'}
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-sm text-zinc-600 dark:text-zinc-300">
-            {isScoring
-              ? 'Score is on the way - give it a moment.'
-              : 'Score will appear once the AI finishes evaluating this work item.'}
-          </p>
-          {onRescore ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRescore}
-              disabled={isRescoring || isScoring}
-            >
-              {isRescoring || isScoring ? loadingLabel : 'Run score'}
-            </Button>
-          ) : null}
-        </div>
-      )}
-    </div>
-  )
-}
-
-interface SuggestionScoreBadgeProps {
-  score: number | null
-  isLoading: boolean
-  size?: 'md' | 'lg'
-  loadingLabel?: string
-}
-
-function SuggestionScoreBadge({
-  score,
-  isLoading,
-  size = 'md',
-  loadingLabel = 'Scoring…',
-}: SuggestionScoreBadgeProps) {
-  if (isLoading) {
-    return (
-      <Badge
-        variant="soft"
-        className={cn(
-          'animate-pulse border border-zinc-300 text-xs uppercase tracking-[0.2em] text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
-          size === 'lg' ? 'px-4 py-2 text-sm' : 'px-3 py-1',
-        )}
-      >
-        {loadingLabel}
-      </Badge>
-    )
-  }
-
-  if (score === null || Number.isNaN(score)) {
-    return (
-      <Badge
-        variant="outline"
-        className={cn(
-          'text-xs uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-300',
-          size === 'lg' ? 'px-4 py-2 text-sm' : 'px-3 py-1',
-        )}
-      >
-        Pending
-      </Badge>
-    )
-  }
-
-  const tone = resolveScoreTone(score)
-
-  return (
-    <Badge
-      variant="soft"
-      className={cn(
-        'border text-xs font-semibold uppercase tracking-[0.2em]',
-        tone.background,
-        tone.text,
-        tone.border,
-        size === 'lg' ? 'px-4 py-2 text-sm' : 'px-3 py-1',
-      )}
-    >
-      {score}%
-    </Badge>
-  )
-}
-
-function resolveScoreTone(score: number) {
-  if (score >= 85) {
-    return {
-      background: 'bg-emerald-50',
-      border: 'border border-emerald-200',
-      text: 'text-emerald-700',
-    }
-  }
-
-  if (score >= 65) {
-    return {
-      background: 'bg-amber-50',
-      border: 'border border-amber-200',
-      text: 'text-amber-700',
-    }
-  }
-
-  return {
-    background: 'bg-rose-50',
-    border: 'border border-rose-200',
-    text: 'text-rose-700',
-  }
-}
-
-function formatViolationDescription(code: string): string {
-  return (
-    SUGGESTION_VIOLATION_DICTIONARY[code as keyof typeof SUGGESTION_VIOLATION_DICTIONARY] ??
-    code.replace(/_/g, ' ')
-  )
-}
-
-function formatSuggestionUpdatedAt(iso: string | null): string | null {
-  if (!iso) {
-    return null
-  }
-
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
 }
 
 const markdownComponents: Components = {

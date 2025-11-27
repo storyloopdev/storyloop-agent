@@ -9,12 +9,13 @@ import type {
   GetAgentConfigResponse,
   WorkerSettings,
 } from '@/lib/db/types/agent.types'
+import { DEFAULT_ACTIVE_SUGGESTION_RULE_IDS } from '@shared/suggestion/rules'
 
 // Default worker settings when none exist
 // schedule_interval_ms = how often the worker creates tasks
 const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
   fetcher: { enabled: true, schedule_interval_ms: 28800000 },       // 8 hours
-  suggestion: { enabled: true },
+  suggestion: { enabled: true, active_rules: DEFAULT_ACTIVE_SUGGESTION_RULE_IDS },
   apply: { enabled: true },
   logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
   maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours

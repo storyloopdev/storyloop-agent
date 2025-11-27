@@ -42,19 +42,19 @@ export async function getRecommendedVersion(): Promise<VersionWithRollout | null
     .select(
       `
       *,
-      rollout:agent_version_rollouts(*)
+      rollout:agent_version_rollouts!inner(*)
     `
     )
     .eq('is_stable', true)
-    .eq('agent_version_rollouts.is_recommended', true)
-    .single()
+    .eq('rollout.is_recommended', true)
+    .maybeSingle()
 
   if (error) {
     console.error('[agent-versions] Failed to get recommended version:', error)
     return null
   }
 
-  return data as VersionWithRollout
+  return data as VersionWithRollout | null
 }
 
 /**

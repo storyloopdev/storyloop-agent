@@ -74,16 +74,16 @@ export function registerDefaultStepsClient(): void {
     layout: 'narrow',
   })
 
-  // Step 5: Suggestion Configuration (narrow layout - optional)
+  // Step 5: Azure OpenAI Configuration (narrow layout - required)
   registerStep({
     id: 'suggestion',
-    title: 'AI Suggestions',
-    description: 'Set up AI-powered suggestion scoring',
-    required: false,
+    title: 'Connect Azure OpenAI',
+    description: 'Required to enable AI-powered suggestions',
+    required: true,
     component: SuggestionStep,
     validate: noValidation,
     dependencies: ['ado-connection'],
-    skippable: true,
+    skippable: false,
     layout: 'narrow',
   })
 

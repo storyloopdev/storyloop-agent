@@ -5,6 +5,7 @@ import { Switch } from '@/components/switch'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SegmentedControl } from '../segmented-control'
+import { DEFAULT_SUGGESTION_RULES, type SuggestionRuleId } from '@shared/suggestion/rules'
 import type {
   FetcherWorkerSettings,
   SuggestionWorkerSettings,
@@ -22,6 +23,9 @@ type WorkerSettingsMap = {
   logger: LoggerWorkerSettings
   maintain: MaintainWorkerSettings
 }
+
+// Workers that have configurable inline settings
+const WORKERS_WITH_SETTINGS = new Set<WorkerType>(['fetcher', 'suggestion', 'logger', 'maintain'])
 
 interface WorkerCardProps<T extends WorkerType> {
   type: T
@@ -45,7 +49,7 @@ export function WorkerCard<T extends WorkerType>({
   onSettingsChange,
 }: WorkerCardProps<T>) {
   const isEnabled = settings.enabled
-  const hasSettings = type !== 'suggestion' && type !== 'apply'
+  const hasSettings = WORKERS_WITH_SETTINGS.has(type)
 
   return (
     <div
@@ -148,6 +152,14 @@ function WorkerInlineSettings<T extends WorkerType>({
           isLoading={isLoading}
         />
       )
+    case 'suggestion':
+      return (
+        <SuggestionInlineSettings
+          settings={settings as SuggestionWorkerSettings}
+          onChange={onSettingsChange as (s: Partial<SuggestionWorkerSettings>) => void}
+          isLoading={isLoading}
+        />
+      )
     case 'logger':
       return (
         <LoggerInlineSettings
@@ -194,6 +206,61 @@ function FetcherInlineSettings({ settings, onChange, isLoading }: FetcherInlineS
         disabled={isLoading || isPending}
       />
       {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+    </div>
+  )
+}
+
+interface SuggestionInlineSettingsProps {
+  settings: SuggestionWorkerSettings
+  onChange: (settings: Partial<SuggestionWorkerSettings>) => void
+  isLoading: boolean
+}
+
+function SuggestionInlineSettings({ settings, onChange, isLoading }: SuggestionInlineSettingsProps) {
+  const [isPending, startTransition] = useTransition()
+
+  const handleRuleToggle = (ruleId: SuggestionRuleId, enabled: boolean) => {
+    startTransition(() => {
+      const currentRules = settings.active_rules || []
+      const newRules = enabled
+        ? [...currentRules, ruleId]
+        : currentRules.filter((id) => id !== ruleId)
+      onChange({ active_rules: newRules })
+    })
+  }
+
+  const activeRules = settings.active_rules || []
+
+  return (
+    <div className="space-y-2 pt-2">
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-muted-foreground">Active rules:</span>
+        {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+      </div>
+      <div className="grid gap-1.5">
+        {DEFAULT_SUGGESTION_RULES.map((rule) => {
+          const isActive = activeRules.includes(rule.id)
+          return (
+            <div
+              key={rule.id}
+              className={cn(
+                'flex items-center justify-between gap-3 rounded-md border px-2.5 py-1.5 transition-colors',
+                isActive ? 'bg-muted/50 border-muted-foreground/20' : 'border-transparent'
+              )}
+            >
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-medium">{rule.title}</div>
+                <div className="text-xs text-muted-foreground">{rule.description}</div>
+              </div>
+              <Switch
+                checked={isActive}
+                onCheckedChange={(enabled) => handleRuleToggle(rule.id, enabled)}
+                disabled={isLoading || isPending}
+              />
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -62,7 +62,7 @@ async function validateMetadata(workspaceId: string): Promise<boolean> {
 }
 
 /**
- * Validate suggestion step (always true - optional step)
+ * Validate Azure OpenAI configuration (required for AI suggestions)
  */
 async function validateSuggestion(workspaceId: string): Promise<boolean> {
   return await setupService.hasSuggestionConfiguration(workspaceId)
@@ -121,16 +121,16 @@ export function registerDefaultSteps(): void {
     skippable: false, // Not skippable - user always makes a choice (defaults or custom)
   })
 
-  // Step 5: Suggestion Configuration (optional)
+  // Step 5: Azure OpenAI Configuration (required)
   registerStep({
     id: 'suggestion',
-    title: 'Configure AI Suggestions',
-    description: 'Set up AI-powered suggestion scoring',
-    required: false,
+    title: 'Connect Azure OpenAI',
+    description: 'Required to enable AI-powered suggestions',
+    required: true,
     component: SuggestionStep,
     validate: validateSuggestion,
     dependencies: ['ado-connection'],
-    skippable: true,
+    skippable: false,
   })
 
   // Note: Completion is NOT a step - it's a terminal UI state shown by the wizard

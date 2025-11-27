@@ -1,6 +1,8 @@
 // Agent Architecture Types
 // These types correspond to the new agent tables in the database
 
+import type { SuggestionRuleId } from '@shared/suggestion/rules'
+
 export interface AgentKey {
   id: string
   workspace_id: string
@@ -169,6 +171,7 @@ export interface FetcherWorkerSettings {
 
 export interface SuggestionWorkerSettings {
   enabled: boolean
+  active_rules: SuggestionRuleId[]
 }
 
 export interface ApplyWorkerSettings {

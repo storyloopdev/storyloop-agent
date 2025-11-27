@@ -5,7 +5,9 @@ import { z } from 'zod'
 import { sharedEnv } from '@shared/env'
 import { decrypt } from '../crypto/encryption'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
+import { getAgentConfig } from '@/lib/db/queries/agent-configs'
 import { findCandidateById } from '@/lib/db/queries/candidates'
+import type { WorkerSettings } from '@/lib/db/types/agent.types'
 import { fetchWorkItemById } from '../ado/fetch-by-id'
 import {
   SUGGESTION_RULES_BY_ID,
@@ -150,14 +152,19 @@ async function fetchSuggestionConfig(workspaceId: string): Promise<SuggestionCon
     return null
   }
 
-  const { suggestion_endpoint, suggestion_deployment, suggestion_api_key_encrypted, suggestion_rules } = config
+  const { suggestion_endpoint, suggestion_deployment, suggestion_api_key_encrypted } = config
 
   if (!suggestion_endpoint || !suggestion_deployment || !suggestion_api_key_encrypted) {
     return null
   }
 
+  // Read rules from worker settings
+  const agentConfig = await getAgentConfig(workspaceId)
+  const workerSettings = agentConfig?.worker_settings as WorkerSettings | null
+  const suggestionSettings = workerSettings?.suggestion
+
   const apiKey = decrypt(suggestion_api_key_encrypted)
-  const rules = resolveActiveRules(suggestion_rules as SuggestionRuleId[])
+  const rules = resolveActiveRules(suggestionSettings?.active_rules)
 
   return {
     endpoint: suggestion_endpoint,

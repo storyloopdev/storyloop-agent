@@ -32,9 +32,8 @@ export default async function ReviewPage() {
     throw new Error('No workspace context')
   }
 
-  const [candidate, suggestionEnabled, configuration] = await Promise.all([
+  const [candidate, configuration] = await Promise.all([
     getNextCandidate(workspaceId),
-    setupService.hasSuggestionConfiguration(workspaceId),
     setupService.getConfiguration(workspaceId),
   ])
 
@@ -49,7 +48,6 @@ export default async function ReviewPage() {
         <Suspense fallback={<ReviewLoading />}>
           <ReviewBody
             candidate={candidate}
-            suggestionEnabled={suggestionEnabled}
             metadataFields={metadataFields}
             approvalThreshold={3}
           />
@@ -61,12 +59,10 @@ export default async function ReviewPage() {
 
 function ReviewBody({
   candidate,
-  suggestionEnabled,
   metadataFields,
   approvalThreshold,
 }: {
   candidate: ReviewCandidate | null
-  suggestionEnabled: boolean
   metadataFields: MetadataFieldId[]
   approvalThreshold: number
 }) {
@@ -90,14 +86,12 @@ function ReviewBody({
   return (
     <ReviewLayout
       candidate={candidate}
-      suggestionEnabled={suggestionEnabled}
       metadataFields={metadataFields}
       approvalThreshold={approvalThreshold}
     >
       <VoteInteraction
         key={candidate.id}
         candidate={candidate}
-        suggestionEnabled={suggestionEnabled}
       />
     </ReviewLayout>
   )

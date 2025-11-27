@@ -1,8 +1,8 @@
 /**
  * ReviewWorkflow - Client Component
  *
- * Orchestrates the complete review workflow including vote handling,
- * keyboard shortcuts, and suggestion scoring.
+ * Orchestrates the complete review workflow including vote handling
+ * and keyboard shortcuts.
  *
  * Must be client because:
  * - Uses useState for candidate state management
@@ -23,18 +23,16 @@ import { Card, CardContent } from '@/components/card'
 import type { ReviewCandidate } from '@shared/types'
 import type { MetadataFieldId } from '@shared/metadata'
 
-import { useVote, useReviewKeyboardShortcuts, useSuggestionScore } from '@/hooks'
+import { useVote, useReviewKeyboardShortcuts } from '@/hooks'
 
 interface ReviewWorkflowProps {
   initialCandidate: ReviewCandidate
-  suggestionEnabled: boolean
   metadataFields: MetadataFieldId[]
   approvalThreshold: number
 }
 
 export default function ReviewWorkflow({
   initialCandidate,
-  suggestionEnabled,
   metadataFields,
   approvalThreshold,
 }: ReviewWorkflowProps) {
@@ -70,19 +68,6 @@ export default function ReviewWorkflow({
     [candidate, isVoting, isPending, vote]
   )
 
-  // Suggestion scoring
-  const {
-    isScoring: isSuggestionScoring,
-    isRescoring,
-    error: suggestionError,
-    rescore: handleRescore,
-  } = useSuggestionScore(candidate, {
-    enabled: suggestionEnabled,
-    onScoreUpdate: (updatedCandidate) => {
-      setCandidate(updatedCandidate)
-    },
-  })
-
   // Keyboard shortcuts
   useReviewKeyboardShortcuts(
     () => handleVote('YES'),
@@ -111,12 +96,6 @@ export default function ReviewWorkflow({
               <FieldSection
                 candidate={candidate}
                 isLoadingNext={isVoting || isPending}
-                suggestionEnabled={suggestionEnabled}
-                onRescore={suggestionEnabled ? handleRescore : undefined}
-                isRescoring={isRescoring}
-                suggestionReady={candidate.suggestionReady}
-                suggestionError={suggestionError}
-                isSuggestionScoring={isSuggestionScoring}
               />
 
               {candidate.kind === 'AI_SUGGESTION' && (
@@ -131,10 +110,6 @@ export default function ReviewWorkflow({
                 onVote={handleVote}
                 candidate={candidate}
                 errorMessage={voteError}
-                suggestionEnabled={suggestionEnabled}
-                suggestionReady={candidate.suggestionReady}
-                isSuggestionScoring={isSuggestionScoring}
-                suggestionError={suggestionError}
               />
             </div>
           </CardContent>
