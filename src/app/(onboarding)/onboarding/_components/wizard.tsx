@@ -99,12 +99,6 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
       }
     } else {
       // All steps complete - show completion UI
-      console.log('[Wizard] All steps complete:', {
-        completedSteps: newCompleted,
-        nextStepId: null,
-        timestamp: new Date().toISOString()
-      })
-
       // Try to clear DB state, but show completion UI regardless
       // (User has genuinely completed all steps, DB is just for resume-ability)
       try {

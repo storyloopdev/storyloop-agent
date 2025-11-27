@@ -32,31 +32,16 @@ export default async function OnboardingPage() {
     } else {
       // Fetch ADO configuration to validate step completion
       adoConfig = await getAdoConfiguration(workspaceId)
-      console.log('[OnboardingPage] adoConfig:', {
-        hasConfig: !!adoConfig,
-        organization: adoConfig?.organization,
-        project: adoConfig?.project,
-        hasMetadata: adoConfig?.metadata_fields?.length,
-      })
 
-      // CRITICAL FIX: Use consistent step calculation logic from registry
-      // First check if user has a saved step in database
+      // Check if user has a saved step in database
       const currentStep = await getCurrentOnboardingStep(workspaceId)
-      console.log('[OnboardingPage] currentStep from DB:', currentStep)
 
       if (currentStep) {
         // User has a saved step - restore wizard state
         initialStepId = currentStep
       } else {
         // No saved step - use the registry to determine the next step
-        // This ensures server and client use the same logic
         const setupStatus = await getSetupStatus(workspaceId)
-        console.log('[OnboardingPage] Setup status:', {
-          completedSteps: setupStatus.completedSteps,
-          nextStepId: setupStatus.nextStepId
-        })
-
-        // Use the registry's calculated next step
         initialStepId = setupStatus.nextStepId || 'ado-connection'
       }
     }

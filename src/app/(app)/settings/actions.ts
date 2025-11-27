@@ -49,20 +49,7 @@ export const testConnection = adminAction
     })
   )
   .action(async ({ parsedInput: data, ctx }) => {
-    console.log('[testConnection] Action called:', {
-      workspaceId: ctx.workspaceId,
-      organization: data.organization,
-      project: data.project,
-      hasPatToken: !!data.patToken,
-    })
-
     const config = await setupService.getConfiguration(ctx.workspaceId)
-    console.log('[testConnection] Existing config:', {
-      hasConfig: !!config,
-      organization: config?.organization,
-      project: config?.project,
-      hasEncryptedPAT: !!config?.pat_token_encrypted,
-    })
 
     let patToken = data.patToken && data.patToken.length > 0 ? data.patToken : undefined
 
@@ -85,16 +72,10 @@ export const testConnection = adminAction
       throw new Error('Personal Access Token is required to test the connection.')
     }
 
-    console.log('[testConnection] Testing connection...')
     const result = await setupService.testADOConnection({
       organization: data.organization,
       project: data.project,
       patToken,
-    })
-
-    console.log('[testConnection] Test result:', {
-      success: result.success,
-      error: result.error,
     })
 
     if (!result.success) {
@@ -115,57 +96,26 @@ export const testConnection = adminAction
 export const updateConnection = adminAction
   .schema(SetupConnectionSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    console.log('[updateConnection] Action called:', {
-      workspaceId: ctx.workspaceId,
-      organization: data.organization,
-      project: data.project,
-      hasPatToken: !!data.patToken,
-      hasMetadataFields: data.metadataFields?.length || 0,
-      hasSuggestionEndpoint: !!data.suggestionEndpoint,
-    })
-
     const config = await setupService.getConfiguration(ctx.workspaceId)
     const input = transformSetupConnectionInput(data)
-
-    console.log('[updateConnection] Existing config:', {
-      hasConfig: !!config,
-      organization: config?.organization,
-      project: config?.project,
-      hasEncryptedPAT: !!config?.pat_token_encrypted,
-    })
-
     const metadataFields = input.metadataFields
 
     if (!config && !input.patToken) {
-      console.log('[updateConnection] No existing config and no PAT provided')
       throw new Error('Enter a Personal Access Token to configure Azure DevOps.')
     }
 
     const adoOrgChanged = config ? config.organization !== input.organization : false
     const projectChanged = config ? config.project !== input.project : false
 
-    console.log('[updateConnection] Change detection:', {
-      adoOrgChanged,
-      projectChanged,
-      hasNewPAT: !!input.patToken,
-    })
-
     if ((adoOrgChanged || projectChanged) && !input.patToken) {
-      console.log('[updateConnection] ADO organization/project changed but no new PAT provided')
       throw new Error('Enter a new Personal Access Token when changing Azure DevOps organization or project.')
     }
 
     if (input.patToken) {
-      console.log('[updateConnection] Testing new PAT token...')
       const connectionTest = await setupService.testADOConnection({
         organization: input.organization,
         project: input.project,
         patToken: input.patToken,
-      })
-
-      console.log('[updateConnection] Test result:', {
-        success: connectionTest.success,
-        error: connectionTest.error,
       })
 
       if (!connectionTest.success) {
@@ -173,7 +123,6 @@ export const updateConnection = adminAction
       }
     }
 
-    console.log('[updateConnection] Saving configuration...')
     await setupService.saveConfiguration(ctx.workspaceId, {
       organization: input.organization,
       project: input.project,
@@ -200,58 +149,26 @@ export const updateConnection = adminAction
 export const updateConnectionOnboarding = authActionWithWorkspace
   .schema(SetupConnectionSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    console.log('[updateConnectionOnboarding] Action called:', {
-      workspaceId: ctx.workspaceId,
-      userId: ctx.userId,
-      organization: data.organization,
-      project: data.project,
-      hasPatToken: !!data.patToken,
-      hasMetadataFields: data.metadataFields?.length || 0,
-      hasSuggestionEndpoint: !!data.suggestionEndpoint,
-    })
-
     const config = await setupService.getConfiguration(ctx.workspaceId)
     const input = transformSetupConnectionInput(data)
-
-    console.log('[updateConnectionOnboarding] Existing config:', {
-      hasConfig: !!config,
-      organization: config?.organization,
-      project: config?.project,
-      hasEncryptedPAT: !!config?.pat_token_encrypted,
-    })
-
     const metadataFields = input.metadataFields
 
     if (!config && !input.patToken) {
-      console.log('[updateConnectionOnboarding] No existing config and no PAT provided')
       throw new Error('Enter a Personal Access Token to configure Azure DevOps.')
     }
 
     const adoOrgChanged = config ? config.organization !== input.organization : false
     const projectChanged = config ? config.project !== input.project : false
 
-    console.log('[updateConnectionOnboarding] Change detection:', {
-      adoOrgChanged,
-      projectChanged,
-      hasNewPAT: !!input.patToken,
-    })
-
     if ((adoOrgChanged || projectChanged) && !input.patToken) {
-      console.log('[updateConnectionOnboarding] ADO organization/project changed but no new PAT provided')
       throw new Error('Enter a new Personal Access Token when changing Azure DevOps organization or project.')
     }
 
     if (input.patToken) {
-      console.log('[updateConnectionOnboarding] Testing new PAT token...')
       const connectionTest = await setupService.testADOConnection({
         organization: input.organization,
         project: input.project,
         patToken: input.patToken,
-      })
-
-      console.log('[updateConnectionOnboarding] Test result:', {
-        success: connectionTest.success,
-        error: connectionTest.error,
       })
 
       if (!connectionTest.success) {
@@ -259,7 +176,6 @@ export const updateConnectionOnboarding = authActionWithWorkspace
       }
     }
 
-    console.log('[updateConnectionOnboarding] Saving configuration...')
     await setupService.saveConfiguration(ctx.workspaceId, {
       organization: input.organization,
       project: input.project,

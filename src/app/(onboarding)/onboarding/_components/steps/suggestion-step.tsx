@@ -41,20 +41,15 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
       const needsFetch = typedConfig && (!typedConfig.organization || !typedConfig.project)
 
       if (needsFetch && !fetchedConfig && !isLoadingConfig) {
-        console.log('[SuggestionStep] Fetching fresh ADO config (initialConfig is stale)')
         setIsLoadingConfig(true)
 
         try {
           const result = await getConfigurationOnboarding()
           if (result?.data?.config) {
-            console.log('[SuggestionStep] Fetched fresh config:', {
-              hasOrg: !!result.data.config.organization,
-              hasProject: !!result.data.config.project,
-            })
             setFetchedConfig(result.data.config)
           }
-        } catch (error) {
-          console.error('[SuggestionStep] Failed to fetch config:', error)
+        } catch {
+          // Config fetch failed - user will see validation error when they try to save
         } finally {
           setIsLoadingConfig(false)
         }
@@ -147,12 +142,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
 
     // Get existing config to preserve ADO organization and project
     if (!config?.organization || !config?.project) {
-      // Should not happen - ADO step should be completed first
       toast.error('Missing Azure DevOps configuration. Please complete the ADO connection step first.')
-      console.error('[SuggestionStep] Missing ADO config:', {
-        hasOrg: !!config?.organization,
-        hasProject: !!config?.project
-      })
       return
     }
 

@@ -67,7 +67,6 @@ export const authAction = createSafeActionClient({
  */
 export const authActionWithWorkspace = createSafeActionClient({
   handleServerError(error) {
-    // Return the error message to the client
     if (error instanceof Error) {
       return error.message
     }
@@ -83,8 +82,8 @@ export const authActionWithWorkspace = createSafeActionClient({
     throw new Error('Unauthorized')
   }
 
-  // Get current workspace
   const workspaceId = await getCurrentWorkspaceId()
+
   if (!workspaceId) {
     throw new Error('No workspace selected. Please select or create a workspace.')
   }

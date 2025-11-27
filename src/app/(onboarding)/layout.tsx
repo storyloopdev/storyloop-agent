@@ -28,12 +28,9 @@ export default async function OnboardingLayout({
     const setupComplete = await isSetupComplete(workspaceId)
     const currentOnboardingStep = await getCurrentOnboardingStep(workspaceId)
 
-    console.log('[OnboardingLayout] Setup check:', { setupComplete, currentOnboardingStep })
-
     // Only redirect if setup complete AND no onboarding step active
     if (setupComplete && !currentOnboardingStep) {
-      console.log('[OnboardingLayout] Setup fully complete - redirecting to /review')
-      redirect('/review') // Setup complete, go to main app
+      redirect('/review')
     }
   }
 

@@ -2,10 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useAction } from 'next-safe-action/hooks'
+import { toast } from 'sonner'
 import { Button } from '@/components/button'
 import { ToggleTile } from '@/components/toggle-tile'
 import { FormSection } from '@/components/form-section'
-import { updateConnection, getConfiguration } from '@/app/(app)/settings/actions'
+import { FormError } from '@/components/form-error'
+import { updateConnectionOnboarding, getConfiguration } from '@/app/(app)/settings/actions'
+import { extractFieldErrors } from '@/lib/errors/extract-zod-errors'
 import { DEFAULT_METADATA_FIELDS, METADATA_FIELDS, type MetadataFieldId, isMetadataFieldId } from '@shared/metadata'
 import { Loader2, ArrowRight } from 'lucide-react'
 import type { SetupStepProps } from '@/lib/onboarding/types'
@@ -37,6 +40,8 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
 
   const [config, setConfig] = useState<AdoConfiguration | null | undefined>(initialConfigData)
   const hasFetchedConfigRef = useRef(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string>('')
 
   // Fetch config if missing (e.g., after completing ADO step)
   const { execute: fetchConfig, status: fetchStatus } = useAction(getConfiguration, {
@@ -45,8 +50,8 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
         setConfig(data.config)
       }
     },
-    onError: ({ error }) => {
-      console.error('[MetadataStep] Failed to fetch ADO config:', error.serverError || error)
+    onError: () => {
+      // Config fetch failed - user will see validation error when they try to save
     },
   })
 
@@ -60,7 +65,6 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
   // Fetch config if missing ADO organization/project (only once)
   useEffect(() => {
     if ((!config?.organization || !config?.project) && !hasFetchedConfigRef.current) {
-      console.log('[MetadataStep] Missing ADO config, fetching...')
       hasFetchedConfigRef.current = true
       fetchConfig(undefined)
     }
@@ -79,9 +83,12 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
     }
   }, [config])
 
-  const { execute, status } = useAction(updateConnection, {
+  const { execute, status } = useAction(updateConnectionOnboarding, {
     onSuccess: ({ data }) => {
       if (data?.success) {
+        // Clear errors on success
+        setFieldErrors({})
+        setFormError('')
         // Update config state to reflect saved metadata
         if (config) {
           setConfig({
@@ -89,13 +96,27 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
             metadata_fields: metadataFields,
           })
         }
+        toast.success('Metadata configuration saved successfully')
         // Proceed to next step (form is always shown during onboarding)
         onComplete()
+      } else {
+        setFormError('Failed to save metadata configuration. Please try again.')
       }
     },
     onError: ({ error }) => {
-      // TODO: Show error to user
-      console.error('Failed to save metadata configuration:', error.serverError || error)
+      // Extract and display field-level validation errors
+      if (error.validationErrors) {
+        const errors = extractFieldErrors(error.validationErrors)
+        setFieldErrors(errors)
+        setFormError('') // Clear form-level error when showing field errors
+      } else if (error.serverError) {
+        // Display server errors as form-level errors
+        setFormError(error.serverError)
+        setFieldErrors({}) // Clear field errors when showing form error
+      } else {
+        setFormError('Failed to save metadata configuration. Please try again.')
+        setFieldErrors({})
+      }
     },
   })
 
@@ -114,10 +135,10 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
     if (!config?.organization || !config?.project) {
       // Config is being fetched or missing - wait or show error
       if (fetchStatus === 'executing') {
-        console.log('[MetadataStep] Waiting for ADO config to load...')
+        toast.info('Loading Azure DevOps configuration...')
         return
       }
-      console.error('[MetadataStep] Missing ADO config - cannot save. Please ensure ADO connection is configured.')
+      toast.error('Missing Azure DevOps configuration. Please complete the ADO connection step first.')
       return
     }
 
@@ -163,9 +184,13 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
             </div>
           </FormSection>
 
+          {/* Form-level error display */}
+          {formError && <FormError error={formError} />}
+
           {/* Continue button */}
           <div className="space-y-3 pt-2">
             <Button
+              type="button"
               onClick={handleSave}
               disabled={metadataFields.length === 0 || isLoading}
               className="w-full"
@@ -184,7 +209,7 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
               )}
             </Button>
             <p className="text-center text-xs text-neutral-500">
-              Next: AI Suggestions (optional)
+              Next: Connect Azure OpenAI (required)
             </p>
           </div>
         </div>
