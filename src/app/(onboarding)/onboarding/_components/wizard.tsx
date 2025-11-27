@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { toast } from 'sonner'
 import { setupStepRegistry } from '@/lib/onboarding/registry'
 import { registerDefaultStepsClient } from '@/lib/onboarding/steps.client'
 import { SimpleProgressIndicator } from './simple-progress-indicator'
@@ -93,16 +94,24 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
         setCurrentStepId(nextStepId)
       } catch (error) {
         // Don't update UI to prevent state mismatch
-        // TODO: Show error toast to user
+        toast.error('Failed to save progress. Please try again.')
+        console.error('[Wizard] Failed to update onboarding step:', error)
       }
     } else {
       // All steps complete - show completion UI
+      console.log('[Wizard] All steps complete:', {
+        completedSteps: newCompleted,
+        nextStepId: null,
+        timestamp: new Date().toISOString()
+      })
+
       // Try to clear DB state, but show completion UI regardless
       // (User has genuinely completed all steps, DB is just for resume-ability)
       try {
         await updateOnboardingStep({ workspaceId, stepId: null })
       } catch (error) {
         // Non-critical: user can still proceed to completion
+        console.warn('[Wizard] Failed to clear step (non-critical):', error)
       }
 
       // Always show completion UI when all steps are done
@@ -123,6 +132,8 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
         setCurrentStepId(nextStepId)
       } catch (error) {
         // Don't update UI to prevent state mismatch
+        toast.error('Failed to save progress. Please try again.')
+        console.error('[Wizard] Failed to update onboarding step (skip):', error)
       }
     } else {
       // No next step - all required steps complete, finish onboarding
@@ -144,9 +155,9 @@ export function Wizard({ workspaceId, initialStepId, initialConfig, onComplete }
       <div className="w-full max-w-lg mx-auto">
         {/* Simple progress indicator showing 100% */}
         <SimpleProgressIndicator
-          currentStep={steps.length + 1}
-          totalSteps={steps.length + 1}
-          stepLabels={[...steps.map((s) => s.title), 'Complete']}
+          currentStep={steps.length}
+          totalSteps={steps.length}
+          stepLabels={steps.map((s) => s.title)}
         />
         <CompletionStep onComplete={onComplete} />
       </div>
