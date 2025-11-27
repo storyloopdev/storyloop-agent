@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 
-import { adminAction } from '@/lib/actions'
+import { adminAction, authActionWithWorkspace } from '@/lib/actions'
 import { decrypt } from '@shared/crypto/encryption'
 import { setupService } from '@shared/services/setup.service'
 import { syncService } from '@shared/services/sync.service'
@@ -110,7 +110,7 @@ export const testConnection = adminAction
 /**
  * Updates the Azure DevOps connection configuration
  * Tests the connection before saving
- * Admin-only action
+ * Admin-only action (for settings page)
  */
 export const updateConnection = adminAction
   .schema(SetupConnectionSchema)
@@ -182,7 +182,92 @@ export const updateConnection = adminAction
       suggestionEndpoint: input.suggestionEndpoint ?? null,
       suggestionDeployment: input.suggestionDeployment ?? null,
       suggestionApiKey: input.suggestionApiKey,
-      suggestionRules: input.suggestionRules,
+      suggestionEnabled: input.suggestionEnabled,
+    })
+
+    // Mark setup complete after successful configuration
+    await setupService.markSetupComplete(ctx.workspaceId)
+
+    return {
+      success: true,
+    }
+  })
+
+/**
+ * Updates connection during onboarding (no admin role required)
+ * Used by onboarding wizard - requires workspace context but not admin permissions
+ */
+export const updateConnectionOnboarding = authActionWithWorkspace
+  .schema(SetupConnectionSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    console.log('[updateConnectionOnboarding] Action called:', {
+      workspaceId: ctx.workspaceId,
+      userId: ctx.userId,
+      organization: data.organization,
+      project: data.project,
+      hasPatToken: !!data.patToken,
+      hasMetadataFields: data.metadataFields?.length || 0,
+      hasSuggestionEndpoint: !!data.suggestionEndpoint,
+    })
+
+    const config = await setupService.getConfiguration(ctx.workspaceId)
+    const input = transformSetupConnectionInput(data)
+
+    console.log('[updateConnectionOnboarding] Existing config:', {
+      hasConfig: !!config,
+      organization: config?.organization,
+      project: config?.project,
+      hasEncryptedPAT: !!config?.pat_token_encrypted,
+    })
+
+    const metadataFields = input.metadataFields
+
+    if (!config && !input.patToken) {
+      console.log('[updateConnectionOnboarding] No existing config and no PAT provided')
+      throw new Error('Enter a Personal Access Token to configure Azure DevOps.')
+    }
+
+    const adoOrgChanged = config ? config.organization !== input.organization : false
+    const projectChanged = config ? config.project !== input.project : false
+
+    console.log('[updateConnectionOnboarding] Change detection:', {
+      adoOrgChanged,
+      projectChanged,
+      hasNewPAT: !!input.patToken,
+    })
+
+    if ((adoOrgChanged || projectChanged) && !input.patToken) {
+      console.log('[updateConnectionOnboarding] ADO organization/project changed but no new PAT provided')
+      throw new Error('Enter a new Personal Access Token when changing Azure DevOps organization or project.')
+    }
+
+    if (input.patToken) {
+      console.log('[updateConnectionOnboarding] Testing new PAT token...')
+      const connectionTest = await setupService.testADOConnection({
+        organization: input.organization,
+        project: input.project,
+        patToken: input.patToken,
+      })
+
+      console.log('[updateConnectionOnboarding] Test result:', {
+        success: connectionTest.success,
+        error: connectionTest.error,
+      })
+
+      if (!connectionTest.success) {
+        throw new Error(connectionTest.error || 'Failed to verify Azure DevOps connection')
+      }
+    }
+
+    console.log('[updateConnectionOnboarding] Saving configuration...')
+    await setupService.saveConfiguration(ctx.workspaceId, {
+      organization: input.organization,
+      project: input.project,
+      patToken: input.patToken,
+      metadataFields,
+      suggestionEndpoint: input.suggestionEndpoint ?? null,
+      suggestionDeployment: input.suggestionDeployment ?? null,
+      suggestionApiKey: input.suggestionApiKey,
       suggestionEnabled: input.suggestionEnabled,
     })
 
@@ -199,6 +284,18 @@ export const updateConnection = adminAction
  * Admin-only action
  */
 export const getConfiguration = adminAction.action(async ({ ctx }) => {
+  const config = await getAdoConfiguration(ctx.workspaceId)
+  return {
+    success: true,
+    config,
+  }
+})
+
+/**
+ * Get ADO configuration for onboarding flow
+ * Uses authActionWithWorkspace to allow non-admin users during onboarding
+ */
+export const getConfigurationOnboarding = authActionWithWorkspace.action(async ({ ctx }) => {
   const config = await getAdoConfiguration(ctx.workspaceId)
   return {
     success: true,
@@ -282,4 +379,178 @@ export const purgeCompletedJobs = adminAction
     const result = await agentManagementService.purgeCompletedJobs(data.type)
 
     return result
+  })
+
+// ========== AZURE OPENAI CONFIGURATION ACTIONS ==========
+
+/**
+ * Tests Azure OpenAI connection without saving
+ * Admin-only action
+ */
+export const testOpenAIConnection = adminAction
+  .schema(
+    z.object({
+      endpoint: z.string().url(),
+      deployment: z.string().min(1),
+      apiKey: z.union([z.string().min(1), z.literal('')]).optional(),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    const config = await setupService.getConfiguration(ctx.workspaceId)
+
+    let apiKey = data.apiKey && data.apiKey.length > 0 ? data.apiKey : undefined
+
+    if (!apiKey) {
+      if (!config?.suggestion_api_key_encrypted) {
+        throw new Error('Enter your API key to test the connection.')
+      }
+
+      const endpointChanged = config.suggestion_endpoint !== data.endpoint
+      const deploymentChanged = config.suggestion_deployment !== data.deployment
+
+      if (endpointChanged || deploymentChanged) {
+        throw new Error('Enter a new API key when testing a different endpoint or deployment.')
+      }
+
+      apiKey = decrypt(config.suggestion_api_key_encrypted)
+    }
+
+    if (!apiKey) {
+      throw new Error('API key is required to test the connection.')
+    }
+
+    // Make a minimal API call to verify credentials
+    const testPayload = {
+      messages: [
+        { role: 'system', content: 'You are a helpful assistant.' },
+        { role: 'user', content: 'Say "test".' },
+      ],
+      max_tokens: 10,
+    }
+
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+
+    try {
+      const response = await fetch(
+        `${data.endpoint}/openai/deployments/${data.deployment}/chat/completions?api-version=2024-08-01-preview`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'api-key': apiKey,
+          },
+          body: JSON.stringify(testPayload),
+          signal: controller.signal,
+        }
+      )
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => response.statusText)
+        throw new Error(`Azure OpenAI request failed: ${response.status} ${errorText}`)
+      }
+
+      return {
+        success: true,
+        message: 'Connection successful! Your Azure OpenAI credentials are valid.',
+      }
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          throw new Error('Connection test timed out. Please check your endpoint and try again.')
+        }
+        throw error
+      }
+      throw new Error('Connection test failed with an unknown error.')
+    } finally {
+      clearTimeout(timeout)
+    }
+  })
+
+/**
+ * Updates the Azure OpenAI configuration
+ * Admin-only action
+ */
+export const updateOpenAIConnection = adminAction
+  .schema(
+    z.object({
+      endpoint: z.string().url(),
+      deployment: z.string().min(1),
+      apiKey: z.union([z.string().min(1), z.literal('')]).optional(),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    const config = await setupService.getConfiguration(ctx.workspaceId)
+
+    if (!config) {
+      throw new Error('Azure DevOps must be configured before setting up Azure OpenAI.')
+    }
+
+    const endpointChanged = config.suggestion_endpoint !== data.endpoint
+    const deploymentChanged = config.suggestion_deployment !== data.deployment
+    const hasNewApiKey = !!data.apiKey && data.apiKey.length > 0
+
+    if ((endpointChanged || deploymentChanged) && !hasNewApiKey && !config.suggestion_api_key_encrypted) {
+      throw new Error('Enter your API key when configuring a new endpoint or deployment.')
+    }
+
+    // Test connection if new credentials provided
+    if (hasNewApiKey && data.apiKey) {
+      const testPayload = {
+        messages: [
+          { role: 'system', content: 'You are a helpful assistant.' },
+          { role: 'user', content: 'Say "test".' },
+        ],
+        max_tokens: 10,
+      }
+
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 10000)
+
+      try {
+        const response = await fetch(
+          `${data.endpoint}/openai/deployments/${data.deployment}/chat/completions?api-version=2024-08-01-preview`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'api-key': data.apiKey,
+            },
+            body: JSON.stringify(testPayload),
+            signal: controller.signal,
+          }
+        )
+
+        if (!response.ok) {
+          const errorText = await response.text().catch(() => response.statusText)
+          throw new Error(`Failed to verify Azure OpenAI connection: ${response.status} ${errorText}`)
+        }
+      } catch (error) {
+        if (error instanceof Error) {
+          if (error.name === 'AbortError') {
+            throw new Error('Connection test timed out. Please check your endpoint and try again.')
+          }
+          throw error
+        }
+        throw new Error('Connection test failed with an unknown error.')
+      } finally {
+        clearTimeout(timeout)
+      }
+    }
+
+    // Save configuration
+    await setupService.saveConfiguration(ctx.workspaceId, {
+      organization: config.organization,
+      project: config.project,
+      patToken: undefined, // Don't update PAT
+      metadataFields: config.metadata_fields?.filter((f): f is string => typeof f === 'string') || [],
+      suggestionEndpoint: data.endpoint,
+      suggestionDeployment: data.deployment,
+      suggestionApiKey: data.apiKey,
+      suggestionEnabled: true,
+    })
+
+    return {
+      success: true,
+    }
   })

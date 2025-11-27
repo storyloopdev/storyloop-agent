@@ -9,7 +9,7 @@ import { RevealableInput } from '@/components/revealable-input'
 import { FormSection } from '@/components/form-section'
 import { FieldBlock } from '@/components/field-block'
 import { FormError } from '@/components/form-error'
-import { updateConnectionOnboarding } from '@/app/(app)/settings/actions'
+import { updateConnectionOnboarding, getConfigurationOnboarding } from '@/app/(app)/settings/actions'
 import { extractFieldErrors } from '@/lib/errors/extract-zod-errors'
 import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { SetupStepProps } from '@/lib/onboarding/types'
@@ -22,12 +22,47 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
   const [isEditing, setIsEditing] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>('')
+  const [fetchedConfig, setFetchedConfig] = useState<AdoConfiguration | null>(null)
+  const [isLoadingConfig, setIsLoadingConfig] = useState(false)
 
-  // Check if already configured
-  const config = initialConfig as AdoConfiguration | null | undefined
+  // Use fetched config if available, otherwise fall back to initialConfig
+  const config = (fetchedConfig || initialConfig) as AdoConfiguration | null | undefined
   const isConfigured = Boolean(
     config?.suggestion_endpoint && config?.suggestion_deployment && config?.suggestion_api_key_encrypted
   )
+
+  // Fetch fresh config if initialConfig is missing ADO fields
+  // This handles the case where user just completed ADO connection step
+  // and initialConfig is stale (from before ADO config was saved)
+  useEffect(() => {
+    const fetchConfig = async () => {
+      // Only fetch if initialConfig is missing org/project
+      const typedConfig = initialConfig as AdoConfiguration | null | undefined
+      const needsFetch = typedConfig && (!typedConfig.organization || !typedConfig.project)
+
+      if (needsFetch && !fetchedConfig && !isLoadingConfig) {
+        console.log('[SuggestionStep] Fetching fresh ADO config (initialConfig is stale)')
+        setIsLoadingConfig(true)
+
+        try {
+          const result = await getConfigurationOnboarding()
+          if (result?.data?.config) {
+            console.log('[SuggestionStep] Fetched fresh config:', {
+              hasOrg: !!result.data.config.organization,
+              hasProject: !!result.data.config.project,
+            })
+            setFetchedConfig(result.data.config)
+          }
+        } catch (error) {
+          console.error('[SuggestionStep] Failed to fetch config:', error)
+        } finally {
+          setIsLoadingConfig(false)
+        }
+      }
+    }
+
+    fetchConfig()
+  }, [initialConfig, fetchedConfig, isLoadingConfig])
 
   // Load existing config from props
   useEffect(() => {
@@ -45,7 +80,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
     } else {
       setIsEditing(true) // No config, show form
     }
-  }, [initialConfig, config])
+  }, [config])
 
   const { execute, status } = useAction(updateConnectionOnboarding, {
     onSuccess: ({ data }) => {
