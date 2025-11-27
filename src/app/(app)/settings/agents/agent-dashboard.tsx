@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
+import { PageHeader } from '@/components/page-header'
+import { EmptyState } from '@/components/empty-state'
 import { Activity } from 'lucide-react'
 import type { AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
@@ -106,12 +108,10 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
     if (showSuccessScreen) {
       return (
         <div className="space-y-8">
-          <header className="space-y-1">
-            <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
-            <p className="text-sm text-neutral-500">
-              Background workers for fetching and AI suggestions.
-            </p>
-          </header>
+          <PageHeader
+            title="Agents"
+            description="Background workers for fetching and AI suggestions."
+          />
           <SuccessScreen taskStats={initialData.taskStats} />
         </div>
       )
@@ -119,26 +119,21 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
 
     return (
       <div className="space-y-8">
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
-          <p className="text-sm text-neutral-500">
-            Background workers for fetching and AI suggestions.
-          </p>
-        </header>
+        <PageHeader
+          title="Agents"
+          description="Background workers for fetching and AI suggestions."
+        />
 
-        <div className="flex flex-col items-center justify-center py-12 px-4 border border-dashed rounded">
-          <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center mb-3">
-            <Activity className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <h3 className="text-sm font-medium mb-1">
-            No agent configured
-          </h3>
-          <p className="text-xs text-muted-foreground text-center max-w-sm mb-3">
-            Set up your workspace agent to enable background processing
-          </p>
-          <Button size="sm" onClick={() => router.push('/settings/agents/install')}>
-            Set Up Agent
-          </Button>
+        <div className="border border-dashed rounded">
+          <EmptyState
+            icon={<Activity />}
+            title="No agent configured"
+            description="Set up your workspace agent to enable background processing"
+            primaryAction={{
+              label: 'Set Up Agent',
+              onClick: () => router.push('/settings/agents/install'),
+            }}
+          />
         </div>
       </div>
     )
@@ -146,13 +141,10 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
 
   return (
     <div className="space-y-8">
-      {/* Page Header */}
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
-        <p className="text-sm text-neutral-500">
-          Background workers for fetching and AI suggestions.
-        </p>
-      </header>
+      <PageHeader
+        title="Agents"
+        description="Background workers for fetching and AI suggestions."
+      />
 
       {/* Status & Metrics Card */}
       <div className="border rounded-lg overflow-hidden">

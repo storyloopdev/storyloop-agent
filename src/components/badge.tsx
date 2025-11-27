@@ -7,11 +7,11 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClassNames: Record<BadgeVariant, string> = {
-  solid: 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900',
-  soft: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
-  outline: 'border border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
-  default: 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900',
-  secondary: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
+  solid: 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900',
+  soft: 'bg-neutral-100 text-neutral-700 dark:bg-neutral-900 dark:text-neutral-200',
+  outline: 'border border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300',
+  default: 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900',
+  secondary: 'bg-neutral-100 text-neutral-700 dark:bg-neutral-900 dark:text-neutral-200',
 }
 
 export function Badge({ className, variant = 'solid', ...props }: BadgeProps) {

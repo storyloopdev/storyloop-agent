@@ -7,7 +7,7 @@ export default function AuthLayout({
   // This layout only provides the visual container for auth pages
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-100">
+    <div className="flex min-h-screen items-center justify-center bg-neutral-100">
       {children}
     </div>
   )

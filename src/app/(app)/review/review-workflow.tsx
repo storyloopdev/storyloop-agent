@@ -80,7 +80,7 @@ export default function ReviewWorkflow({
     return (
       <div className="space-y-6 text-center">
         <h2 className="text-2xl font-semibold">Great work!</h2>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">
           There are no more work items in the queue right now.
         </p>
       </div>
@@ -90,7 +90,7 @@ export default function ReviewWorkflow({
   return (
     <>
       <div className="flex w-full flex-1 justify-center">
-        <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
+        <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-neutral-900/90">
           <CardContent className="p-8">
             <div className="space-y-10">
               <FieldSection

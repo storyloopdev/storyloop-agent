@@ -60,7 +60,7 @@ export default function VoteControls({
       </div>
 
       {errorMessage && (
-        <p className="text-sm text-red-500" role="status">
+        <p className="text-sm text-destructive" role="status">
           {errorMessage}
         </p>
       )}

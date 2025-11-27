@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth/guards'
 import LeaderboardTable from './leaderboard-table'
 import PeriodSelector, { type Period } from './period-selector'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
+import { PageHeader } from '@/components/page-header'
 
 export const metadata = {
   title: 'Leaderboard | adno',
@@ -47,12 +48,11 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-neutral-900">Leaderboard</h1>
-        <p className="text-neutral-600">
-          Top contributors ranked by review participation
-        </p>
-      </div>
+      <PageHeader
+        level="page"
+        title="Leaderboard"
+        description="Top contributors ranked by review participation"
+      />
 
       {/* Stats Overview */}
       <div className="grid gap-4 md:grid-cols-3">

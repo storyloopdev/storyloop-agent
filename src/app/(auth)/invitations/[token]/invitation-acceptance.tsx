@@ -10,6 +10,9 @@ import { getInvitation, acceptInvitation } from '@/app/(app)/workspaces/actions'
 import { SuccessAnimation } from './_components/success-animation'
 import { OAuthButtons } from '@/app/(auth)/login/oauth-buttons'
 import { Badge } from '@/components/badge'
+import { MetadataList } from '@/components/metadata-list'
+import { Heading } from '@/components/typography'
+import { Text } from '@/components/typography'
 import { formatRelativeTime, getExpiryMessage } from '@/lib/utils/date-formatting'
 import { createBrowserClient } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
@@ -178,36 +181,38 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
 
   // UNAUTHENTICATED STATE: Show public preview with OAuth buttons
   if (!isAuthenticated) {
-    const expiryInfo = getExpiryMessage(invitation.expiresAt)
-
     return (
       <div className="max-w-md mx-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-3">
-          <h1 className="text-3xl font-bold">You've been invited!</h1>
-          <p className="text-zinc-600 text-lg">
-            Join <span className="font-semibold text-zinc-900">{invitation.workspace.name}</span> workspace as{' '}
+          <Heading level="page">You've been invited!</Heading>
+          <Text variant="secondary" className="text-lg">
+            Join <span className="font-semibold text-foreground">{invitation.workspace.name}</span> workspace as{' '}
             <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
               {invitation.role}
             </Badge>
-          </p>
+          </Text>
         </div>
 
         {/* Invitation Details */}
         <Card>
-          <CardContent className="pt-6 space-y-3">
-            <div className="flex items-center gap-3">
-              <Mail className="h-4 w-4 text-zinc-500" />
-              <span className="font-mono text-sm bg-zinc-100 px-2 py-1 rounded">
-                {invitation.email}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <Clock className="h-4 w-4 text-zinc-500" />
-              <span className="text-sm text-zinc-600">
-                Expires {formatRelativeTime(invitation.expiresAt)}
-              </span>
-            </div>
+          <CardContent className="pt-6">
+            <MetadataList
+              items={[
+                {
+                  icon: Mail,
+                  value: (
+                    <span className="font-mono text-sm bg-muted px-2 py-1 rounded">
+                      {invitation.email}
+                    </span>
+                  ),
+                },
+                {
+                  icon: Clock,
+                  value: `Expires ${formatRelativeTime(invitation.expiresAt)}`,
+                },
+              ]}
+            />
           </CardContent>
         </Card>
 
@@ -217,9 +222,9 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
         </div>
 
         {/* Help Text */}
-        <div className="text-center text-sm text-zinc-500 space-y-1">
-          <p>After signing in, you'll be automatically added to the workspace.</p>
-          <p className="text-xs">This invitation is valid only for {invitation.email}</p>
+        <div className="text-center space-y-1">
+          <Text variant="muted">After signing in, you'll be automatically added to the workspace.</Text>
+          <Text variant="help">This invitation is valid only for {invitation.email}</Text>
         </div>
       </div>
     )
@@ -230,30 +235,34 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
     <div className="max-w-md mx-auto space-y-6">
       {/* Header */}
       <div className="text-center space-y-3">
-        <h1 className="text-3xl font-bold">Join {invitation.workspace.name} workspace</h1>
-        <p className="text-zinc-600 text-lg">
+        <Heading level="page">Join {invitation.workspace.name} workspace</Heading>
+        <Text variant="secondary" className="text-lg">
           You've been invited as{' '}
           <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
             {invitation.role}
           </Badge>
-        </p>
+        </Text>
       </div>
 
       {/* Invitation Details */}
       <Card>
-        <CardContent className="pt-6 space-y-3">
-          <div className="flex items-center gap-3">
-            <Mail className="h-4 w-4 text-zinc-500" />
-            <span className="font-mono text-sm bg-zinc-100 px-2 py-1 rounded">
-              {invitation.email}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Clock className="h-4 w-4 text-zinc-500" />
-            <span className="text-sm text-zinc-600">
-              Expires {formatRelativeTime(invitation.expiresAt)}
-            </span>
-          </div>
+        <CardContent className="pt-6">
+          <MetadataList
+            items={[
+              {
+                icon: Mail,
+                value: (
+                  <span className="font-mono text-sm bg-muted px-2 py-1 rounded">
+                    {invitation.email}
+                  </span>
+                ),
+              },
+              {
+                icon: Clock,
+                value: `Expires ${formatRelativeTime(invitation.expiresAt)}`,
+              },
+            ]}
+          />
         </CardContent>
       </Card>
 
@@ -266,9 +275,9 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
               <p className="font-medium mb-2">Email address mismatch</p>
               <p className="text-sm">
                 This invitation was sent to{' '}
-                <code className="font-mono bg-red-100 px-1 rounded">{invitation.email}</code>, but
+                <code className="font-mono bg-destructive/10 px-1 rounded">{invitation.email}</code>, but
                 you're signed in as{' '}
-                <code className="font-mono bg-red-100 px-1 rounded">{userEmail}</code>.
+                <code className="font-mono bg-destructive/10 px-1 rounded">{userEmail}</code>.
               </p>
             </div>
             <Button

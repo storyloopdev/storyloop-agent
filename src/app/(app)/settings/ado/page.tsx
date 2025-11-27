@@ -1,5 +1,7 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
+import { PageHeader } from '@/components/page-header'
+import { InfoBox } from '@/components/info-box'
 import ADOConfigTab from '../tabs/ado-config-tab'
 
 export const dynamic = 'force-dynamic'
@@ -11,23 +13,19 @@ export default async function ADOSettingsPage() {
   const isConfigured = await setupService.isADOConfigured(session.workspaceId)
 
   return (
-    <section>
-      <div className="w-full space-y-8">
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-neutral-900">Azure DevOps</h1>
-          <p className="text-sm text-neutral-500">
-            Connect your Azure DevOps project and choose the metadata reviewers see during reviews.
-          </p>
-        </header>
+    <section className="w-full space-y-8">
+      <PageHeader
+        title="Azure DevOps"
+        description="Connect your Azure DevOps project and choose the metadata reviewers see during reviews."
+      />
 
-        {!isConfigured && (
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-            Enter your Azure DevOps organization, project, and personal access token to start syncing work items.
-          </div>
-        )}
+      {!isConfigured && (
+        <InfoBox variant="info">
+          Enter your Azure DevOps organization, project, and personal access token to start syncing work items.
+        </InfoBox>
+      )}
 
-        <ADOConfigTab config={config} />
-      </div>
+      <ADOConfigTab config={config} />
     </section>
   )
 }

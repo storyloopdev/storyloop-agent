@@ -16,7 +16,7 @@ export default function FieldPill({ field, className }: FieldPillProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-zinc-50 px-4 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
+        'inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-neutral-50 px-4 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300',
         className,
       )}
     >

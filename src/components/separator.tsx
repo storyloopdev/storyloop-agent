@@ -11,7 +11,7 @@ export function Separator({ className, orientation = 'horizontal' }: SeparatorPr
       role="separator"
       aria-orientation={orientation}
       className={cn(
-        'bg-zinc-200 dark:bg-zinc-800',
+        'bg-neutral-200 dark:bg-neutral-800',
         orientation === 'horizontal' ? 'h-px w-full' : 'h-full w-px',
         className,
       )}

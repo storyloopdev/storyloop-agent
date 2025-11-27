@@ -21,7 +21,7 @@ export function SecurityShield() {
 
 export function SecureFooter() {
   return (
-    <div className="flex items-center justify-center gap-2 text-xs text-zinc-500">
+    <div className="flex items-center justify-center gap-2 text-xs text-neutral-500">
       <Lock className="h-3 w-3" />
       <span>Secure invitation • Email verified</span>
     </div>

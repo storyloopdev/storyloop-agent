@@ -44,6 +44,7 @@ import {
 } from '@/components/dialog'
 import { Badge } from '@/components/badge'
 import { MoreVertical, UserX, User as UserIcon, AlertTriangle } from 'lucide-react'
+import { IconCircle } from '@/components/icon-circle'
 import { notify } from '@/components/notification'
 import {
   updateMemberRoleAction,
@@ -322,9 +323,7 @@ export function UsersTable({ initialMembers, currentUserId, currentUserRole }: U
         <DialogContent>
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
-                <AlertTriangle className="h-5 w-5 text-red-600" />
-              </div>
+              <IconCircle icon={AlertTriangle} variant="error" size="lg" />
               <DialogTitle>Remove member</DialogTitle>
             </div>
             <DialogDescription className="pt-3">

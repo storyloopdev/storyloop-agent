@@ -3,23 +3,23 @@
 import Link from 'next/link'
 import { ShieldXIcon } from 'lucide-react'
 import { Button } from '@/components/button'
+import { IconCircle } from '@/components/icon-circle'
+import { Heading, Text } from '@/components/typography'
 
 export default function ForbiddenPage() {
   return (
     <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-neutral-50 px-4">
       <div className="mx-auto max-w-md text-center space-y-6">
-        <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
-          <ShieldXIcon className="h-8 w-8 text-red-600" />
-        </div>
+        <IconCircle icon={ShieldXIcon} variant="error" size="xl" className="mx-auto" />
 
         <div className="space-y-2">
-          <h1 className="text-4xl font-bold text-neutral-900">403</h1>
-          <h2 className="text-xl font-semibold text-neutral-700">Access Denied</h2>
+          <Heading level="page" className="text-4xl font-bold">403</Heading>
+          <Heading level="section" className="text-neutral-700">Access Denied</Heading>
         </div>
 
-        <p className="text-neutral-600 text-sm">
+        <Text variant="secondary">
           You don't have permission to access this resource.
-        </p>
+        </Text>
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4">
           <Button asChild variant="default">
@@ -34,9 +34,9 @@ export default function ForbiddenPage() {
           </Button>
         </div>
 
-        <p className="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
+        <Text variant="help" className="pt-4 border-t border-neutral-200">
           If you believe you should have access, contact your workspace administrator.
-        </p>
+        </Text>
       </div>
     </div>
   )

@@ -21,10 +21,10 @@ export function SuccessAnimation({ workspaceName, role }: SuccessAnimationProps)
         </div>
 
         <h2 className="text-2xl font-bold mt-6 mb-2">Welcome to {workspaceName}!</h2>
-        <p className="text-zinc-600 mb-1">You've successfully joined as {role}</p>
+        <p className="text-neutral-600 mb-1">You've successfully joined as {role}</p>
 
         {/* Progress indicator */}
-        <div className="mt-6 flex items-center gap-2 text-sm text-zinc-500">
+        <div className="mt-6 flex items-center gap-2 text-sm text-neutral-500">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span>Taking you to your workspace...</span>
         </div>

@@ -43,7 +43,7 @@ export default async function ReviewPage() {
     : DEFAULT_METADATA_FIELDS) as MetadataFieldId[]
 
   return (
-    <div className="min-h-screen bg-zinc-100 pb-16 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+    <div className="min-h-screen bg-neutral-100 pb-16 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-50">
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 lg:flex-row lg:items-start">
         <Suspense fallback={<ReviewLoading />}>
           <ReviewBody
@@ -69,11 +69,11 @@ function ReviewBody({
   if (!candidate) {
     return (
       <div className="flex w-full flex-1 justify-center">
-        <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-zinc-900/90">
+        <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-neutral-900/90">
           <CardContent className="p-8">
             <div className="space-y-6 text-center">
               <h2 className="text-2xl font-semibold">Everything's up to date</h2>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">
                 There isn't anything left to review right now. Check back soon.
               </p>
             </div>

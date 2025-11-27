@@ -1,0 +1,45 @@
+import * as React from 'react'
+import { cva, type VariantProps } from 'class-variance-authority'
+
+import { cn } from '@shared/utils'
+
+const textVariants = cva('', {
+  variants: {
+    variant: {
+      body: 'text-base text-foreground',
+      secondary: 'text-sm text-muted-foreground',
+      muted: 'text-sm text-muted-foreground',
+      help: 'text-xs text-muted-foreground',
+      error: 'text-sm text-destructive',
+      success: 'text-sm text-green-600',
+    },
+  },
+  defaultVariants: {
+    variant: 'body',
+  },
+})
+
+export interface TextProps
+  extends React.HTMLAttributes<HTMLParagraphElement>,
+    VariantProps<typeof textVariants> {
+  /** Render as a span instead of a paragraph */
+  as?: 'p' | 'span' | 'div'
+}
+
+const Text = React.forwardRef<HTMLParagraphElement, TextProps>(
+  ({ className, variant, as: Component = 'p', children, ...props }, ref) => {
+    return (
+      <Component
+        ref={ref}
+        data-slot="text"
+        className={cn(textVariants({ variant, className }))}
+        {...props}
+      >
+        {children}
+      </Component>
+    )
+  }
+)
+Text.displayName = 'Text'
+
+export { Text, textVariants }
