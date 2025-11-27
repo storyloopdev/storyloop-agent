@@ -10,6 +10,7 @@ import { RevealableInput } from '@/components/revealable-input'
 import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 import { Input } from '@/components/input'
+import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 
 import { updateOpenAIConnection, testOpenAIConnection } from '../actions'
 
@@ -79,13 +80,11 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Azure OpenAI Configuration</CardTitle>
-          <CardDescription>
-            Configure your Azure OpenAI resource to enable AI-powered suggestions.
-          </CardDescription>
+          <CardTitle>Azure OpenAI connection</CardTitle>
+          <CardDescription>Connection details and credentials for AI-powered features.</CardDescription>
         </CardHeader>
         <CardContent>
-          <FormSection title="Credentials">
+          <FormSection title="Connection details">
             <div className="space-y-4">
               <FieldBlock
                 id="openai-endpoint"
@@ -97,7 +96,10 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
                   id="openai-endpoint"
                   type="url"
                   value={endpoint}
-                  onChange={(e) => setEndpoint(e.target.value)}
+                  onChange={(e) => {
+                    setEndpoint(e.target.value)
+                    setTestResult(null)
+                  }}
                   placeholder="https://your-resource.openai.azure.com/"
                   disabled={isLoading}
                 />
@@ -112,7 +114,10 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
                 <Input
                   id="openai-deployment"
                   value={deployment}
-                  onChange={(e) => setDeployment(e.target.value)}
+                  onChange={(e) => {
+                    setDeployment(e.target.value)
+                    setTestResult(null)
+                  }}
                   placeholder="gpt-4o-mini"
                   disabled={isLoading}
                 />
@@ -122,21 +127,30 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
                 id="openai-api-key"
                 label="API key"
                 value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
+                onChange={(event) => {
+                  setApiKey(event.target.value)
+                  setTestResult(null)
+                }}
                 placeholder={isConfigured ? '••••••••••' : 'Enter your API key'}
                 helpText="Your Azure OpenAI API key. Stored encrypted at rest."
                 disabled={isLoading}
                 required={!isConfigured}
+                isConfigured={!!config?.suggestion_api_key_encrypted}
               />
 
               {testResult && (
                 <div
-                  className={`rounded-lg border p-3 ${
+                  className={`flex items-start gap-2 rounded-lg border p-3 ${
                     testResult.success
                       ? 'border-green-200 bg-green-50 text-green-900'
                       : 'border-red-200 bg-red-50 text-red-900'
                   }`}
                 >
+                  {testResult.success ? (
+                    <CheckCircle2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                  )}
                   <p className="text-sm">{testResult.message}</p>
                 </div>
               )}
@@ -145,10 +159,24 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
         </CardContent>
         <CardFooter className="flex justify-between border-t px-6 py-4">
           <Button variant="outline" onClick={handleTest} disabled={isTesting || isLoading}>
-            {isTesting ? 'Testing...' : 'Test Connection'}
+            {isTesting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Testing...
+              </>
+            ) : (
+              'Test Connection'
+            )}
           </Button>
           <Button onClick={handleSave} disabled={!hasChanges || isLoading}>
-            {isLoading ? 'Saving...' : 'Save Changes'}
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Saving...
+              </>
+            ) : (
+              'Save Changes'
+            )}
           </Button>
         </CardFooter>
       </Card>

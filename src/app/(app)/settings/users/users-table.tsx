@@ -143,20 +143,18 @@ export function UsersTable({ initialMembers, currentUserId, currentUserRole }: U
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Users</h1>
-        <p className="text-muted-foreground">
-          Manage workspace members and their roles
+    <div className="space-y-8">
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold text-neutral-900">Users</h1>
+        <p className="text-sm text-neutral-500">
+          Manage workspace members and their access levels.
         </p>
-      </div>
+      </header>
 
       <Card>
         <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>
-            Manage workspace members and their roles
-          </CardDescription>
+          <CardTitle>Workspace members</CardTitle>
+          <CardDescription>View and manage who has access to this workspace.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>

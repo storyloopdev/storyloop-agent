@@ -48,13 +48,13 @@ export function WorkspaceSettings({
   const hasChanges = name.trim() !== initialName
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Workspace settings</h1>
-        <p className="text-muted-foreground">
-          Manage your workspace details
+    <div className="space-y-8">
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold text-neutral-900">Workspace</h1>
+        <p className="text-sm text-neutral-500">
+          Manage your workspace details.
         </p>
-      </div>
+      </header>
 
       {error && (
         <Alert variant="destructive" role="alert" aria-live="polite">

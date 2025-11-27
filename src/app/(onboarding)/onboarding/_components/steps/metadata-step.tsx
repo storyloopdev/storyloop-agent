@@ -209,7 +209,7 @@ export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, c
               )}
             </Button>
             <p className="text-center text-xs text-neutral-500">
-              Next: Connect Azure OpenAI (required)
+              Next: Connect Azure OpenAI (optional)
             </p>
           </div>
         </div>

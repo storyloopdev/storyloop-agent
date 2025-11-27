@@ -9,13 +9,14 @@ import { RevealableInput } from '@/components/revealable-input'
 import { FormSection } from '@/components/form-section'
 import { FieldBlock } from '@/components/field-block'
 import { FormError } from '@/components/form-error'
-import { updateConnectionOnboarding, getConfigurationOnboarding } from '@/app/(app)/settings/actions'
+import { Alert, AlertDescription } from '@/components/alert'
+import { updateConnectionOnboarding, getConfigurationOnboarding, testOpenAIConnectionOnboarding } from '@/app/(app)/settings/actions'
 import { extractFieldErrors } from '@/lib/errors/extract-zod-errors'
-import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Loader2, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-export function SuggestionStep({ workspaceId, initialConfig, onComplete }: SetupStepProps) {
+export function OpenAIStep({ workspaceId, initialConfig, onComplete, onSkip }: SetupStepProps) {
   const [suggestionEndpoint, setSuggestionEndpoint] = useState('')
   const [suggestionDeployment, setSuggestionDeployment] = useState('')
   const [suggestionApiKey, setSuggestionApiKey] = useState('')
@@ -24,6 +25,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
   const [formError, setFormError] = useState<string>('')
   const [fetchedConfig, setFetchedConfig] = useState<AdoConfiguration | null>(null)
   const [isLoadingConfig, setIsLoadingConfig] = useState(false)
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
 
   // Use fetched config if available, otherwise fall back to initialConfig
   const config = (fetchedConfig || initialConfig) as AdoConfiguration | null | undefined
@@ -106,20 +108,54 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
     },
   })
 
-  // Input handlers that clear field errors on change
+  // Test connection handler
+  const { execute: executeTest, status: testStatus } = useAction(testOpenAIConnectionOnboarding, {
+    onSuccess: ({ data }) => {
+      if (data?.success) {
+        setTestResult({
+          success: true,
+          message: data.message || 'Connection successful!',
+        })
+      }
+    },
+    onError: ({ error }) => {
+      setTestResult({
+        success: false,
+        message: error.serverError || 'Connection test failed. Please check your credentials.',
+      })
+    },
+  })
+
+  const handleTest = () => {
+    if (!suggestionEndpoint || !suggestionDeployment || !suggestionApiKey) {
+      toast.error('Please fill in all fields before testing the connection.')
+      return
+    }
+    setTestResult(null) // Clear previous result
+    executeTest({
+      endpoint: suggestionEndpoint,
+      deployment: suggestionDeployment,
+      apiKey: suggestionApiKey,
+    })
+  }
+
+  // Input handlers that clear field errors and test result on change
   const handleEndpointChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFieldErrors(prev => ({ ...prev, suggestionEndpoint: '' }))
     setSuggestionEndpoint(e.target.value)
+    setTestResult(null) // Reset test when input changes
   }
 
   const handleDeploymentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFieldErrors(prev => ({ ...prev, suggestionDeployment: '' }))
     setSuggestionDeployment(e.target.value)
+    setTestResult(null) // Reset test when input changes
   }
 
   const handleApiKeyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFieldErrors(prev => ({ ...prev, suggestionApiKey: '' }))
     setSuggestionApiKey(e.target.value)
+    setTestResult(null) // Reset test when input changes
   }
 
   const handleSave = () => {
@@ -158,7 +194,10 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
   }
 
   const isLoading = status === 'executing'
-  const canSave = suggestionEndpoint && suggestionDeployment && suggestionApiKey
+  const isTesting = testStatus === 'executing'
+  const allFieldsFilled = Boolean(suggestionEndpoint && suggestionDeployment && suggestionApiKey)
+  // Require successful test before allowing save (match ADO pattern)
+  const canSave = (isConfigured && !isEditing) || (allFieldsFilled && testResult?.success)
 
   return (
     <div className="rounded-xl border border-neutral-200 bg-white shadow-sm">
@@ -167,7 +206,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold text-neutral-900">Connect Azure OpenAI</h1>
           <p className="text-sm text-neutral-600">
-            Required to enable AI-powered suggestions.
+            Optional: Enable AI-powered features like suggestions and analysis.
           </p>
         </div>
       </div>
@@ -215,7 +254,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
             </>
           ) : (
             <>
-              <FormSection title="Azure OpenAI Credentials">
+              <FormSection title="Connection details">
                 <div className="space-y-4">
                   <FieldBlock
                     id="suggestion-endpoint"
@@ -230,7 +269,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
                       value={suggestionEndpoint}
                       onChange={handleEndpointChange}
                       placeholder="https://your-resource.openai.azure.com/"
-                      disabled={isLoading}
+                      disabled={isLoading || isTesting}
                     />
                   </FieldBlock>
 
@@ -246,7 +285,7 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
                       value={suggestionDeployment}
                       onChange={handleDeploymentChange}
                       placeholder="gpt-4o-mini"
-                      disabled={isLoading}
+                      disabled={isLoading || isTesting}
                     />
                   </FieldBlock>
 
@@ -262,18 +301,51 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
                       value={suggestionApiKey}
                       onChange={handleApiKeyChange}
                       placeholder="••••••••••"
-                      disabled={isLoading}
+                      disabled={isLoading || isTesting}
                     />
                   </FieldBlock>
                 </div>
               </FormSection>
+
+              {/* Test Connection button */}
+              {allFieldsFilled && (
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleTest}
+                    disabled={isTesting || isLoading}
+                  >
+                    {isTesting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        Testing...
+                      </>
+                    ) : (
+                      'Test Connection'
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {/* Test result display */}
+              {testResult && (
+                <Alert variant={testResult.success ? 'default' : 'destructive'}>
+                  {testResult.success ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4" />
+                  )}
+                  <AlertDescription>{testResult.message}</AlertDescription>
+                </Alert>
+              )}
 
               {/* Form-level error display */}
               {formError && <FormError error={formError} />}
 
               {/* Continue button */}
               <div className="space-y-3 pt-2">
-                <Button type="button" onClick={handleSave} disabled={!canSave || isLoading} className="w-full" size="lg">
+                <Button type="button" onClick={handleSave} disabled={!canSave || isLoading || isTesting} className="w-full" size="lg">
                   {isLoading ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -287,8 +359,34 @@ export function SuggestionStep({ workspaceId, initialConfig, onComplete }: Setup
                   )}
                 </Button>
                 <p className="text-center text-xs text-neutral-500">
-                  Next: Setup complete
+                  {testResult?.success ? 'Next: Setup complete' : 'Test your connection before continuing'}
                 </p>
+
+                {/* Skip button - only shown when onSkip is provided */}
+                {onSkip && (
+                  <>
+                    <div className="relative py-2">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t border-neutral-200" />
+                      </div>
+                      <div className="relative flex justify-center text-xs">
+                        <span className="bg-white px-2 text-neutral-400">or</span>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={onSkip}
+                      disabled={isLoading || isTesting}
+                      className="w-full text-neutral-500 hover:text-neutral-700"
+                    >
+                      Skip for now
+                    </Button>
+                    <p className="text-center text-xs text-neutral-400">
+                      You can configure this later in Settings
+                    </p>
+                  </>
+                )}
               </div>
             </>
           )}

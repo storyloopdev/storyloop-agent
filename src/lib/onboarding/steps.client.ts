@@ -13,7 +13,7 @@ import { ProfileStep } from '@/app/(onboarding)/onboarding/_components/steps/pro
 import { WorkspaceStep } from '@/app/(onboarding)/onboarding/_components/steps/workspace-step'
 import { ADOConnectionStep } from '@/app/(onboarding)/onboarding/_components/steps/ado-connection-step'
 import { MetadataStep } from '@/app/(onboarding)/onboarding/_components/steps/metadata-step'
-import { SuggestionStep } from '@/app/(onboarding)/onboarding/_components/steps/suggestion-step'
+import { OpenAIStep } from '@/app/(onboarding)/onboarding/_components/steps/openai-step'
 
 /**
  * Stub validation function
@@ -74,16 +74,16 @@ export function registerDefaultStepsClient(): void {
     layout: 'narrow',
   })
 
-  // Step 5: Azure OpenAI Configuration (narrow layout - required)
+  // Step 5: Azure OpenAI Configuration (narrow layout - optional, skippable)
   registerStep({
-    id: 'suggestion',
+    id: 'openai',
     title: 'Connect Azure OpenAI',
-    description: 'Required to enable AI-powered suggestions',
-    required: true,
-    component: SuggestionStep,
+    description: 'Optional: Enable AI-powered features',
+    required: false,
+    component: OpenAIStep,
     validate: noValidation,
     dependencies: ['ado-connection'],
-    skippable: false,
+    skippable: true,
     layout: 'narrow',
   })
 

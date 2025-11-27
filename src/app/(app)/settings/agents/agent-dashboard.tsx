@@ -105,26 +105,26 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
   if (initialData.status === 'not_installed') {
     if (showSuccessScreen) {
       return (
-        <div className="space-y-4">
-          <div>
-            <h1 className="text-lg font-semibold">Workspace Agent</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Run background tasks for work item fetching and suggestions
+        <div className="space-y-8">
+          <header className="space-y-1">
+            <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
+            <p className="text-sm text-neutral-500">
+              Background workers for fetching and AI suggestions.
             </p>
-          </div>
+          </header>
           <SuccessScreen taskStats={initialData.taskStats} />
         </div>
       )
     }
 
     return (
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-lg font-semibold">Workspace Agent</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Run background tasks for work item fetching and suggestions
+      <div className="space-y-8">
+        <header className="space-y-1">
+          <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
+          <p className="text-sm text-neutral-500">
+            Background workers for fetching and AI suggestions.
           </p>
-        </div>
+        </header>
 
         <div className="flex flex-col items-center justify-center py-12 px-4 border border-dashed rounded">
           <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center mb-3">
@@ -145,14 +145,14 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-8">
       {/* Page Header */}
-      <div>
-        <h1 className="text-lg font-semibold">Workspace Agent</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Run background tasks for work item fetching and suggestions
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold text-neutral-900">Agents</h1>
+        <p className="text-sm text-neutral-500">
+          Background workers for fetching and AI suggestions.
         </p>
-      </div>
+      </header>
 
       {/* Status & Metrics Card */}
       <div className="border rounded-lg overflow-hidden">

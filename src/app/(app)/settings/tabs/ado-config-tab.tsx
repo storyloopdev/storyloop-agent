@@ -174,6 +174,7 @@ export default function ADOConfigTab({ config }: ADOConfigTabProps) {
               placeholder="••••••••••"
               helpText={`Work Items (Read) scope. Stored securely.${config ? ' Leave blank to keep the saved token.' : ''}`}
               disabled={isLoading}
+              isConfigured={!!config?.pat_token_encrypted}
             />
           </FormSection>
 

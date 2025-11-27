@@ -300,6 +300,136 @@ export const purgeCompletedJobs = adminAction
 // ========== AZURE OPENAI CONFIGURATION ACTIONS ==========
 
 /**
+ * Azure OpenAI error response structure
+ */
+interface AzureOpenAIErrorResponse {
+  error?: {
+    code?: string
+    message?: string
+    type?: string
+    param?: string
+    innererror?: {
+      code?: string
+      message?: string
+    }
+  }
+}
+
+/**
+ * Parses Azure OpenAI error response and returns user-friendly message
+ */
+function parseAzureOpenAIError(status: number, responseText: string, deployment: string): string {
+  // Try to parse JSON error response
+  let errorData: AzureOpenAIErrorResponse | null = null
+  try {
+    errorData = JSON.parse(responseText)
+  } catch {
+    // Not JSON, use status-based messages
+  }
+
+  const errorCode = errorData?.error?.code?.toLowerCase() || ''
+  const innerCode = errorData?.error?.innererror?.code?.toLowerCase() || ''
+
+  // Map status codes and error codes to user-friendly messages
+  switch (status) {
+    case 401:
+      return 'Invalid API key. Please check your Azure OpenAI API key and try again.'
+    case 403:
+      return 'Access denied. Your API key may lack permissions for this resource or deployment.'
+    case 404:
+      if (errorCode.includes('deploymentnotfound') || innerCode.includes('deploymentnotfound')) {
+        return `Deployment "${deployment}" not found. Verify the deployment name matches your Azure OpenAI resource.`
+      }
+      if (errorCode.includes('resourcenotfound') || innerCode.includes('resourcenotfound')) {
+        return 'Azure OpenAI resource not found. Check your endpoint URL is correct.'
+      }
+      return `Resource not found. Check your endpoint URL and deployment name "${deployment}".`
+    case 429:
+      return 'Rate limit exceeded. Please wait a moment and try again.'
+    case 500:
+    case 502:
+    case 503:
+    case 504:
+      return 'Azure OpenAI service is temporarily unavailable. Please try again later.'
+    default:
+      // Include error message from response if available
+      if (errorData?.error?.message) {
+        return `Azure OpenAI error: ${errorData.error.message}`
+      }
+      return `Azure OpenAI request failed with status ${status}. Please check your configuration.`
+  }
+}
+
+/**
+ * Tests Azure OpenAI connection and returns result
+ * Shared logic for both admin and onboarding flows
+ */
+async function testAzureOpenAIConnectionInternal(
+  endpoint: string,
+  deployment: string,
+  apiKey: string
+): Promise<{ success: true; message: string } | { success: false; error: string }> {
+  const testPayload = {
+    messages: [
+      { role: 'system', content: 'You are a helpful assistant.' },
+      { role: 'user', content: 'Say "ok".' },
+    ],
+    max_tokens: 5,
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 10000)
+
+  try {
+    const response = await fetch(
+      `${endpoint}/openai/deployments/${deployment}/chat/completions?api-version=2024-08-01-preview`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'api-key': apiKey,
+        },
+        body: JSON.stringify(testPayload),
+        signal: controller.signal,
+      }
+    )
+
+    if (!response.ok) {
+      const responseText = await response.text().catch(() => '')
+      const errorMessage = parseAzureOpenAIError(response.status, responseText, deployment)
+      return { success: false, error: errorMessage }
+    }
+
+    return {
+      success: true,
+      message: 'Connection successful! Your Azure OpenAI credentials are valid.',
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.name === 'AbortError') {
+        return {
+          success: false,
+          error: 'Connection timed out. The endpoint may be unreachable or responding slowly.',
+        }
+      }
+      // Network errors (DNS failure, connection refused, etc.)
+      if (error.message.includes('fetch') || error.message.includes('network') || error.message.includes('ENOTFOUND') || error.message.includes('ECONNREFUSED')) {
+        return {
+          success: false,
+          error: 'Unable to reach Azure OpenAI endpoint. Check the URL and your network connection.',
+        }
+      }
+    }
+    return {
+      success: false,
+      error: 'Connection test failed. Please verify your Azure OpenAI configuration.',
+    }
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+/**
  * Tests Azure OpenAI connection without saving
  * Admin-only action
  */
@@ -335,52 +465,13 @@ export const testOpenAIConnection = adminAction
       throw new Error('API key is required to test the connection.')
     }
 
-    // Make a minimal API call to verify credentials
-    const testPayload = {
-      messages: [
-        { role: 'system', content: 'You are a helpful assistant.' },
-        { role: 'user', content: 'Say "test".' },
-      ],
-      max_tokens: 10,
+    const result = await testAzureOpenAIConnectionInternal(data.endpoint, data.deployment, apiKey)
+
+    if (!result.success) {
+      throw new Error(result.error)
     }
 
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 10000)
-
-    try {
-      const response = await fetch(
-        `${data.endpoint}/openai/deployments/${data.deployment}/chat/completions?api-version=2024-08-01-preview`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'api-key': apiKey,
-          },
-          body: JSON.stringify(testPayload),
-          signal: controller.signal,
-        }
-      )
-
-      if (!response.ok) {
-        const errorText = await response.text().catch(() => response.statusText)
-        throw new Error(`Azure OpenAI request failed: ${response.status} ${errorText}`)
-      }
-
-      return {
-        success: true,
-        message: 'Connection successful! Your Azure OpenAI credentials are valid.',
-      }
-    } catch (error) {
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          throw new Error('Connection test timed out. Please check your endpoint and try again.')
-        }
-        throw error
-      }
-      throw new Error('Connection test failed with an unknown error.')
-    } finally {
-      clearTimeout(timeout)
-    }
+    return result
   })
 
 /**
@@ -412,45 +503,9 @@ export const updateOpenAIConnection = adminAction
 
     // Test connection if new credentials provided
     if (hasNewApiKey && data.apiKey) {
-      const testPayload = {
-        messages: [
-          { role: 'system', content: 'You are a helpful assistant.' },
-          { role: 'user', content: 'Say "test".' },
-        ],
-        max_tokens: 10,
-      }
-
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 10000)
-
-      try {
-        const response = await fetch(
-          `${data.endpoint}/openai/deployments/${data.deployment}/chat/completions?api-version=2024-08-01-preview`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'api-key': data.apiKey,
-            },
-            body: JSON.stringify(testPayload),
-            signal: controller.signal,
-          }
-        )
-
-        if (!response.ok) {
-          const errorText = await response.text().catch(() => response.statusText)
-          throw new Error(`Failed to verify Azure OpenAI connection: ${response.status} ${errorText}`)
-        }
-      } catch (error) {
-        if (error instanceof Error) {
-          if (error.name === 'AbortError') {
-            throw new Error('Connection test timed out. Please check your endpoint and try again.')
-          }
-          throw error
-        }
-        throw new Error('Connection test failed with an unknown error.')
-      } finally {
-        clearTimeout(timeout)
+      const result = await testAzureOpenAIConnectionInternal(data.endpoint, data.deployment, data.apiKey)
+      if (!result.success) {
+        throw new Error(result.error)
       }
     }
 
@@ -469,4 +524,27 @@ export const updateOpenAIConnection = adminAction
     return {
       success: true,
     }
+  })
+
+/**
+ * Tests Azure OpenAI connection without saving
+ * Non-admin action for onboarding flow
+ */
+export const testOpenAIConnectionOnboarding = authActionWithWorkspace
+  .schema(
+    z.object({
+      endpoint: z.string().url(),
+      deployment: z.string().min(1),
+      apiKey: z.string().min(1, 'API key is required'),
+    })
+  )
+  .action(async ({ parsedInput: data }) => {
+    // For onboarding, we always require all fields (no existing config to fall back to)
+    const result = await testAzureOpenAIConnectionInternal(data.endpoint, data.deployment, data.apiKey)
+
+    if (!result.success) {
+      throw new Error(result.error)
+    }
+
+    return result
   })

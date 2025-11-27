@@ -244,20 +244,20 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   }
 
   return (
-    <div className="w-full space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-neutral-900">API keys</h1>
-        <p className="text-sm text-neutral-600 mt-1">
-          Manage agent API keys for authenticating background workers
+    <div className="w-full space-y-8">
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold text-neutral-900">API keys</h1>
+        <p className="text-sm text-neutral-500">
+          Manage API keys for authenticating background workers.
         </p>
-      </div>
+      </header>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <div>
-            <CardTitle>Keys</CardTitle>
+            <CardTitle>Agent keys</CardTitle>
             <CardDescription className="mt-1.5">
-              View and manage API keys for agent authentication
+              Keys used by background workers to authenticate with the API.
             </CardDescription>
           </div>
           <Button onClick={handleCreateKey} disabled={isCreating} className="gap-2">

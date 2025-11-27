@@ -247,10 +247,10 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
     <section>
       <div className="w-full space-y-6">
         {/* Header */}
-        <header className="space-y-1.5">
+        <header className="space-y-1">
           <h1 className="text-xl font-semibold text-neutral-900">Invitations</h1>
-          <p className="text-sm text-neutral-600">
-            Invite team members to join this workspace
+          <p className="text-sm text-neutral-500">
+            Invite team members to join this workspace.
           </p>
         </header>
 

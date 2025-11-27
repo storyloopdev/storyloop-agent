@@ -11,7 +11,7 @@ import type { SetupStep } from './types'
 // Import step components
 import { ADOConnectionStep } from '@/app/(onboarding)/onboarding/_components/steps/ado-connection-step'
 import { MetadataStep } from '@/app/(onboarding)/onboarding/_components/steps/metadata-step'
-import { SuggestionStep } from '@/app/(onboarding)/onboarding/_components/steps/suggestion-step'
+import { OpenAIStep } from '@/app/(onboarding)/onboarding/_components/steps/openai-step'
 
 // Import validation functions
 import { setupService } from '@shared/services/setup.service'
@@ -62,9 +62,9 @@ async function validateMetadata(workspaceId: string): Promise<boolean> {
 }
 
 /**
- * Validate Azure OpenAI configuration (required for AI suggestions)
+ * Validate Azure OpenAI configuration (optional for AI features)
  */
-async function validateSuggestion(workspaceId: string): Promise<boolean> {
+async function validateOpenAI(workspaceId: string): Promise<boolean> {
   return await setupService.hasSuggestionConfiguration(workspaceId)
 }
 
@@ -121,16 +121,16 @@ export function registerDefaultSteps(): void {
     skippable: false, // Not skippable - user always makes a choice (defaults or custom)
   })
 
-  // Step 5: Azure OpenAI Configuration (required)
+  // Step 5: Azure OpenAI Configuration (optional, skippable)
   registerStep({
-    id: 'suggestion',
+    id: 'openai',
     title: 'Connect Azure OpenAI',
-    description: 'Required to enable AI-powered suggestions',
-    required: true,
-    component: SuggestionStep,
-    validate: validateSuggestion,
+    description: 'Optional: Enable AI-powered features',
+    required: false,
+    component: OpenAIStep,
+    validate: validateOpenAI,
     dependencies: ['ado-connection'],
-    skippable: false,
+    skippable: true,
   })
 
   // Note: Completion is NOT a step - it's a terminal UI state shown by the wizard
@@ -138,7 +138,7 @@ export function registerDefaultSteps(): void {
 
   logger.debug('Setup steps registered', {
     stepCount: 5,
-    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'suggestion']
+    steps: ['profile', 'workspace', 'ado-connection', 'metadata', 'openai']
   })
 }
 
