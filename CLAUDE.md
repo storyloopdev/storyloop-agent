@@ -523,12 +523,13 @@ src/app/
 └── page.tsx                   # Root redirect (handles initial routing based on auth state)
 
 src/components/
-├── TopBar.tsx        # Branding header
-├── FieldPill.tsx     # Field type indicator chip
-├── FieldSection.tsx  # Displays active field with markdown rendering
-├── ContextPanel.tsx  # Shows work item metadata (sprint, owner, etc.)
-├── VoteControls.tsx  # Yes/No buttons with keyboard shortcuts display
-└── ui/               # shadcn/ui primitives
+├── top-bar.tsx       # Branding header
+├── button.tsx        # shadcn/ui button primitive
+├── card.tsx          # shadcn/ui card primitive
+├── dialog.tsx        # shadcn/ui dialog primitive
+├── input.tsx         # shadcn/ui input primitive
+├── ...               # Other shadcn/ui primitives (flat structure)
+└── create-workspace-dialog.tsx  # Application-specific components
 
 src/lib/
 ├── actions.ts                      # Safe action clients: publicAction, authAction, adminAction
@@ -573,11 +574,10 @@ The review interface supports multiple keyboard shortcuts (registered in `Review
 
 ## Path Aliases
 
-The project uses `@/*` aliases (configured in `tsconfig.json` and `components.json`):
+The project uses path aliases (configured in `tsconfig.json` and `components.json`):
 
-- `@/components` → `src/components`
-- `@/lib` → `src/lib`
-- `@/app` → `src/app`
+- `@/*` → `src/*` (components, lib, app, etc.)
+- `@shared/*` → `src/shared/*` (runtime-agnostic domain logic)
 
 ## Styling Approach
 
@@ -616,195 +616,9 @@ The current setup uses ESLint with `eslint-config-next`. No testing framework is
 21. **Workspace context**: Automatically injected into `authAction` and `adminAction` via `ctx.workspaceId` - never manually fetch
 22. **Data isolation**: All query helpers filter by `workspace_id` - RLS policies enforce workspace boundaries
 23. **Service pattern**: Services accept `workspaceId` as first parameter and pass through to query helpers
-24. **Background jobs**: Jobs are workspace-specific but workers are global - job handlers fetch workspace context from related records
-25. **Permission checks**: Layered checks (middleware → action client → business logic) with comprehensive safety rules
-26. **Invitation system**: Token-based with 7-day expiry, email matching validation, and single-use acceptance
-27. **Workspace switching**: Updates context cookie via `setCurrentWorkspaceId()`, then calls `router.refresh()` to reload
-
-## Agent Management System
-
-**adno** includes a production-grade agent management system for background job processing with multiple worker types.
-
-### Architecture
-
-The system follows a **multi-process architecture** with three separate services:
-
-1. **Web Application** (Next.js) - User interface, admin controls, job enqueuing
-2. **Worker Processes** (Node.js) - Background job processors that poll the database
-3. **PostgreSQL Database** - Job queue and agent registry
-
-### Agent Types
-
-Workers are organized by **logical agent type**, not by container or process. Each agent type handles specific job categories:
-
-- **SUGGESTION** - Generates AI-powered suggestions for candidates with low suggestion scores
-- **FETCHER** - Synchronizes work items from Azure DevOps in the background
-- **APPLY** - Applies approved suggestions back to Azure DevOps
-
-### Worker Configuration
-
-Workers are configured via environment variables:
-
-```bash
-# Worker Identity
-WORKER_ID=worker-suggestion-1                 # Unique worker identifier (auto-generated if not set)
-WORKER_TYPES=SUGGESTION                       # Comma-separated list of job types to process
-
-# Polling & Concurrency
-POLL_INTERVAL_MS=5000                         # How often to check for new jobs (default: 5s)
-MAX_CONCURRENT_JOBS=3                         # Max jobs to process in parallel (default: 3)
-LOCK_TIMEOUT_MS=300000                        # Job lock timeout for crash recovery (default: 5 min)
-
-# OpenAI Rate Limiting (for SUGGESTION workers)
-OPENAI_MAX_TOKENS_PER_MINUTE=90000
-OPENAI_MAX_REQUESTS_PER_MINUTE=60
-OPENAI_MAX_COST_PER_HOUR=5.0
-OPENAI_TOKEN_COST_PER_1K=0.06
-
-# Health Check
-HEALTH_PORT=3001                              # HTTP health check endpoint port
-```
-
-### Multi-Worker Deployment
-
-Workers can be scaled horizontally by running multiple instances of `npm run worker:dev` with different `WORKER_ID` values. Each worker process can be configured to handle specific job types via the `WORKER_TYPES` environment variable (comma-separated list like `SUGGESTION,FETCHER`).
-
-### Admin UI
-
-Admins can manage agents at `/settings/agents`:
-
-- **View real-time stats**: Active workers, jobs processed, queue depth, avg processing time
-- **Enable/Disable agents**: Block workers from claiming new jobs (existing jobs finish)
-- **Adjust concurrency**: Dynamically change how many jobs run in parallel (1-10)
-- **Manual triggers**: Enqueue jobs immediately (e.g., "Run Sync Now")
-- **Retry failed jobs**: Requeue all failed jobs for a specific agent type
-- **Purge data**: Delete completed jobs to clean up database
-
-### Agent Lifecycle
-
-1. **Registration** - Worker registers on startup with type and metadata via agent queries
-2. **Heartbeat** - Worker sends heartbeat every 30 seconds to update last_seen timestamp
-3. **Config Polling** - Worker checks for `enabled` and `desiredConcurrency` changes every 30 seconds
-4. **Job Processing** - Worker claims jobs with `FOR UPDATE SKIP LOCKED` (atomic, distributed-safe)
-5. **Deregistration** - Worker marks itself `OFFLINE` during graceful shutdown
-
-### Job Flow
-
-```
-Admin/User Action → Enqueue BackgroundJob (status: PENDING)
-                           ↓
-                  Worker polls database
-                           ↓
-              Worker claims job (status: RUNNING, lockedBy: worker-id)
-                           ↓
-                 Job handler executes
-                           ↓
-        Success: status → COMPLETED | Failure: retry with exponential backoff
-```
-
-### Retry Logic
-
-Failed jobs are automatically retried with exponential backoff:
-
-- **Attempt 1**: Retry after 1 second
-- **Attempt 2**: Retry after 2 seconds
-- **Attempt 3**: Retry after 4 seconds
-- **After max attempts (3)**: Job marked `FAILED` permanently
-
-Admins can manually retry failed jobs from the UI.
-
-### Stale Job Recovery
-
-Workers automatically release stale jobs (jobs locked longer than `LOCK_TIMEOUT_MS`):
-
-- Every poll cycle, check for `RUNNING` jobs with `lockedAt < now - LOCK_TIMEOUT_MS`
-- Reset to `PENDING` status to allow another worker to claim them
-- Ensures jobs aren't lost if a worker crashes mid-processing
-
-### Health Checks
-
-Each worker exposes an HTTP health check endpoint at `http://localhost:3001/health`:
-
-```json
-{
-  "status": "healthy",
-  "workerId": "worker-suggestion-1",
-  "agentType": "SUGGESTION",
-  "workerTypes": ["SUGGESTION"],
-  "enabled": true,
-  "activeJobs": 2,
-  "concurrency": 3,
-  "timestamp": "2025-11-08T12:34:56.789Z"
-}
-```
-
-Docker Compose can use this for health checks to restart unhealthy workers.
-
-### Agent Disable Behavior
-
-When an agent type is disabled via the admin UI:
-
-1. **Config update**: `enabled=false` written to all agents of that type
-2. **Worker polling**: Workers detect change within 30 seconds
-3. **Graceful stop**: Workers finish active jobs but claim no new ones
-4. **Jobs remain queued**: Pending jobs stay in queue until agent re-enabled
-5. **Re-enable**: Set `enabled=true` to resume processing
-
-### Key Files
-
-- **Query Helpers**:
-  - `src/lib/db/queries/agents.ts` - Agent CRUD, heartbeat, stats
-  - `src/lib/db/queries/background-jobs.ts` - Job queue operations
-- **Services**:
-  - `src/shared/services/agent-management.service.ts` - Admin operations (enable, disable, trigger, retry)
-  - `src/shared/jobs/fetcher.service.ts` - Fetcher job handler
-  - `src/shared/jobs/suggestion.service.ts` - Suggestion job handler
-  - `src/shared/jobs/apply.service.ts` - Apply job handler
-- **Worker**:
-  - `src/worker/job-worker.ts` - Main worker loop, handler registry, health check server
-  - `src/worker/rate-limiter.ts` - OpenAI token bucket rate limiter
-- **Admin UI**:
-  - `src/web/app/(app)/settings/agents/page.tsx` - Agents dashboard (server component)
-  - `src/web/app/(app)/settings/agents/AgentsTab.tsx` - Interactive controls (client component)
-  - `src/web/app/(app)/settings/actions.ts` - Server actions for agent management
-
-### Adding New Agent Types
-
-To add a new agent type:
-
-1. **Extend enums** in Supabase migration:
-   ```sql
-   ALTER TYPE agent_type ADD VALUE 'MY_NEW_TYPE';
-   ALTER TYPE background_job_type ADD VALUE 'MY_NEW_TYPE';
-   ```
-
-2. **Create job handler** in `src/shared/jobs/my-new-job.service.ts`:
-   ```typescript
-   export async function processMyNewJob(
-     payload: MyJobPayload,
-     context: JobContext
-   ): Promise<JobResult> {
-     // Your logic here
-   }
-   ```
-
-3. **Register handler** in `src/worker/job-worker.ts`:
-   ```typescript
-   const jobHandlers = new Map<BackgroundJobType, JobHandler>([
-     ['SUGGESTION', createSuggestionHandler()],
-     ['FETCHER', createFetcherHandler()],
-     ['APPLY', createApplyHandler()],
-     ['MY_NEW_TYPE', createMyNewHandler()],  // Add here
-   ])
-   ```
-
-4. **Update admin UI** to support the new type in:
-   - Server action schemas (`src/web/app/(app)/settings/actions.ts`)
-   - AgentsTab component for display formatting
-
-5. **Apply migration**: Apply the SQL migration to your Supabase database
-
-6. **Deploy worker** with `WORKER_TYPES=MY_NEW_TYPE`
+24. **Permission checks**: Layered checks (middleware → action client → business logic) with comprehensive safety rules
+25. **Invitation system**: Token-based with 7-day expiry, email matching validation, and single-use acceptance
+26. **Workspace switching**: Updates context cookie via `setCurrentWorkspaceId()`, then calls `router.refresh()` to reload
 
 ## Adding New Components
 

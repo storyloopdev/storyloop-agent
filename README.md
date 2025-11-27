@@ -18,24 +18,16 @@ The product introduces micro-validation: show a single work item field with just
 
 ```
 src/
-├── shared/              # Runtime-agnostic domain logic (services, jobs, env)
-│   ├── env.ts
-│   ├── services/
-│   ├── jobs/
-│   └── suggestions/
-├── web/                 # Next.js application (re-exported to src/app via junction)
-│   ├── app/             # Route groups, layouts, server actions
-│   ├── actions/         # next-safe-action clients
-│   ├── auth/            # Supabase Auth guards
-│   ├── components/      # UI primitives and feature components
-│   └── utils/
-├── worker/              # Background worker entrypoint + job handler registry
-│   ├── job-worker.ts
-│   └── rate-limiter.ts
-└── app/ → web/app       # Directory junction so Next.js can resolve routes
+├── app/           # Next.js App Router (routes, layouts, pages)
+├── components/    # UI components (shadcn/ui + application-specific)
+├── hooks/         # React hooks
+├── lib/           # Next.js infrastructure (actions, db, auth, workspace)
+├── shared/        # Runtime-agnostic domain logic (services, crypto, ADO)
+├── styles/        # Global styles
+└── test/          # Test utilities
 ```
 
-All UI imports use `@web/*`, shared logic uses `@shared/*`, and worker code uses `@worker/*`. Type-safe environment access lives in `src/shared/env.ts`.
+Path aliases: `@/*` for src, `@shared/*` for runtime-agnostic code. Type-safe environment access lives in `src/shared/env.ts`.
 
 ### Prerequisites
 
@@ -97,89 +89,6 @@ After signing in as an admin, visit `http://localhost:3000/settings` to:
 - Manually trigger a sync of work items from Azure DevOps
 
 Regular users can see high-level workspace status, but only administrators can change the connection or trigger syncs.
-
-### Background Workers & Agent Management
-
-**adno** includes a production-grade background job system with dedicated worker processes for asynchronous tasks. The system supports multiple agent types that can be scaled independently.
-
-#### Starting Workers
-
-```bash
-# Terminal 1: Start web app
-npm run dev
-
-# Terminal 2: Start suggestion worker
-npm run worker:dev
-
-# Optional Terminal 3: Start fetcher worker
-WORKER_TYPES=FETCHER npm run worker:dev
-```
-
-The `worker:dev` script uses `tsx` to run TypeScript directly without compilation.
-
-#### Agent Types
-
-1. **SUGGESTION** - Generates AI-powered suggestions for work items with low suggestion scores
-2. **FETCHER** - Synchronizes Azure DevOps work items in the background (instead of blocking the UI)
-3. **APPLY** - Applies approved suggestions back to Azure DevOps
-
-Each agent type can be enabled/disabled and configured independently from the admin UI at `/settings/agents`.
-
-#### Worker Configuration
-
-Workers are configured via environment variables:
-
-```bash
-# Worker Identity
-WORKER_ID=worker-suggestion-1                 # Unique worker identifier (auto-generated if not set)
-WORKER_TYPES=SUGGESTION                       # Comma-separated list of job types to process
-
-# Polling & Concurrency
-POLL_INTERVAL_MS=5000                         # How often to check for new jobs (default: 5s)
-MAX_CONCURRENT_JOBS=3                         # Max jobs to process in parallel (default: 3)
-LOCK_TIMEOUT_MS=300000                        # Job lock timeout for crash recovery (default: 5 min)
-
-# OpenAI Rate Limiting (for SUGGESTION workers)
-OPENAI_MAX_TOKENS_PER_MINUTE=90000
-OPENAI_MAX_REQUESTS_PER_MINUTE=60
-OPENAI_MAX_COST_PER_HOUR=5.0
-OPENAI_TOKEN_COST_PER_1K=0.06
-
-# Health Check
-HEALTH_PORT=3001                              # HTTP health check endpoint port
-```
-
-#### Admin Controls
-
-Admins can manage workers at `http://localhost:3000/settings/agents`:
-
-- **View real-time stats** - Active workers, jobs processed, queue depth, avg processing time
-- **Enable/Disable agents** - Prevent workers from claiming new jobs (active jobs finish gracefully)
-- **Adjust concurrency** - Change how many jobs run in parallel (1-10) without restarting
-- **Manual triggers** - Enqueue jobs immediately (e.g., "Sync Now" button)
-- **Retry failed jobs** - Bulk retry all failed jobs for a specific agent type
-- **Purge completed jobs** - Clean up old job records from the database
-
-#### Health Checks
-
-Each worker exposes a health check endpoint at port 3001:
-
-```bash
-curl http://localhost:3001/health
-```
-
-Returns:
-```json
-{
-  "status": "healthy",
-  "workerId": "worker-suggestion-1",
-  "agentType": "SUGGESTION",
-  "enabled": true,
-  "activeJobs": 2,
-  "concurrency": 3,
-  "timestamp": "2025-11-08T12:34:56.789Z"
-}
-```
 
 ### Tests & linting
 

@@ -5,17 +5,17 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/web/app/globals.css",
+    "css": "src/app/globals.css",
     "baseColor": "zinc",
     "cssVariables": true,
     "prefix": ""
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@web/components",
+    "components": "@/components",
     "utils": "@shared/utils",
-    "ui": "@web/components/ui",
-    "lib": "@shared"
+    "ui": "@/components",
+    "lib": "@/lib"
   },
   "registries": {}
 }
