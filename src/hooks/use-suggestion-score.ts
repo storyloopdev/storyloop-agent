@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import type { ReviewCandidate } from '@shared/types'
-import { ensureSuggestionScore, rescoreSuggestion } from '@/app/(app)/review/actions'
+import { ensureSuggestionScore, rescoreSuggestion } from '@/app/(app)/(main)/review/actions'
 
 export interface UseSuggestionScoreOptions {
   enabled: boolean

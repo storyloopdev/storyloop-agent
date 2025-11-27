@@ -1,43 +1,39 @@
-'use client'
-
 import Link from 'next/link'
 import { ShieldXIcon } from 'lucide-react'
+import { CenteredLayout, Stack, Inline, Divider } from '@/components/layout'
 import { Button } from '@/components/button'
 import { IconCircle } from '@/components/icon-circle'
 import { Heading, Text } from '@/components/typography'
+import { BackButton } from './_components/back-button'
 
 export default function ForbiddenPage() {
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-neutral-50 px-4">
-      <div className="mx-auto max-w-md text-center space-y-6">
-        <IconCircle icon={ShieldXIcon} variant="error" size="xl" className="mx-auto" />
+    <CenteredLayout maxWidth="md" background="muted">
+      <Stack gap={6} align="center">
+        <IconCircle icon={ShieldXIcon} variant="error" size="xl" />
 
-        <div className="space-y-2">
-          <Heading level="page" className="text-4xl font-bold">403</Heading>
-          <Heading level="section" className="text-neutral-700">Access Denied</Heading>
-        </div>
+        <Stack gap={2} align="center">
+          <Heading level="page">403</Heading>
+          <Heading level="section">Access Denied</Heading>
+        </Stack>
 
-        <Text variant="secondary">
-          You don't have permission to access this resource.
+        <Text variant="secondary" align="center">
+          You don&apos;t have permission to access this resource.
         </Text>
 
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4">
+        <Inline gap={3} wrap justify="center">
           <Button asChild variant="default">
             <Link href="/">Go Home</Link>
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => window.history.back()}
-            type="button"
-          >
-            Go Back
-          </Button>
-        </div>
+          <BackButton />
+        </Inline>
 
-        <Text variant="help" className="pt-4 border-t border-neutral-200">
+        <Divider spacing="md" />
+
+        <Text variant="help" align="center">
           If you believe you should have access, contact your workspace administrator.
         </Text>
-      </div>
-    </div>
+      </Stack>
+    </CenteredLayout>
   )
 }

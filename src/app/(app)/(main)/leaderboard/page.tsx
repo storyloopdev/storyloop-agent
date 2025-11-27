@@ -6,6 +6,9 @@ import LeaderboardTable from './leaderboard-table'
 import PeriodSelector, { type Period } from './period-selector'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 import { PageHeader } from '@/components/page-header'
+import { Stack, Grid, Inline } from '@/components/layout'
+import { Heading, Text } from '@/components/typography'
+import { LeaderboardSkeleton } from './_components/leaderboard-skeleton'
 
 export const metadata = {
   title: 'Leaderboard | adno',
@@ -47,58 +50,25 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
+    <Stack gap={6}>
       <PageHeader
         level="page"
         title="Leaderboard"
         description="Top contributors ranked by review participation"
       />
 
-      {/* Stats Overview */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-neutral-600">
-              Total Points Awarded
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-neutral-900">{stats.totalPoints}</div>
-          </CardContent>
-        </Card>
+      <Grid cols={3} gap={4}>
+        <StatCard label="Total Points Awarded" value={stats.totalPoints} />
+        <StatCard label="Active Contributors" value={stats.uniqueUsers} />
+        <StatCard label="Total Reviews" value={stats.eventsByType.SUGGESTION_VOTE} />
+      </Grid>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-neutral-600">
-              Active Contributors
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-neutral-900">{stats.uniqueUsers}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-neutral-600">
-              Total Reviews
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-neutral-900">
-              {stats.eventsByType.SUGGESTION_VOTE}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Leaderboard Table */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <Inline justify="between">
             <CardTitle>Rankings</CardTitle>
             <PeriodSelector currentPeriod={period} />
-          </div>
+          </Inline>
         </CardHeader>
         <CardContent>
           <Suspense fallback={<LeaderboardSkeleton />}>
@@ -106,16 +76,19 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           </Suspense>
         </CardContent>
       </Card>
-    </div>
+    </Stack>
   )
 }
 
-function LeaderboardSkeleton() {
+function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="space-y-2">
-      {Array.from({ length: 10 }).map((_, i) => (
-        <div key={i} className="h-12 animate-pulse rounded bg-neutral-100" />
-      ))}
-    </div>
+    <Card>
+      <CardHeader className="pb-2">
+        <Text variant="muted">{label}</Text>
+      </CardHeader>
+      <CardContent>
+        <Heading level="page">{value}</Heading>
+      </CardContent>
+    </Card>
   )
 }

@@ -1,6 +1,8 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { agentManagementService } from '@/lib/services/agent-management.service'
+import { PageShell, Stack } from '@/components/layout'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -27,36 +29,28 @@ export default async function AgentInstallPage() {
   const checksumUrl = `${downloadUrl}.sha256`
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6">
-      {/* Header with back button */}
-      <div className="flex items-center gap-4">
-        <Button
-          variant="ghost"
-          size="sm"
-          asChild
-          className="gap-2"
-        >
+    <PageShell maxWidth="wide" padding="none">
+      <Stack gap={6}>
+        <Button variant="ghost" size="sm" asChild>
           <Link href="/settings/agents">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft />
             Back to Dashboard
           </Link>
         </Button>
-      </div>
 
-      <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Agent Installation</h1>
-        <p className="text-sm text-neutral-600 mt-1">
-          Install the workspace agent to enable background processing
-        </p>
-      </div>
+        <PageHeader
+          level="page"
+          title="Agent Installation"
+          description="Install the workspace agent to enable background processing"
+        />
 
-      {/* Setup Flow */}
-      <SetupFlow
-        apiUrl={apiUrl}
-        version={version}
-        downloadUrl={downloadUrl}
-        checksumUrl={checksumUrl}
-      />
-    </div>
+        <SetupFlow
+          apiUrl={apiUrl}
+          version={version}
+          downloadUrl={downloadUrl}
+          checksumUrl={checksumUrl}
+        />
+      </Stack>
+    </PageShell>
   )
 }

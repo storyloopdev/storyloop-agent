@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { PageShell } from '@/components/layout'
 import { InvitationAcceptance } from './invitation-acceptance'
 
 interface InvitationPageProps {
@@ -15,11 +16,11 @@ export default async function InvitationPage(props: InvitationPageProps) {
   const { data: { user } } = await supabase.auth.getUser()
 
   return (
-    <div className="container max-w-2xl mx-auto py-12">
+    <PageShell maxWidth="narrow" padding="y">
       <InvitationAcceptance
         token={params.token}
         user={user}  // null if not authenticated
       />
-    </div>
+    </PageShell>
   )
 }

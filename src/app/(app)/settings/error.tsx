@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { AlertTriangle } from 'lucide-react'
 
 import { Button } from '@/components/button'
-import { CenteredLayout } from '@/components/centered-layout'
+import { CenteredLayout } from '@/components/layout'
 import { IconCircle } from '@/components/icon-circle'
 import { Heading, Text } from '@/components/typography'
 

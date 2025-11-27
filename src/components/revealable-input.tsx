@@ -2,10 +2,10 @@
 import { CheckCircle2, Circle } from 'lucide-react'
 
 import { Button } from '@/components/button'
-import { Input } from '@/components/input'
+import { Input, type InputProps } from '@/components/input'
 import { cn } from '@shared/utils'
 
-interface RevealableInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
+interface RevealableInputProps extends Omit<InputProps, 'type'> {
   id: string
   label?: string
   helpText?: string
@@ -24,6 +24,7 @@ export function RevealableInput({
   className,
   required,
   isConfigured,
+  size,
   ...props
 }: RevealableInputProps) {
   const [isRevealed, setIsRevealed] = React.useState(revealed)
@@ -64,6 +65,7 @@ export function RevealableInput({
           id={id}
           type={isRevealed ? 'text' : 'password'}
           value={value}
+          size={size}
           className="pr-16"
           autoComplete="off"
           aria-required={required}

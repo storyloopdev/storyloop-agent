@@ -13,6 +13,11 @@ const textVariants = cva('', {
       error: 'text-sm text-destructive',
       success: 'text-sm text-green-600',
     },
+    align: {
+      left: 'text-left',
+      center: 'text-center',
+      right: 'text-right',
+    },
   },
   defaultVariants: {
     variant: 'body',
@@ -27,12 +32,12 @@ export interface TextProps
 }
 
 const Text = React.forwardRef<HTMLParagraphElement, TextProps>(
-  ({ className, variant, as: Component = 'p', children, ...props }, ref) => {
+  ({ className, variant, align, as: Component = 'p', children, ...props }, ref) => {
     return (
       <Component
         ref={ref}
         data-slot="text"
-        className={cn(textVariants({ variant, className }))}
+        className={cn(textVariants({ variant, align, className }))}
         {...props}
       >
         {children}

@@ -2,6 +2,7 @@ import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
 import { PageHeader } from '@/components/page-header'
 import { InfoBox } from '@/components/info-box'
+import { Stack } from '@/components/layout'
 import ADOConfigTab from '../tabs/ado-config-tab'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +14,7 @@ export default async function ADOSettingsPage() {
   const isConfigured = await setupService.isADOConfigured(session.workspaceId)
 
   return (
-    <section className="w-full space-y-8">
+    <Stack gap={8}>
       <PageHeader
         title="Azure DevOps"
         description="Connect your Azure DevOps project and choose the metadata reviewers see during reviews."
@@ -26,6 +27,6 @@ export default async function ADOSettingsPage() {
       )}
 
       <ADOConfigTab config={config} />
-    </section>
+    </Stack>
   )
 }

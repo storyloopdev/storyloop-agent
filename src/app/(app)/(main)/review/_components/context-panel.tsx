@@ -7,7 +7,7 @@ import { getMetadataField, getMetadataValue, resolveMetadataFieldId, type Metada
 import type { ReviewCandidate } from '@shared/types'
 import ReactMarkdown, { type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { compactMarkdownComponents } from '@/lib/markdown-components'
+import { compactMarkdownComponents } from '@/components/markdown-components'
 
 interface ContextPanelProps {
   candidate: ReviewCandidate | null

@@ -4,7 +4,7 @@ import { cn } from '@shared/utils'
 import type { ReviewCandidate } from '@shared/types'
 import ReactMarkdown, { type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { defaultMarkdownComponents } from '@/lib/markdown-components'
+import { defaultMarkdownComponents } from '@/components/markdown-components'
 
 interface FieldSectionProps {
   candidate: ReviewCandidate

@@ -8,7 +8,7 @@
 import { useCallback, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import type { ReviewCandidate, VoteResolution, Field } from '@shared/types'
-import { voteYes, voteNo } from '@/app/(app)/review/actions'
+import { voteYes, voteNo } from '@/app/(app)/(main)/review/actions'
 
 export interface UseVoteOptions {
   onVoteSuccess?: (nextCandidate: ReviewCandidate | null, pointsAwarded: number) => void

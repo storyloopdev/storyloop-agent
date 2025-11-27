@@ -2,6 +2,8 @@ import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { WorkspaceSettings } from './workspace-settings'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { findWorkspaceById } from '@/lib/db/queries/workspaces'
+import { Stack } from '@/components/layout'
+import { Text } from '@/components/typography'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,19 +16,11 @@ export default async function WorkspaceSettingsPage() {
 
   if (!workspace) {
     return (
-      <div className="w-full">
-        <div className="text-center py-8">
-          <p className="text-muted-foreground">Workspace not found</p>
-        </div>
-      </div>
+      <Stack gap={8} align="center">
+        <Text variant="muted">Workspace not found</Text>
+      </Stack>
     )
   }
 
-  return (
-    <div className="w-full">
-      <WorkspaceSettings
-        initialName={workspace.name}
-      />
-    </div>
-  )
+  return <WorkspaceSettings initialName={workspace.name} />
 }
