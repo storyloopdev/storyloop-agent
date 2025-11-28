@@ -168,7 +168,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
         })
         setShowCreateDialog(false)
         setShowKeyDialog(true)
-        router.refresh()
+        // Note: router.refresh() moved to dialog close to preserve optimistic state
       }
     })
   }
@@ -438,6 +438,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
               setShowKeyDialog(false)
               setGeneratedKey(null)
               setCopiedFull(false)
+              router.refresh()
             }}>
               Done
             </Button>
