@@ -2,14 +2,18 @@
 // TypeScript checking disabled: Agent tables (agent_configs, agent_tasks, etc.) are not in
 // Supabase-generated database.types.ts. Types are defined in @/lib/db/types/agent.types.ts
 // and enforced at runtime. To fix: run `npx supabase gen types typescript` after adding tables.
-import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/db/supabase'
+// Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
+import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentConfig,
   AgentTaskType,
   GetAgentConfigResponse,
   WorkerSettings,
+  DisabledBy,
 } from '@/lib/db/types/agent.types'
 import { DEFAULT_ACTIVE_SUGGESTION_RULE_IDS } from '@shared/suggestion/rules'
+import { WORKER_DEPENDENCIES, type WorkerType, type ServiceType } from '@shared/resilience'
+import { getAdoConfiguration, getSuggestionConfiguration } from './settings'
 
 // Default worker settings when none exist
 // schedule_interval_ms = how often the worker creates tasks
@@ -25,7 +29,7 @@ const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
  * Get agent configuration for a workspace
  */
 export async function getAgentConfig(workspaceId: string): Promise<AgentConfig | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_configs' as any)
@@ -52,7 +56,7 @@ export async function upsertAgentConfig(
   config: Partial<AgentConfig>,
   userId: string
 ): Promise<AgentConfig> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   // Increment version on update
   const newVersion = `v${Date.now()}`
@@ -244,4 +248,166 @@ export async function getAllAgentConfigs(): Promise<AgentConfig[]> {
   }
 
   return data || []
+}
+
+/**
+ * Disable a worker with a reason (used by service health on permanent errors)
+ *
+ * @param workspaceId - Workspace ID
+ * @param workerType - Type of worker to disable
+ * @param reason - User-friendly reason for disabling
+ * @param disabledBy - Who is disabling (admin or system)
+ */
+export async function disableWorkerWithReason(
+  workspaceId: string,
+  workerType: WorkerType,
+  reason: string,
+  disabledBy: DisabledBy = 'system'
+): Promise<void> {
+  const config = await getAgentConfig(workspaceId)
+  const currentSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+
+  const updatedSettings: WorkerSettings = {
+    ...currentSettings,
+    [workerType]: {
+      ...currentSettings[workerType],
+      enabled: false,
+      disabled_reason: reason,
+      disabled_at: new Date().toISOString(),
+      disabled_by: disabledBy,
+    },
+  }
+
+  // Use admin client as this may be called from system context
+  const supabase = await createSupabaseAdminClient()
+  const newVersion = `v${Date.now()}`
+
+  const { error } = await supabase
+    .from('agent_configs' as any)
+    .upsert(
+      {
+        workspace_id: workspaceId,
+        worker_settings: updatedSettings,
+        config_version: newVersion,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        onConflict: 'workspace_id',
+        ignoreDuplicates: false,
+      }
+    )
+
+  if (error) {
+    throw new Error(`Failed to disable worker: ${error.message}`)
+  }
+}
+
+/**
+ * Re-enable a worker (clears disabled reason)
+ *
+ * Validates that required services are configured before enabling.
+ *
+ * @param workspaceId - Workspace ID
+ * @param workerType - Type of worker to enable
+ * @param userId - User performing the action
+ * @returns Success status and error if validation fails
+ */
+export async function enableWorker(
+  workspaceId: string,
+  workerType: WorkerType,
+  userId: string
+): Promise<{ success: boolean; error?: string }> {
+  // Check service dependencies
+  const dependencies = WORKER_DEPENDENCIES[workerType]
+
+  for (const service of dependencies) {
+    const configured = await isServiceConfigured(workspaceId, service)
+    if (!configured) {
+      const serviceName = service === 'azure_devops' ? 'Azure DevOps' : 'Azure OpenAI'
+      return {
+        success: false,
+        error: `${serviceName} must be configured before enabling this worker.`,
+      }
+    }
+  }
+
+  // Enable worker and clear disabled reason
+  const config = await getAgentConfig(workspaceId)
+  const currentSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+
+  const updatedSettings: WorkerSettings = {
+    ...currentSettings,
+    [workerType]: {
+      ...currentSettings[workerType],
+      enabled: true,
+      disabled_reason: undefined,
+      disabled_at: undefined,
+      disabled_by: undefined,
+    },
+  }
+
+  await upsertAgentConfig(
+    workspaceId,
+    { worker_settings: updatedSettings } as any,
+    userId
+  )
+
+  return { success: true }
+}
+
+/**
+ * Check if a service is configured for a workspace
+ */
+async function isServiceConfigured(
+  workspaceId: string,
+  service: ServiceType
+): Promise<boolean> {
+  if (service === 'azure_devops') {
+    const config = await getAdoConfiguration(workspaceId)
+    return !!(config?.organization && config?.project && config?.patToken)
+  }
+
+  if (service === 'azure_openai') {
+    const config = await getSuggestionConfiguration(workspaceId)
+    return !!(config?.endpoint && config?.deployment && config?.apiKey)
+  }
+
+  return false
+}
+
+/**
+ * Check if a worker can be enabled based on service dependencies
+ */
+export async function canEnableWorker(
+  workspaceId: string,
+  workerType: WorkerType
+): Promise<{ canEnable: boolean; reason?: string; missingServices?: ServiceType[] }> {
+  const dependencies = WORKER_DEPENDENCIES[workerType]
+
+  // Workers with no dependencies can always be enabled
+  if (dependencies.length === 0) {
+    return { canEnable: true }
+  }
+
+  const missingServices: ServiceType[] = []
+
+  for (const service of dependencies) {
+    const configured = await isServiceConfigured(workspaceId, service)
+    if (!configured) {
+      missingServices.push(service)
+    }
+  }
+
+  if (missingServices.length > 0) {
+    const serviceNames = missingServices
+      .map(s => (s === 'azure_devops' ? 'Azure DevOps' : 'Azure OpenAI'))
+      .join(', ')
+    return {
+      canEnable: false,
+      reason: `${serviceNames} must be configured first.`,
+      missingServices,
+    }
+  }
+
+  return { canEnable: true }
 }

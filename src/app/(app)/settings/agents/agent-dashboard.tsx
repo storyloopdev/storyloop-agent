@@ -1,19 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Button } from '@/components/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import { PageHeader } from '@/components/page-header'
 import { EmptyState } from '@/components/empty-state'
-import { Activity } from 'lucide-react'
+import { InfoBox } from '@/components/info-box'
+import { Button } from '@/components/button'
+import { Activity, RefreshCw } from 'lucide-react'
 import type { AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
-import { createBrowserSupabaseClient } from '@/lib/supabase/client'
-
-// Import components
-import { StatusHeader } from './status-header'
-import { SuccessScreen } from './success-screen'
 
 // Import tabs
 import AgentLogsViewer from './tabs/logs-tab'
@@ -23,6 +19,7 @@ import { ActionsTab } from './tabs/actions-tab'
 
 
 interface AgentDashboardProps {
+  workspaceId: string
   initialData: {
     agent: any | null
     status: AgentStatus
@@ -52,70 +49,60 @@ interface AgentDashboardProps {
   }
 }
 
-export default function AgentDashboard({ initialData }: AgentDashboardProps) {
+export default function AgentDashboard({ workspaceId, initialData }: AgentDashboardProps) {
   const router = useRouter()
-  const [showSuccessScreen, setShowSuccessScreen] = useState(false)
+  const [isChecking, setIsChecking] = useState(false)
 
-  // Real-time subscription for agent heartbeats (only in not_installed state)
-  // Note: We subscribe to all agent_signals for any workspace since we don't have
-  // workspace_id in not_installed state. The page refresh will show the correct state.
-  useEffect(() => {
-    if (initialData.status !== 'not_installed') {
-      return
-    }
-
+  // Check agent status (for polling in awaiting_connection state)
+  const checkStatus = useCallback(async () => {
+    setIsChecking(true)
     try {
-      const supabase = createBrowserSupabaseClient()
-
-      // Subscribe to agent_signals table - when ANY signal comes in, check for connection
-      const channel = supabase
-        .channel('agent-heartbeats-global')
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'agent_signals',
-          },
-          () => {
-            // First heartbeat detected! Show success screen
-            setShowSuccessScreen(true)
-
-            // Auto-transition to dashboard after 2 seconds
-            setTimeout(() => {
-              router.refresh()
-            }, 2000)
-          }
-        )
-        .subscribe((status, err) => {
-          if (err) {
-            console.error('Supabase subscription error:', err)
-          }
-          if (status === 'SUBSCRIBED') {
-            console.log('Successfully subscribed to agent heartbeats')
-          }
-        })
-
-      return () => {
-        supabase.removeChannel(channel)
+      const response = await fetch('/api/workspace/agent-status')
+      const data = await response.json()
+      if (data.status === 'online') {
+        router.refresh()
       }
     } catch (error) {
-      console.error('Failed to create Supabase subscription:', error)
+      console.error('Failed to check agent status:', error)
+    } finally {
+      setIsChecking(false)
     }
-  }, [initialData.status, router])
+  }, [router])
 
-  if (initialData.status === 'not_installed') {
-    if (showSuccessScreen) {
-      return (
-        <div className="space-y-8">
-          <PageHeader
-            title="Agents"
-            description="Background workers for sync and analysis."
+  // Auto-poll every 5 seconds when awaiting connection
+  useEffect(() => {
+    if (initialData.status !== 'awaiting_connection') return
+    const poll = setInterval(checkStatus, 5000)
+    return () => clearInterval(poll)
+  }, [initialData.status, checkStatus])
+
+  // State: not_configured - No API key exists, show setup CTA
+  if (initialData.status === 'not_configured') {
+    return (
+      <div className="space-y-8">
+        <PageHeader
+          title="Agents"
+          description="Background workers for sync and analysis."
+        />
+
+        <div className="border border-dashed rounded-lg">
+          <EmptyState
+            icon={<Activity />}
+            title="No agent configured"
+            description="Generate an API key and install the agent to enable background sync and AI suggestions."
+            primaryAction={{
+              label: 'View Installation Guide',
+              href: '/settings/agents/install',
+            }}
           />
-          <SuccessScreen taskStats={initialData.taskStats} />
         </div>
-      )
-    }
+      </div>
+    )
+  }
+
+  // State: awaiting_connection - API key exists but no heartbeat yet
+  if (initialData.status === 'awaiting_connection' && initialData.agent) {
+    const keyPrefix = initialData.agent.key_prefix || 'agnt_****'
 
     return (
       <div className="space-y-8">
@@ -124,14 +111,38 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
           description="Background workers for sync and analysis."
         />
 
-        <div className="border border-dashed rounded">
+        <InfoBox variant="warning" showIcon>
+          <div className="flex items-center justify-between">
+            <span>
+              Waiting for agent to connect...
+              <span className="text-xs ml-2 opacity-75">
+                Using key {keyPrefix}...
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-2 text-xs">
+              <span className={`h-1.5 w-1.5 rounded-full ${isChecking ? 'bg-amber-600 animate-pulse' : 'bg-amber-400'}`} />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={checkStatus}
+                disabled={isChecking}
+                className="h-6 px-2 text-xs"
+              >
+                <RefreshCw className={`h-3 w-3 mr-1 ${isChecking ? 'animate-spin' : ''}`} />
+                Check
+              </Button>
+            </span>
+          </div>
+        </InfoBox>
+
+        <div className="border border-dashed rounded-lg">
           <EmptyState
             icon={<Activity />}
-            title="No agent configured"
-            description="Set up your workspace agent to enable background processing"
+            title="Agent not connected"
+            description="Install and start the agent using your API key. The agent will automatically connect once running."
             primaryAction={{
-              label: 'Set Up Agent',
-              onClick: () => router.push('/settings/agents/install'),
+              label: 'View Installation Guide',
+              href: '/settings/agents/install',
             }}
           />
         </div>
@@ -158,10 +169,12 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
             <span className={`text-sm font-medium ${
               initialData.status === 'online' ? 'text-foreground' :
               initialData.status === 'offline' ? 'text-red-600/60' :
+              initialData.status === 'awaiting_connection' ? 'text-amber-600' :
               'text-muted-foreground'
             }`}>
               {initialData.status === 'online' ? 'Agent online' :
                initialData.status === 'offline' ? 'Agent offline' :
+               initialData.status === 'awaiting_connection' ? 'Awaiting connection' :
                'No agent'}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -229,26 +242,26 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
           <div className="mt-4">
             <TabsContent value="workers" className="mt-0">
               <WorkersTab
-                workspaceId={initialData.agent?.workspace_id}
+                workspaceId={workspaceId}
                 workerSettings={initialData.workerSettings}
               />
             </TabsContent>
 
             <TabsContent value="configuration" className="mt-0">
               <ConfigurationTab
-                workspaceId={initialData.agent?.workspace_id}
+                workspaceId={workspaceId}
                 currentConfig={initialData.agent}
                 agentEnabled={initialData.agent?.enabled ?? true}
               />
             </TabsContent>
 
             <TabsContent value="actions" className="mt-0">
-              <ActionsTab workspaceId={initialData.agent?.workspace_id} />
+              <ActionsTab workspaceId={workspaceId} />
             </TabsContent>
 
             <TabsContent value="logs" className="mt-0">
               <AgentLogsViewer
-                workspaceId={initialData.agent?.workspace_id}
+                workspaceId={workspaceId}
               />
             </TabsContent>
           </div>

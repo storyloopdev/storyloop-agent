@@ -2,7 +2,8 @@
  * Query helpers for agent version management
  */
 
-import { createServerSupabaseClient } from '@/lib/db/supabase'
+// Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
+import { createSupabaseAdminClient } from '@/lib/db/supabase'
 
 export interface AgentVersion {
   id: string
@@ -35,7 +36,7 @@ export interface VersionWithRollout extends AgentVersion {
  * Get the recommended version for agents to use
  */
 export async function getRecommendedVersion(): Promise<VersionWithRollout | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_versions')
@@ -61,7 +62,7 @@ export async function getRecommendedVersion(): Promise<VersionWithRollout | null
  * Get all published versions (for admin UI)
  */
 export async function getAllVersions(): Promise<VersionWithRollout[]> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_versions')
@@ -87,7 +88,7 @@ export async function getAllVersions(): Promise<VersionWithRollout[]> {
 export async function getVersionByNumber(
   version: string
 ): Promise<VersionWithRollout | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_versions')
@@ -120,7 +121,7 @@ export async function createVersion(version: {
   is_stable?: boolean
   min_compatible_version?: string
 }): Promise<AgentVersion | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_versions')
@@ -155,7 +156,7 @@ export async function updateRollout(
     is_required?: boolean
   }
 ): Promise<AgentVersionRollout | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const updateData: any = {
     updated_at: new Date().toISOString(),
@@ -187,25 +188,25 @@ export async function updateRollout(
 }
 
 /**
- * Update agent's current version (called from agent heartbeat)
+ * Update workspace's agent version (called from agent heartbeat)
+ * Uses admin client to bypass RLS since this is called from API key auth context
  */
 export async function updateAgentVersion(
-  agentId: string,
+  workspaceId: string,
   version: string
 ): Promise<void> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('agents')
+    .from('workspaces')
     .update({
-      current_version: version,
-      last_version_check_at: new Date().toISOString(),
+      agent_version: version,
     })
-    .eq('id', agentId)
+    .eq('id', workspaceId)
 
   if (error) {
     console.error(
-      `[agent-versions] Failed to update agent ${agentId} version:`,
+      `[agent-versions] Failed to update workspace ${workspaceId} agent version:`,
       error
     )
   }

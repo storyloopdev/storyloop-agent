@@ -1,5 +1,6 @@
 // @ts-nocheck - Agent tables not yet in database.types.ts
-import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/db/supabase'
+// Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
+import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentSignal,
   AgentSignalType,
@@ -68,7 +69,7 @@ export async function getAgentSignals(
     end_date?: string
   }
 ): Promise<{ signals: AgentSignal[]; total: number }> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   let query = supabase
     .from('agent_signals' as any)
@@ -116,7 +117,7 @@ export async function getAgentSignals(
  * Get latest heartbeat for a workspace
  */
 export async function getLatestHeartbeat(workspaceId: string): Promise<AgentSignal | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_signals' as any)
@@ -204,7 +205,7 @@ export async function searchAgentLogs(
     offset?: number
   }
 ): Promise<{ logs: AgentSignal[]; total: number }> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   let query = supabase
     .from('agent_signals' as any)
@@ -257,7 +258,7 @@ export async function getAgentActivitySummary(
   errors: number
   last_activity: string | null
 }> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
 

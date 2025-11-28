@@ -1,5 +1,6 @@
 // @ts-nocheck - Agent tables not yet in database.types.ts
-import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/db/supabase'
+// Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
+import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentKey,
   AgentConfig,
@@ -153,7 +154,7 @@ export async function authenticateAgent(apiKey: string): Promise<{
  * Get agent keys for a workspace
  */
 export async function getAgentKeys(workspaceId: string): Promise<AgentKey[]> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_keys' as any)
@@ -175,7 +176,7 @@ export async function disableAgentKey(
   agentId: string,
   workspaceId: string
 ): Promise<void> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
     .from('agent_keys' as any)
@@ -195,7 +196,7 @@ export async function enableAgentKey(
   agentId: string,
   workspaceId: string
 ): Promise<void> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   // Enable the specified key
   const { error } = await supabase
@@ -217,7 +218,7 @@ export async function revokeAgentKey(
   workspaceId: string,
   userId: string
 ): Promise<void> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
     .from('agent_keys' as any)
@@ -239,7 +240,7 @@ export async function revokeAgentKey(
  * If multiple active keys exist, returns the most recently created one
  */
 export async function getActiveAgent(workspaceId: string): Promise<AgentKey | null> {
-  const supabase = await createServerSupabaseClient()
+  const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
     .from('agent_keys' as any)

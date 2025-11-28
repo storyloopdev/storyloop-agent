@@ -18,7 +18,7 @@ export default async function AgentsPage() {
 
   return (
     <div className="w-full">
-      <AgentDashboard initialData={dashboard} />
+      <AgentDashboard initialData={dashboard} workspaceId={workspaceId} />
     </div>
   )
 }
