@@ -2,6 +2,7 @@
   "name": "adno",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "npm run build:web && npm run build:worker",
@@ -21,8 +22,8 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest --watch",
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "storybook": "cross-env VITE_CJS_IGNORE_WARNING=true storybook dev -p 6006",
+    "build-storybook": "cross-env VITE_CJS_IGNORE_WARNING=true storybook build"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",
@@ -86,14 +87,8 @@
     "storybook": "^10.1.0",
     "@storybook/nextjs-vite": "^10.1.0",
     "@chromatic-com/storybook": "^4.1.3",
-    "@storybook/addon-vitest": "^10.1.0",
     "@storybook/addon-a11y": "^10.1.0",
     "@storybook/addon-docs": "^10.1.0",
-    "@storybook/addon-onboarding": "^10.1.0",
-    "vite": "^7.2.4",
-    "eslint-plugin-storybook": "^10.1.0",
-    "playwright": "^1.57.0",
-    "@vitest/browser": "^2.1.4",
-    "@vitest/coverage-v8": "^2.1.4"
+    "eslint-plugin-storybook": "^10.1.0"
   }
 }

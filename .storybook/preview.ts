@@ -1,14 +1,23 @@
 import type { Preview } from '@storybook/nextjs-vite'
+import '../src/app/globals.css'
 
 const preview: Preview = {
   parameters: {
     controls: {
       matchers: {
-       color: /(background|color)$/i,
-       date: /Date$/i,
+        color: /(background|color)$/i,
+        date: /Date$/i,
       },
     },
+    backgrounds: {
+      default: 'light',
+      values: [
+        { name: 'light', value: '#ffffff' },
+        { name: 'muted', value: '#f5f5f5' },
+        { name: 'dark', value: '#1a1a1a' },
+      ],
+    },
   },
-};
+}
 
-export default preview;
+export default preview
