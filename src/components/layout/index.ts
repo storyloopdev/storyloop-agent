@@ -1,5 +1,6 @@
 export * from './centered-layout'
 export * from './page-shell'
+export * from './sidebar-layout'
 export * from './stack'
 export * from './inline'
 export * from './grid'

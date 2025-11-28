@@ -6,11 +6,13 @@ import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
 import { FormSection } from '@/components/form-section'
 import { FieldBlock } from '@/components/field-block'
+import { InfoBox } from '@/components/info-box'
 import { RevealableInput } from '@/components/revealable-input'
 import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
 import { Input } from '@/components/input'
-import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
+import { Stack, Inline } from '@/components/layout'
+import { Loader2 } from 'lucide-react'
 
 import { updateOpenAIConnection, testOpenAIConnection } from '../actions'
 
@@ -77,7 +79,7 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
   const isTesting = testStatus === 'executing'
 
   return (
-    <div className="space-y-6">
+    <Stack gap={6}>
       <Card>
         <CardHeader>
           <CardTitle>Azure OpenAI connection</CardTitle>
@@ -85,7 +87,7 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
         </CardHeader>
         <CardContent>
           <FormSection title="Connection details">
-            <div className="space-y-4">
+            <Stack gap={4}>
               <FieldBlock
                 id="openai-endpoint"
                 label="Endpoint URL"
@@ -139,59 +141,50 @@ export default function OpenAIConfigTab({ config }: OpenAIConfigTabProps) {
               />
 
               {testResult && (
-                <div
-                  className={`flex items-start gap-2 rounded-lg border p-3 ${
-                    testResult.success
-                      ? 'border-green-200 bg-green-50 text-green-900'
-                      : 'border-red-200 bg-red-50 text-red-900'
-                  }`}
-                >
-                  {testResult.success ? (
-                    <CheckCircle2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  ) : (
-                    <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  )}
-                  <p className="text-sm">{testResult.message}</p>
-                </div>
+                <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon>
+                  {testResult.message}
+                </InfoBox>
               )}
-            </div>
+            </Stack>
           </FormSection>
         </CardContent>
-        <CardFooter className="flex justify-between border-t px-6 py-4">
-          <Button variant="outline" onClick={handleTest} disabled={isTesting || isLoading}>
-            {isTesting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                Testing...
-              </>
-            ) : (
-              'Test Connection'
-            )}
-          </Button>
-          <Button onClick={handleSave} disabled={!hasChanges || isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                Saving...
-              </>
-            ) : (
-              'Save Changes'
-            )}
-          </Button>
+        <CardFooter>
+          <Inline justify="end" gap={3}>
+            <Button variant="outline" onClick={handleTest} disabled={isTesting || isLoading}>
+              {isTesting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Testing...
+                </>
+              ) : (
+                'Test Connection'
+              )}
+            </Button>
+            <Button onClick={handleSave} disabled={!hasChanges || isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
+            </Button>
+          </Inline>
         </CardFooter>
       </Card>
 
       {result?.serverError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+        <InfoBox variant="error" showIcon>
           {result.serverError}
-        </div>
+        </InfoBox>
       )}
 
       {result?.data?.success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+        <InfoBox variant="success" showIcon>
           Configuration saved successfully.
-        </div>
+        </InfoBox>
       )}
-    </div>
+    </Stack>
   )
 }

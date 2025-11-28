@@ -4,6 +4,7 @@ import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { isSetupComplete } from '@/lib/onboarding/status'
 import { getCurrentOnboardingStep } from '@/lib/db/queries/onboarding'
 import { WorkspacePermissions } from '@/lib/permissions'
+import { CenteredLayout } from '@/components/layout'
 import { SetupHeader } from './_components/setup-header'
 
 /**
@@ -38,9 +39,9 @@ export default async function OnboardingLayout({
   return (
     <>
       <SetupHeader />
-      <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-neutral-50 p-4 sm:p-6">
+      <CenteredLayout background="muted" className="min-h-[calc(100vh-3.5rem)]">
         {children}
-      </div>
+      </CenteredLayout>
     </>
   )
 }

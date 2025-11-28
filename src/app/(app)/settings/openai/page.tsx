@@ -2,6 +2,7 @@ import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
 import { PageHeader } from '@/components/page-header'
 import { InfoBox } from '@/components/info-box'
+import { Stack } from '@/components/layout'
 import OpenAIConfigTab from '../tabs/openai-config-tab'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +14,7 @@ export default async function OpenAISettingsPage() {
   const isConfigured = await setupService.hasSuggestionConfiguration(session.workspaceId)
 
   return (
-    <section className="w-full space-y-8">
+    <Stack gap={8}>
       <PageHeader
         title="Azure OpenAI"
         description="Configure your Azure OpenAI credentials for AI-powered suggestions."
@@ -26,6 +27,6 @@ export default async function OpenAISettingsPage() {
       )}
 
       <OpenAIConfigTab config={config} />
-    </section>
+    </Stack>
   )
 }

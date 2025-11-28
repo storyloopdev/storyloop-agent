@@ -1,4 +1,5 @@
 import { SideNav } from './_components/side-nav'
+import { SidebarLayout } from '@/components/layout'
 import { requireAuth } from '@/lib/auth/guards'
 import { WorkspacePermissions } from '@/lib/permissions'
 
@@ -39,17 +40,8 @@ export default async function SettingsLayout({
   const navGroups = userIsWorkspaceAdmin ? adminNavGroups : memberNavGroups
 
   return (
-    <div className="flex-1 bg-neutral-50">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex w-full flex-col gap-8 py-8 lg:flex-row">
-          <aside className="w-full lg:w-60 lg:shrink-0">
-            <div className="lg:sticky lg:top-24 lg:border-r lg:border-neutral-200 lg:pr-6">
-              <SideNav groups={navGroups} />
-            </div>
-          </aside>
-          <main className="flex-1 min-w-0">{children}</main>
-        </div>
-      </div>
-    </div>
+    <SidebarLayout sidebar={<SideNav groups={navGroups} />}>
+      {children}
+    </SidebarLayout>
   )
 }
