@@ -1,8 +1,12 @@
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { X } from 'lucide-react'
+import { X, CheckCircle, AlertTriangle, AlertCircle, Info, type LucideIcon } from 'lucide-react'
 
 import { cn } from '@shared/utils'
+import { IconCircle, type iconCircleVariants } from './icon-circle'
+import type { VariantProps } from 'class-variance-authority'
+
+type IconCircleVariant = NonNullable<VariantProps<typeof iconCircleVariants>['variant']>
 
 const Dialog = DialogPrimitive.Root
 
@@ -51,18 +55,61 @@ const DialogContent = React.forwardRef<
 ))
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
+type DialogHeaderVariant = 'default' | 'success' | 'warning' | 'error' | 'info'
+
+interface DialogHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Semantic variant that determines icon and color */
+  variant?: DialogHeaderVariant
+  /** Custom icon to override the default variant icon */
+  icon?: LucideIcon
+}
+
+const variantConfig: Record<DialogHeaderVariant, { icon: LucideIcon | null; iconVariant: IconCircleVariant | null }> = {
+  default: { icon: null, iconVariant: null },
+  success: { icon: CheckCircle, iconVariant: 'success' },
+  warning: { icon: AlertTriangle, iconVariant: 'warning' },
+  error: { icon: AlertCircle, iconVariant: 'error' },
+  info: { icon: Info, iconVariant: 'info' },
+}
+
 const DialogHeader = ({
   className,
+  variant = 'default',
+  icon,
+  children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex flex-col space-y-1.5 text-center sm:text-left',
-      className
-    )}
-    {...props}
-  />
-)
+}: DialogHeaderProps) => {
+  const config = variantConfig[variant]
+  const IconComponent = icon ?? config.icon
+
+  // If no variant/icon specified, render as before (backward compatible)
+  if (!IconComponent) {
+    return (
+      <div
+        className={cn(
+          'flex flex-col space-y-1.5 text-center sm:text-left',
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    )
+  }
+
+  // With variant: render IconCircle + content in horizontal layout
+  return (
+    <div
+      className={cn('flex items-start gap-4 text-left', className)}
+      {...props}
+    >
+      <IconCircle icon={IconComponent} variant={config.iconVariant!} size="lg" />
+      <div className="flex flex-col space-y-1.5 flex-1">
+        {children}
+      </div>
+    </div>
+  )
+}
 DialogHeader.displayName = 'DialogHeader'
 
 const DialogFooter = ({
@@ -118,3 +165,5 @@ export {
   DialogTitle,
   DialogDescription,
 }
+
+export type { DialogHeaderVariant, DialogHeaderProps }

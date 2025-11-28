@@ -43,8 +43,7 @@ import {
   DialogTitle,
 } from '@/components/dialog'
 import { Badge } from '@/components/badge'
-import { MoreVertical, UserX, User as UserIcon, AlertTriangle } from 'lucide-react'
-import { IconCircle } from '@/components/icon-circle'
+import { MoreVertical, UserX, User as UserIcon } from 'lucide-react'
 import { notify } from '@/components/notification'
 import {
   updateMemberRoleAction,
@@ -321,17 +320,14 @@ export function UsersTable({ initialMembers, currentUserId, currentUserRole }: U
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <IconCircle icon={AlertTriangle} variant="error" size="lg" />
-              <DialogTitle>Remove member</DialogTitle>
-            </div>
-            <DialogDescription className="pt-3">
+          <DialogHeader variant="error">
+            <DialogTitle>Remove member</DialogTitle>
+            <DialogDescription>
               Are you sure you want to remove <strong>{memberToDelete?.name}</strong> from this workspace?
               They will lose access to all workspace resources immediately.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setDeleteDialogOpen(false)}

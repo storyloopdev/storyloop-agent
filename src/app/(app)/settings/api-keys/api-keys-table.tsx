@@ -3,9 +3,11 @@
 import { useState, useTransition, useOptimistic } from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { Plus, Copy, MoreVertical, Check, AlertTriangle } from 'lucide-react'
+import { Plus, Copy, MoreVertical, Check, Key } from 'lucide-react'
 import { Button } from '@/components/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
+import { Card, CardContent } from '@/components/card'
+import { PageHeader } from '@/components/page-header'
+import { EmptyState } from '@/components/empty-state'
 import {
   Table,
   TableBody,
@@ -29,16 +31,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/dropdown-menu'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/alert-dialog'
 import { Badge } from '@/components/badge'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
@@ -79,7 +71,10 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   // Optimistic updates
   const [optimisticKeys, updateOptimisticKeys] = useOptimistic(
     filteredKeys,
-    (state: AgentKey[], update: { action: string; agentId?: string; updates?: Partial<AgentKey> }) => {
+    (state: AgentKey[], update: { action: string; agentId?: string; newKey?: AgentKey }) => {
+      if (update.action === 'add' && update.newKey) {
+        return [update.newKey, ...state]
+      }
       if (update.action === 'disable') {
         return state.map(key =>
           key.id === update.agentId ? { ...key, enabled: false } : key
@@ -145,6 +140,28 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       }
 
       if (result?.data) {
+        // Calculate expiration date
+        const expiresInDays = expiryOption !== 'never' ? parseInt(expiryOption) : undefined
+        const expiresAt = expiresInDays
+          ? new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString()
+          : null
+
+        // Add to optimistic state immediately
+        const newKey: AgentKey = {
+          id: result.data.agentId,
+          workspace_id: workspaceId,
+          key_hash: '',
+          key_prefix: result.data.keyPrefix,
+          name: keyName.trim(),
+          enabled: true,
+          expires_at: expiresAt,
+          created_at: new Date().toISOString(),
+          created_by: null,
+          revoked_at: null,
+          revoked_by: null,
+        }
+        updateOptimisticKeys({ action: 'add', newKey })
+
         setGeneratedKey({
           apiKey: result.data.apiKey,
           keyPrefix: result.data.keyPrefix,
@@ -245,33 +262,26 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
 
   return (
     <div className="w-full space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-neutral-900">API keys</h1>
-        <p className="text-sm text-neutral-500">
-          Manage API keys for authenticating background workers.
-        </p>
-      </header>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-          <div>
-            <CardTitle>Agent keys</CardTitle>
-            <CardDescription className="mt-1.5">
-              Keys used by background workers to authenticate with the API.
-            </CardDescription>
-          </div>
+      <PageHeader
+        title="API Keys"
+        description="Manage API keys for authenticating background workers."
+        level="page"
+        actions={
           <Button onClick={handleCreateKey} disabled={isCreating} className="gap-2">
             <Plus className="h-4 w-4" />
             {isCreating ? 'Generating...' : 'Generate key'}
           </Button>
-        </CardHeader>
-        <CardContent>
+        }
+      />
+
+      <Card>
+        <CardContent className="pt-6">
           {optimisticKeys.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-sm text-neutral-600">
-                No API keys yet. Generate one to get started.
-              </p>
-            </div>
+            <EmptyState
+              title="No API keys yet"
+              description="Generate an API key to authenticate background workers with your workspace."
+              icon={<Key />}
+            />
           ) : (
             <Table>
               <TableHeader>
@@ -391,21 +401,18 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
 
       {/* Show Generated Key Dialog */}
       <Dialog open={showKeyDialog} onOpenChange={setShowKeyDialog}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
-              API key generated
-            </DialogTitle>
+        <DialogContent>
+          <DialogHeader variant="success">
+            <DialogTitle>API key generated</DialogTitle>
             <DialogDescription>
-              Save this API key now. You won&apos;t be able to see it again.
+              Save this key now. You won&apos;t be able to see it again.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>API key</Label>
               <div className="flex gap-2">
-                <div className="flex-1 bg-neutral-50 border border-neutral-200 rounded-md px-3 py-2.5 font-mono text-sm select-all break-all">
+                <div className="flex-1 bg-neutral-100 border border-neutral-200 rounded-md px-3 py-2.5 font-mono text-sm select-all break-all">
                   {generatedKey?.apiKey}
                 </div>
                 <Button
@@ -422,11 +429,9 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                 </Button>
               </div>
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-md p-3">
-              <p className="text-xs text-amber-900">
-                Store this key securely. After closing, you&apos;ll only see the prefix ({generatedKey?.keyPrefix}...).
-              </p>
-            </div>
+            <p className="text-xs text-neutral-500">
+              After closing, you&apos;ll only see the prefix <span className="font-mono">{generatedKey?.keyPrefix}...</span>
+            </p>
           </div>
           <DialogFooter>
             <Button onClick={() => {
@@ -441,29 +446,29 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       </Dialog>
 
       {/* Revoke Confirmation Dialog */}
-      <AlertDialog open={revokeDialogOpen} onOpenChange={setRevokeDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Revoke API key?</AlertDialogTitle>
-            <AlertDialogDescription>
+      <Dialog open={revokeDialogOpen} onOpenChange={setRevokeDialogOpen}>
+        <DialogContent>
+          <DialogHeader variant="error">
+            <DialogTitle>Revoke API key?</DialogTitle>
+            <DialogDescription>
               This will permanently revoke the key <strong>{keyToRevoke?.name || 'Unnamed key'}</strong>.
               Any agents using this key will no longer be able to authenticate.
               This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setKeyToRevoke(null)}>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setRevokeDialogOpen(false)
+              setKeyToRevoke(null)
+            }}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmRevoke}
-              className="bg-red-600 hover:bg-red-700"
-            >
-              Revoke Permanently
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+            <Button variant="destructive" onClick={confirmRevoke}>
+              Revoke permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
