@@ -13,7 +13,7 @@
  */
 
 // Framework-level error handling
-export { categorizeError, createCategorizedError } from './types'
+export { categorizeError } from './types'
 export type { ErrorCategory, CategorizedError } from './types'
 
 // Generic error formatters
@@ -33,9 +33,5 @@ export {
   parseAzureDevOpsError,
   formatAzureDevOpsAuthError,
 } from './azure-devops'
-export {
-  parseOAuthError,
-  formatOAuthError,
-  buildOAuthErrorRedirect,
-} from './oauth'
+export { parseOAuthError, buildOAuthErrorRedirect } from './oauth'
 export type { OAuthErrorCode, OAuthErrorResult } from './oauth'

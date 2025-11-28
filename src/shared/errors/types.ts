@@ -186,37 +186,3 @@ export function categorizeError(error: unknown): string {
   return 'An unexpected error occurred. Please try again.'
 }
 
-/**
- * Creates a categorized error object (useful for logging)
- *
- * @param error - The caught error
- * @returns CategorizedError with category, message, and original error
- */
-export function createCategorizedError(error: unknown): CategorizedError {
-  const message = categorizeError(error)
-
-  // Determine category based on message patterns
-  let category: ErrorCategory = 'internal'
-
-  if (!(error instanceof Error)) {
-    return { category: 'internal', message, originalError: error }
-  }
-
-  const lowerMessage = error.message.toLowerCase()
-
-  if (error.name === 'AbortError' || NETWORK_ERROR_PATTERNS.some(p => lowerMessage.includes(p))) {
-    category = 'network'
-  } else if (AUTH_ERROR_PATTERNS.some(p => lowerMessage.includes(p))) {
-    category = 'auth'
-  } else if (RATE_LIMIT_PATTERNS.some(p => lowerMessage.includes(p))) {
-    category = 'rate_limit'
-  } else if (SERVICE_PATTERNS.some(p => lowerMessage.includes(p))) {
-    category = 'service'
-  } else if (lowerMessage.includes('not found') || lowerMessage.includes('404')) {
-    category = 'not_found'
-  } else if (lowerMessage.includes('invalid') || lowerMessage.includes('required')) {
-    category = 'validation'
-  }
-
-  return { category, message, originalError: error }
-}

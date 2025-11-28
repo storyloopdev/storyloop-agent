@@ -137,16 +137,6 @@ export function parseOAuthError(error: unknown): OAuthErrorResult {
 }
 
 /**
- * Formats an OAuth error for user display (direct message, not code)
- *
- * @param error - Error from OAuth/auth operations
- * @returns User-friendly error message
- */
-export function formatOAuthError(error: unknown): string {
-  return parseOAuthError(error).message
-}
-
-/**
  * Builds a redirect URL with the appropriate error code
  *
  * @param baseUrl - Base URL for redirect (e.g., '/login')
