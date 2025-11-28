@@ -88,7 +88,8 @@ export function UsersTable({ initialMembers, currentUserId, currentUserRole }: U
     setSheetOpen(true)
   }
 
-  const handleSaveRole = async () => {
+  const handleSaveRole = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     if (!selectedMember) return
 
     startTransition(async () => {
@@ -255,65 +256,68 @@ export function UsersTable({ initialMembers, currentUserId, currentUserRole }: U
       {/* Change Access Level Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Change access level</SheetTitle>
-            <SheetDescription>
-              Update the role for this member
-            </SheetDescription>
-          </SheetHeader>
+          <form onSubmit={handleSaveRole} className="flex flex-col h-full">
+            <SheetHeader>
+              <SheetTitle>Change access level</SheetTitle>
+              <SheetDescription>
+                Update the role for this member
+              </SheetDescription>
+            </SheetHeader>
 
-          {selectedMember && (
-            <div className="flex-1 space-y-6 py-6">
-              {/* User Info */}
-              <div className="space-y-1">
-                <div className="text-sm font-medium text-neutral-900">
-                  {selectedMember.name}
+            {selectedMember && (
+              <div className="flex-1 space-y-6 py-6">
+                {/* User Info */}
+                <div className="space-y-1">
+                  <div className="text-sm font-medium text-neutral-900">
+                    {selectedMember.name}
+                  </div>
+                  <div className="text-sm text-neutral-500">
+                    {selectedMember.email}
+                  </div>
                 </div>
-                <div className="text-sm text-neutral-500">
-                  {selectedMember.email}
+
+                {/* Role Selection */}
+                <div className="space-y-3">
+                  <label htmlFor="role-select" className="text-sm font-medium text-neutral-900">
+                    Access level
+                  </label>
+                  <Select value={selectedRole} onValueChange={(value) => setSelectedRole(value as 'MEMBER' | 'ADMIN')}>
+                    <SelectTrigger id="role-select" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MEMBER">Member</SelectItem>
+                      {WorkspacePermissions.isOwner(currentUserRole) && (
+                        <SelectItem value="ADMIN">Admin</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-neutral-500">
+                    {selectedRole === 'ADMIN'
+                      ? 'Admins can manage members, invitations, and workspace settings.'
+                      : 'Members have basic access to the workspace.'}
+                  </p>
                 </div>
               </div>
+            )}
 
-              {/* Role Selection */}
-              <div className="space-y-3">
-                <label htmlFor="role-select" className="text-sm font-medium text-neutral-900">
-                  Access level
-                </label>
-                <Select value={selectedRole} onValueChange={(value) => setSelectedRole(value as 'MEMBER' | 'ADMIN')}>
-                  <SelectTrigger id="role-select" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="MEMBER">Member</SelectItem>
-                    {WorkspacePermissions.isOwner(currentUserRole) && (
-                      <SelectItem value="ADMIN">Admin</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-neutral-500">
-                  {selectedRole === 'ADMIN'
-                    ? 'Admins can manage members, invitations, and workspace settings.'
-                    : 'Members have basic access to the workspace.'}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <SheetFooter>
-            <Button
-              variant="outline"
-              onClick={() => setSheetOpen(false)}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSaveRole}
-              disabled={isPending || !selectedMember}
-            >
-              {isPending ? 'Saving...' : 'Save changes'}
-            </Button>
-          </SheetFooter>
+            <SheetFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSheetOpen(false)}
+                disabled={isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending || !selectedMember}
+              >
+                {isPending ? 'Saving...' : 'Save changes'}
+              </Button>
+            </SheetFooter>
+          </form>
         </SheetContent>
       </Sheet>
 

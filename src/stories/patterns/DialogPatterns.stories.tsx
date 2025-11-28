@@ -41,50 +41,57 @@ type Story = StoryObj<typeof meta>
  * Form Dialog Pattern
  *
  * Use for collecting user input: creating resources, editing settings.
+ * - Wrap content in `<form>` for Enter key submission
  * - Default variant (no icon) keeps focus on the form
- * - Clear title and description
- * - Cancel + Primary action buttons
+ * - Cancel button uses `type="button"`, submit uses `type="submit"`
+ * - Keyboard: Enter submits, Escape cancels (Radix built-in)
  */
 export const FormDialog: Story = {
   render: () => {
     const [open, setOpen] = useState(true)
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault()
+      setOpen(false)
+    }
     return (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Generate API key</DialogTitle>
-            <DialogDescription>
-              Create a new API key for authenticating agents.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="key-name">
-                Name <span className="text-red-500">*</span>
-              </Label>
-              <Input id="key-name" placeholder="e.g., Production agent" />
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>Generate API key</DialogTitle>
+              <DialogDescription>
+                Create a new API key for authenticating agents.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="key-name">
+                  Name <span className="text-red-500">*</span>
+                </Label>
+                <Input id="key-name" placeholder="e.g., Production agent" autoFocus />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="expiration">Expiration</Label>
+                <Select defaultValue="never">
+                  <SelectTrigger id="expiration">
+                    <SelectValue placeholder="Never" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="never">Never</SelectItem>
+                    <SelectItem value="7">7 days</SelectItem>
+                    <SelectItem value="30">30 days</SelectItem>
+                    <SelectItem value="90">90 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="expiration">Expiration</Label>
-              <Select defaultValue="never">
-                <SelectTrigger id="expiration">
-                  <SelectValue placeholder="Never" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="never">Never</SelectItem>
-                  <SelectItem value="7">7 days</SelectItem>
-                  <SelectItem value="30">30 days</SelectItem>
-                  <SelectItem value="90">90 days</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={() => setOpen(false)}>Generate key</Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Generate key</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     )

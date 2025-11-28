@@ -117,7 +117,9 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
     setShowCreateDialog(true)
   }
 
-  const handleConfirmCreate = async () => {
+  const handleConfirmCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+
     // Validate name is provided
     if (!keyName.trim()) {
       alert('Please provide a name for the API key')
@@ -353,49 +355,52 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
       {/* Create Key Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Generate API key</DialogTitle>
-            <DialogDescription>
-              Create a new API key for authenticating agents
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="key-name">
-                Name <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="key-name"
-                placeholder="e.g., Production agent"
-                value={keyName}
-                onChange={(e) => setKeyName(e.target.value)}
-                required
-              />
+          <form onSubmit={handleConfirmCreate}>
+            <DialogHeader>
+              <DialogTitle>Generate API key</DialogTitle>
+              <DialogDescription>
+                Create a new API key for authenticating agents
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="key-name">
+                  Name <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="key-name"
+                  placeholder="e.g., Production agent"
+                  value={keyName}
+                  onChange={(e) => setKeyName(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="expiration">Expiration</Label>
+                <Select value={expiryOption} onValueChange={setExpiryOption}>
+                  <SelectTrigger id="expiration">
+                    <SelectValue placeholder="Never" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="never">Never</SelectItem>
+                    <SelectItem value="7">7 days</SelectItem>
+                    <SelectItem value="30">30 days</SelectItem>
+                    <SelectItem value="90">90 days</SelectItem>
+                    <SelectItem value="365">1 year</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="expiration">Expiration</Label>
-              <Select value={expiryOption} onValueChange={setExpiryOption}>
-                <SelectTrigger id="expiration">
-                  <SelectValue placeholder="Never" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="never">Never</SelectItem>
-                  <SelectItem value="7">7 days</SelectItem>
-                  <SelectItem value="30">30 days</SelectItem>
-                  <SelectItem value="90">90 days</SelectItem>
-                  <SelectItem value="365">1 year</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleConfirmCreate} disabled={isCreating || !keyName.trim()}>
-              {isCreating ? 'Generating...' : 'Generate key'}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowCreateDialog(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isCreating || !keyName.trim()}>
+                {isCreating ? 'Generating...' : 'Generate key'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
