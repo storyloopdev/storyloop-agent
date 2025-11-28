@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { completeTask, startTask } from '@/lib/db/queries/agent-tasks'
 import type { CompleteTaskRequest } from '@/lib/db/types/agent.types'
 
@@ -14,33 +15,8 @@ export async function POST(
   try {
     const { id } = await params
 
-    // Get API key from Authorization header
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-
-    // Authenticate the agent
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Parse request body
     const body = await request.json() as CompleteTaskRequest
@@ -54,10 +30,10 @@ export async function POST(
     }
 
     // First, ensure the task is marked as running
-    await startTask(id, authResult.agent_id)
+    await startTask(id, auth.agent_id)
 
     // Complete the task
-    await completeTask(id, authResult.agent_id, body.result)
+    await completeTask(id, auth.agent_id, body.result)
 
     return NextResponse.json({
       success: true,
@@ -65,9 +41,7 @@ export async function POST(
     })
   } catch (error) {
     console.error('Task complete error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to complete task', 500, detail)
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { getAgentConfigForApi } from '@/lib/db/queries/agent-configs'
 import { getRecommendedVersion, shouldAgentUpdate } from '@/lib/db/queries/agent-versions'
 import type { GetAgentConfigResponse } from '@/lib/db/types/agent.types'
@@ -10,36 +11,11 @@ import type { GetAgentConfigResponse } from '@/lib/db/types/agent.types'
  */
 export async function GET(request: NextRequest) {
   try {
-    // Get API key from Authorization header
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-
-    // Authenticate via O(1) SHA-256 hash lookup
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Get configuration for the workspace
-    const config = await getAgentConfigForApi(authResult.workspace_id)
+    const config = await getAgentConfigForApi(auth.workspace_id)
 
     // Get recommended version info
     const recommendedVersion = await getRecommendedVersion()
@@ -51,7 +27,7 @@ export async function GET(request: NextRequest) {
           release_notes: recommendedVersion.release_notes,
           is_required: recommendedVersion.rollout?.is_required || false,
           should_update: shouldAgentUpdate(
-            authResult.agent_id,
+            auth.agent_id,
             recommendedVersion.rollout?.rollout_percentage || 0
           ),
         }
@@ -88,9 +64,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Agent config error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to get config', 500, detail)
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { recordAgentSignals } from '@/lib/db/queries/agent-signals'
 import { updateAgentVersion } from '@/lib/db/queries/agent-versions'
 import type { SignalRequest } from '@/lib/db/types/agent.types'
@@ -10,33 +11,8 @@ import type { SignalRequest } from '@/lib/db/types/agent.types'
  */
 export async function POST(request: NextRequest) {
   try {
-    // Get API key from Authorization header
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-
-    // Authenticate the agent
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Parse request body
     const body = await request.json() as SignalRequest
@@ -80,15 +56,15 @@ export async function POST(request: NextRequest) {
 
     // Record the signals
     await recordAgentSignals(
-      authResult.workspace_id,
-      authResult.agent_id,
+      auth.workspace_id,
+      auth.agent_id,
       body.signals
     )
 
     // Update agent version if provided in heartbeat payload
     const heartbeatSignal = body.signals.find(s => s.type === 'heartbeat')
     if (heartbeatSignal?.payload?.version && typeof heartbeatSignal.payload.version === 'string') {
-      await updateAgentVersion(authResult.agent_id, heartbeatSignal.payload.version)
+      await updateAgentVersion(auth.workspace_id, heartbeatSignal.payload.version)
     }
 
     return NextResponse.json({
@@ -97,9 +73,7 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('Agent signal error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to process signal', 500, detail)
   }
 }

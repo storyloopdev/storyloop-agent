@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { updateCandidate, findCandidateById } from '@/lib/db/queries/candidates'
 import { awardPoints } from '@/lib/db/queries/point-events'
 import type { SubmitApplyResultRequest } from '@/lib/db/types/agent.types'
@@ -10,31 +11,8 @@ import type { SubmitApplyResultRequest } from '@/lib/db/types/agent.types'
  */
 export async function POST(request: NextRequest) {
   try {
-    // Authenticate agent
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Parse request body
     const body = await request.json() as SubmitApplyResultRequest
@@ -48,7 +26,7 @@ export async function POST(request: NextRequest) {
 
     const candidate = await findCandidateById(
       body.candidate_id,
-      authResult.workspace_id
+      auth.workspace_id
     )
 
     if (!candidate) {
@@ -68,7 +46,7 @@ export async function POST(request: NextRequest) {
           approval_reached: true,
           status: 'ACCEPTED',
         },
-        authResult.workspace_id
+        auth.workspace_id
       )
 
       // Award points to yes voters
@@ -82,7 +60,7 @@ export async function POST(request: NextRequest) {
             sourceCandidateId: body.candidate_id,
             metadata: null,
           },
-          authResult.workspace_id
+          auth.workspace_id
         )
       }
     }
@@ -93,9 +71,7 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('Apply result error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to process apply result', 500, detail)
   }
 }

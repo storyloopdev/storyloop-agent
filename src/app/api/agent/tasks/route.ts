@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { getPendingTasks, createAgentTask, getTaskByUniqueKey } from '@/lib/db/queries/agent-tasks'
 import { getAgentConfigForApi } from '@/lib/db/queries/agent-configs'
 import type { GetAgentTasksResponse, CreateTaskRequest, CreateTaskResponse, AgentTaskType } from '@/lib/db/types/agent.types'
@@ -11,33 +12,8 @@ import type { GetAgentTasksResponse, CreateTaskRequest, CreateTaskResponse, Agen
  */
 export async function GET(request: NextRequest) {
   try {
-    // Get API key from Authorization header
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-
-    // Authenticate the agent
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Get query parameters
     const { searchParams } = new URL(request.url)
@@ -45,11 +21,11 @@ export async function GET(request: NextRequest) {
     const clientConfigVersion = searchParams.get('config_version')
 
     // Get pending tasks for the workspace
-    const tasks = await getPendingTasks(authResult.workspace_id, limit)
+    const tasks = await getPendingTasks(auth.workspace_id, limit)
 
     // Config piggyback: only include config if version changed
     let config = null
-    const serverConfig = await getAgentConfigForApi(authResult.workspace_id)
+    const serverConfig = await getAgentConfigForApi(auth.workspace_id)
 
     if (serverConfig && serverConfig.version !== clientConfigVersion) {
       // Config changed or client has no version - send full config
@@ -70,10 +46,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(response)
   } catch (error) {
     console.error('Agent tasks error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to get tasks', 500, detail)
   }
 }
 
@@ -91,33 +65,8 @@ const PRIORITY_MAP: Record<string, number> = {
  */
 export async function POST(request: NextRequest) {
   try {
-    // Get API key from Authorization header
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-
-    // Authenticate the agent
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Parse request body
     const body: CreateTaskRequest = await request.json()
@@ -139,7 +88,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate unique key for deduplication (workspace + task type)
-    const uniqueKey = `${authResult.workspace_id}:${body.type}`
+    const uniqueKey = `${auth.workspace_id}:${body.type}`
 
     // Check if task with same unique key already exists and is pending
     const existingTask = await getTaskByUniqueKey(uniqueKey)
@@ -154,7 +103,7 @@ export async function POST(request: NextRequest) {
     // Create the task
     const priority = PRIORITY_MAP[body.priority || 'normal'] || 5
     const task = await createAgentTask(
-      authResult.workspace_id,
+      auth.workspace_id,
       body.type,
       body.payload || {},
       {
@@ -171,9 +120,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(response, { status: 201 })
   } catch (error) {
     console.error('Agent create task error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to create task', 500, detail)
   }
 }

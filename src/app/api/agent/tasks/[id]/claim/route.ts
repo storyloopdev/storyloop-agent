@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { claimTask } from '@/lib/db/queries/agent-tasks'
-import type { ClaimTaskResponse } from '@/lib/db/types/agent.types'
 
 /**
  * POST /api/agent/tasks/[id]/claim
@@ -14,52 +14,30 @@ export async function POST(
   try {
     const { id } = await params
 
-    // Get API key from Authorization header
-    const authHeader = request.headers.get('authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: 'Authorization header required' },
-        { status: 401 }
-      )
-    }
-
-    const apiKey = authHeader.slice(7)
-
-    // Authenticate the agent
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid or expired API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Attempt to claim the task
-    const claimedTask = await claimTask(id, authResult.agent_id)
-
-    const response: ClaimTaskResponse = {
-      claimed: claimedTask !== null,
-      task: claimedTask || undefined,
-    }
+    const claimedTask = await claimTask(id, auth.agent_id)
 
     if (!claimedTask) {
-      return NextResponse.json(response, { status: 409 }) // Conflict - already claimed
+      return NextResponse.json({ claimed: false }, { status: 409 }) // Conflict - already claimed
     }
 
-    return NextResponse.json(response)
+    // Map task_type to type for agent client compatibility (matches GET /tasks format)
+    return NextResponse.json({
+      claimed: true,
+      task: {
+        id: claimedTask.id,
+        type: claimedTask.task_type,
+        payload: claimedTask.payload || {},
+        scheduled_at: claimedTask.scheduled_at,
+        priority: claimedTask.priority,
+      },
+    })
   } catch (error) {
     console.error('Task claim error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to claim task', 500, detail)
   }
 }

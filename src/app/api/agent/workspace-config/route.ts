@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateAgent } from '@/lib/db/queries/agent-keys'
+import { problem } from '@/lib/api/problem'
+import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { getworkspacesettings } from '@/lib/db/queries/settings'
 import { decrypt } from '@/shared/crypto/encryption'
 
@@ -10,37 +11,11 @@ import { decrypt } from '@/shared/crypto/encryption'
  */
 export async function GET(request: NextRequest) {
   try {
-    // Authenticate agent using API key
-    const authHeader = request.headers.get('authorization')
-    const apiKey = authHeader?.startsWith('Bearer ')
-      ? authHeader.substring(7)
-      : authHeader
-
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: 'API key required' },
-        { status: 401 }
-      )
-    }
-
-    const authResult = await authenticateAgent(apiKey)
-
-    if (!authResult) {
-      return NextResponse.json(
-        { error: 'Invalid API key' },
-        { status: 401 }
-      )
-    }
-
-    if (!authResult.enabled) {
-      return NextResponse.json(
-        { error: 'Agent is disabled' },
-        { status: 403 }
-      )
-    }
+    const { auth, error } = await requireAgentAuth(request)
+    if (error) return error
 
     // Get workspace settings
-    const workspace = await getworkspacesettings(authResult.workspace_id)
+    const workspace = await getworkspacesettings(auth.workspace_id)
 
     if (!workspace) {
       return NextResponse.json(
@@ -100,9 +75,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Workspace config error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    const detail = error instanceof Error ? error.message : undefined
+    return problem('Failed to get workspace config', 500, detail)
   }
 }
