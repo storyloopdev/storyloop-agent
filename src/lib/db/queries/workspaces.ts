@@ -364,6 +364,35 @@ export async function countWorkspaceMembers(workspaceId: string): Promise<number
 }
 
 /**
+ * Get workspace agent status fields
+ * Returns the agent_status and agent_last_heartbeat_at from the workspace
+ */
+export async function getWorkspaceAgentStatus(workspaceId: string): Promise<{
+  agentStatus: string | null
+  lastHeartbeatAt: string | null
+}> {
+  const supabase = await createServerSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('workspaces')
+    .select('agent_status, agent_last_heartbeat_at')
+    .eq('id', workspaceId)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') {
+      return { agentStatus: null, lastHeartbeatAt: null }
+    }
+    throw new Error(`Failed to get workspace agent status: ${error.message}`)
+  }
+
+  return {
+    agentStatus: data.agent_status,
+    lastHeartbeatAt: data.agent_last_heartbeat_at,
+  }
+}
+
+/**
  * Generate unique workspace slug
  * Uses admin client to check uniqueness across all workspaces (not just user's workspaces)
  */

@@ -38,9 +38,18 @@ export async function recordAgentSignals(
     throw new Error(`Failed to record agent signals: ${error.message}`)
   }
 
-  // Update workspace agent status if heartbeat
-  const hasHeartbeat = signals.some(s => s.type === 'heartbeat')
-  if (hasHeartbeat) {
+  // Update workspace agent status on any activity signal
+  // Any signal from the agent proves it's alive and connected
+  const activitySignalTypes = [
+    'heartbeat',
+    'task_started',
+    'task_completed',
+    'task_failed',
+    'agent_starting',
+    'config_updated',
+  ]
+  const hasActivitySignal = signals.some(s => activitySignalTypes.includes(s.type))
+  if (hasActivitySignal) {
     await updateWorkspaceAgentStatus(workspaceId, 'online')
   }
 }

@@ -21,6 +21,8 @@ import {
   getAgentActivitySummary,
 } from '@/lib/db/queries/agent-signals'
 
+import { getWorkspaceAgentStatus } from '@/lib/db/queries/workspaces'
+
 import {
   createAgentTask,
   getPendingTasks,
@@ -82,35 +84,41 @@ export class AgentManagementService {
 
   /**
    * Get agent status for a workspace
+   * Uses workspace.agent_status and workspace.agent_last_heartbeat_at fields
+   * which are updated when any heartbeat signal is received
    */
   async getAgentStatus(workspaceId: string): Promise<{
     status: AgentStatus
     lastHeartbeat: string | null
     agent: AgentKey | null
   }> {
-    const agent = await getActiveAgent(workspaceId)
+    // Fetch both in parallel for performance
+    const [agent, workspaceStatus] = await Promise.all([
+      getActiveAgent(workspaceId),
+      getWorkspaceAgentStatus(workspaceId),
+    ])
 
+    // No API key exists - workspace has no agent configured
     if (!agent) {
       return {
-        status: 'not_installed',
+        status: 'not_configured',
         lastHeartbeat: null,
         agent: null,
       }
     }
 
-    const heartbeat = await getLatestHeartbeat(workspaceId)
-
-    // If agent key exists but has never sent a heartbeat, treat as not_installed
-    // This provides better UX for new users who created a key but haven't installed the agent yet
-    if (!heartbeat) {
+    // API key exists but agent hasn't sent first heartbeat yet
+    // Show "awaiting connection" state with polling UI
+    if (!workspaceStatus.lastHeartbeatAt) {
       return {
-        status: 'not_installed',
+        status: 'awaiting_connection',
         lastHeartbeat: null,
         agent,
       }
     }
 
-    const lastHeartbeatTime = new Date(heartbeat.received_at)
+    // Determine online/offline based on heartbeat age
+    const lastHeartbeatTime = new Date(workspaceStatus.lastHeartbeatAt)
     const now = new Date()
     const elapsedMinutes = (now.getTime() - lastHeartbeatTime.getTime()) / 60000
 
@@ -123,7 +131,7 @@ export class AgentManagementService {
 
     return {
       status,
-      lastHeartbeat: heartbeat.received_at,
+      lastHeartbeat: workspaceStatus.lastHeartbeatAt,
       agent,
     }
   }
@@ -176,8 +184,16 @@ export class AgentManagementService {
       getLatestHeartbeat(workspaceId),
     ])
 
-    // Get worker settings from config, or use defaults
-    const workerSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
+    // Merge worker settings with defaults to ensure all workers have settings
+    // This handles cases where config has partial settings (e.g., only some workers defined)
+    const configSettings: Partial<WorkerSettings> = config?.worker_settings || {}
+    const workerSettings: WorkerSettings = {
+      fetcher: { ...DEFAULT_WORKER_SETTINGS.fetcher, ...configSettings.fetcher },
+      suggestion: { ...DEFAULT_WORKER_SETTINGS.suggestion, ...configSettings.suggestion },
+      apply: { ...DEFAULT_WORKER_SETTINGS.apply, ...configSettings.apply },
+      logger: { ...DEFAULT_WORKER_SETTINGS.logger, ...configSettings.logger },
+      maintain: { ...DEFAULT_WORKER_SETTINGS.maintain, ...configSettings.maintain },
+    }
 
     // Extract current version from latest heartbeat payload
     const currentVersion = latestHeartbeat?.payload?.version as string | null ?? null
