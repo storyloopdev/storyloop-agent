@@ -11,8 +11,8 @@ import { DEFAULT_METADATA_FIELDS, type MetadataFieldId, isMetadataFieldId } from
 
 import { ReviewLayout } from './review-layout'
 import { VoteInteraction } from './vote-interaction'
-import ReviewLoading from './loading'
 import { ReviewEmptyState } from './_components/review-empty-state'
+import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
   title: 'adno · Review',
@@ -46,7 +46,9 @@ export default async function ReviewPage() {
     <Inline align="start" className="w-full lg:flex-row">
       <Suspense fallback={<ReviewLoading />}>
         {!candidate ? (
-          <ReviewEmptyState />
+          <div className="flex w-full flex-1 justify-center">
+            <ReviewEmptyState />
+          </div>
         ) : (
           <ReviewLayout
             candidate={candidate}

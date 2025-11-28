@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { headers } from 'next/headers'
+import { buildOAuthErrorRedirect } from '@shared/errors'
 
 export async function signInWithGitHub() {
   const supabase = await createServerSupabaseClient()
@@ -17,7 +18,8 @@ export async function signInWithGitHub() {
   })
 
   if (error) {
-    throw new Error(`OAuth error: ${error.message}`)
+    // Redirect with error code instead of throwing raw error
+    redirect(buildOAuthErrorRedirect('/login', error))
   }
 
   if (data?.url) {
@@ -39,7 +41,8 @@ export async function signInWithMicrosoft() {
   })
 
   if (error) {
-    throw new Error(`OAuth error: ${error.message}`)
+    // Redirect with error code instead of throwing raw error
+    redirect(buildOAuthErrorRedirect('/login', error))
   }
 
   if (data?.url) {

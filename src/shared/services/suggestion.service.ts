@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { sharedEnv } from '@shared/env'
 import { decrypt } from '../crypto/encryption'
+import { parseAzureOpenAIError } from '../errors'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { getAgentConfig } from '@/lib/db/queries/agent-configs'
 import { findCandidateById } from '@/lib/db/queries/candidates'
@@ -293,8 +294,8 @@ export class SuggestionService {
       )
 
       if (!response.ok) {
-        const errorText = await response.text().catch(() => response.statusText)
-        throw new Error(`Azure OpenAI request failed: ${response.status} ${errorText}`)
+        const errorText = await response.text().catch(() => '')
+        throw new Error(parseAzureOpenAIError(response.status, errorText, suggestionConfig.deployment))
       }
 
       const completion = await response.json()

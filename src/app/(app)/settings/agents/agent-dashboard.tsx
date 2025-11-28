@@ -110,7 +110,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
         <div className="space-y-8">
           <PageHeader
             title="Agents"
-            description="Background workers for fetching and AI suggestions."
+            description="Background workers for sync and analysis."
           />
           <SuccessScreen taskStats={initialData.taskStats} />
         </div>
@@ -121,7 +121,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
       <div className="space-y-8">
         <PageHeader
           title="Agents"
-          description="Background workers for fetching and AI suggestions."
+          description="Background workers for sync and analysis."
         />
 
         <div className="border border-dashed rounded">
@@ -143,7 +143,7 @@ export default function AgentDashboard({ initialData }: AgentDashboardProps) {
     <div className="space-y-8">
       <PageHeader
         title="Agents"
-        description="Background workers for fetching and AI suggestions."
+        description="Background workers for sync and analysis."
       />
 
       {/* Status & Metrics Card */}

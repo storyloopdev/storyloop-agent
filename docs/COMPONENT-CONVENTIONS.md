@@ -68,6 +68,7 @@ Rule of thumb for your app:
 6. **Third-party Client Libraries**: charts, maps, rich text editors
 7. **Optimistic UI**: immediate feedback before server response
 8. **Form Status**: `useFormStatus` for pending states
+9. **Next.js Route Files**: `error.tsx` and `loading.tsx` MUST be client components (Next.js requirement)
 
 ### When to Convert to Server
 
@@ -179,6 +180,44 @@ export function NavButton({ href, children }) {
   )
 }
 ```
+
+### Pattern 4: Server Action Invocation from Client Components
+
+Use `useAction` from `next-safe-action/hooks` when client components need to invoke server actions with loading states:
+
+```tsx
+// health-check.tsx (client)
+'use client'
+
+import { useAction } from 'next-safe-action/hooks'
+import { checkConnection } from './actions'
+
+export function HealthCheck() {
+  const { execute, status, result } = useAction(checkConnection, {
+    onSuccess: () => {
+      // Handle success
+    },
+  })
+
+  const isChecking = status === 'executing'
+
+  return (
+    <div>
+      <button onClick={() => execute()} disabled={isChecking}>
+        {isChecking ? 'Checking...' : 'Check Connection'}
+      </button>
+      {result?.data?.success && <span>Connected!</span>}
+      {result?.serverError && <span>Error: {result.serverError}</span>}
+    </div>
+  )
+}
+```
+
+**Key points:**
+- `status === 'executing'` indicates the action is in progress (use for spinners)
+- `result.data` contains the action's return value on success
+- `result.serverError` contains error message if the action threw
+- Actions without input schemas are called with `execute()` (no arguments)
 
 ## Component Documentation
 

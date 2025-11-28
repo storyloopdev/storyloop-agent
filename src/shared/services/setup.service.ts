@@ -1,4 +1,5 @@
 import { encrypt } from '../crypto/encryption'
+import { formatNetworkError } from '../errors'
 import { countUsers } from '@/lib/db/queries/users'
 import {
   getAdoConfiguration,
@@ -110,7 +111,7 @@ export class SetupService {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Network error',
+        error: formatNetworkError(error, 'Azure DevOps connection'),
       }
     }
   }
@@ -226,10 +227,10 @@ export class SetupService {
 
     if (suggestionEnabled) {
       if (!suggestionEndpoint || !suggestionDeployment) {
-        throw new Error('Azure OpenAI endpoint and deployment are required to enable AI suggestions.')
+        throw new Error('Azure OpenAI endpoint and deployment are required.')
       }
       if (!suggestionApiKeyEncrypted) {
-        throw new Error('Azure OpenAI API key is required to enable AI suggestions.')
+        throw new Error('Azure OpenAI API key is required.')
       }
     }
 

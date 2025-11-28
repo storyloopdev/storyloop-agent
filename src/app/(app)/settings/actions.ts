@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { adminAction, authActionWithWorkspace } from '@/lib/actions'
 import { decrypt } from '@shared/crypto/encryption'
+import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
 import { syncService } from '@shared/services/sync.service'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
@@ -222,67 +223,6 @@ export const getConfigurationOnboarding = authActionWithWorkspace.action(async (
 // ========== AZURE OPENAI CONFIGURATION ACTIONS ==========
 
 /**
- * Azure OpenAI error response structure
- */
-interface AzureOpenAIErrorResponse {
-  error?: {
-    code?: string
-    message?: string
-    type?: string
-    param?: string
-    innererror?: {
-      code?: string
-      message?: string
-    }
-  }
-}
-
-/**
- * Parses Azure OpenAI error response and returns user-friendly message
- */
-function parseAzureOpenAIError(status: number, responseText: string, deployment: string): string {
-  // Try to parse JSON error response
-  let errorData: AzureOpenAIErrorResponse | null = null
-  try {
-    errorData = JSON.parse(responseText)
-  } catch {
-    // Not JSON, use status-based messages
-  }
-
-  const errorCode = errorData?.error?.code?.toLowerCase() || ''
-  const innerCode = errorData?.error?.innererror?.code?.toLowerCase() || ''
-
-  // Map status codes and error codes to user-friendly messages
-  switch (status) {
-    case 401:
-      return 'Invalid API key. Please check your Azure OpenAI API key and try again.'
-    case 403:
-      return 'Access denied. Your API key may lack permissions for this resource or deployment.'
-    case 404:
-      if (errorCode.includes('deploymentnotfound') || innerCode.includes('deploymentnotfound')) {
-        return `Deployment "${deployment}" not found. Verify the deployment name matches your Azure OpenAI resource.`
-      }
-      if (errorCode.includes('resourcenotfound') || innerCode.includes('resourcenotfound')) {
-        return 'Azure OpenAI resource not found. Check your endpoint URL is correct.'
-      }
-      return `Resource not found. Check your endpoint URL and deployment name "${deployment}".`
-    case 429:
-      return 'Rate limit exceeded. Please wait a moment and try again.'
-    case 500:
-    case 502:
-    case 503:
-    case 504:
-      return 'Azure OpenAI service is temporarily unavailable. Please try again later.'
-    default:
-      // Include error message from response if available
-      if (errorData?.error?.message) {
-        return `Azure OpenAI error: ${errorData.error.message}`
-      }
-      return `Azure OpenAI request failed with status ${status}. Please check your configuration.`
-  }
-}
-
-/**
  * Tests Azure OpenAI connection and returns result
  * Shared logic for both admin and onboarding flows
  */
@@ -327,24 +267,9 @@ async function testAzureOpenAIConnectionInternal(
       message: 'Connection successful! Your Azure OpenAI credentials are valid.',
     }
   } catch (error) {
-    if (error instanceof Error) {
-      if (error.name === 'AbortError') {
-        return {
-          success: false,
-          error: 'Connection timed out. The endpoint may be unreachable or responding slowly.',
-        }
-      }
-      // Network errors (DNS failure, connection refused, etc.)
-      if (error.message.includes('fetch') || error.message.includes('network') || error.message.includes('ENOTFOUND') || error.message.includes('ECONNREFUSED')) {
-        return {
-          success: false,
-          error: 'Unable to reach Azure OpenAI endpoint. Check the URL and your network connection.',
-        }
-      }
-    }
     return {
       success: false,
-      error: 'Connection test failed. Please verify your Azure OpenAI configuration.',
+      error: formatNetworkError(error, 'Azure OpenAI connection'),
     }
   } finally {
     clearTimeout(timeout)

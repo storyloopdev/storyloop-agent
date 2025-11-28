@@ -28,6 +28,20 @@ const variantIcons: Record<string, LucideIcon> = {
   muted: Info,
 }
 
+/**
+ * ARIA attributes based on variant for accessibility
+ * - error/warning: role="alert" with aria-live="assertive" (announces immediately)
+ * - success: role="status" with aria-live="polite" (announces when convenient)
+ * - info/muted: role="status" with aria-live="polite" (informational)
+ */
+const variantAriaProps: Record<string, { role: 'alert' | 'status'; 'aria-live': 'assertive' | 'polite' }> = {
+  info: { role: 'status', 'aria-live': 'polite' },
+  success: { role: 'status', 'aria-live': 'polite' },
+  warning: { role: 'alert', 'aria-live': 'assertive' },
+  error: { role: 'alert', 'aria-live': 'assertive' },
+  muted: { role: 'status', 'aria-live': 'polite' },
+}
+
 export interface InfoBoxProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof infoBoxVariants> {
@@ -46,12 +60,14 @@ const InfoBox = React.forwardRef<HTMLDivElement, InfoBoxProps>(
   ) => {
     const Icon = icon ?? variantIcons[variant as string]
     const hasIcon = showIcon || icon
+    const ariaProps = variantAriaProps[variant as string] ?? variantAriaProps.info
 
     return (
       <div
         ref={ref}
         data-slot="info-box"
         className={cn(infoBoxVariants({ variant, className }))}
+        {...ariaProps}
         {...props}
       >
         {hasIcon ? (

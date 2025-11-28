@@ -53,7 +53,7 @@ export class SyncService {
 
       const patToken = decrypt(config.patToken)
 
-      const run = await startSyncRun(workspaceId, config.id, SYNC_SCOPE_DESCRIPTION)
+      const run = await startSyncRun(workspaceId, SYNC_SCOPE_DESCRIPTION)
       runId = run.id
 
       const workItems = await fetchWorkItemsFromADO({

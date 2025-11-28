@@ -17,12 +17,12 @@ export default async function OpenAISettingsPage() {
     <Stack gap={8}>
       <PageHeader
         title="Azure OpenAI"
-        description="Configure your Azure OpenAI credentials for AI-powered suggestions."
+        description="Configure your Azure OpenAI service connection."
       />
 
       {!isConfigured && (
         <InfoBox variant="info">
-          Enter your Azure OpenAI endpoint, deployment name, and API key to enable AI suggestions.
+          Enter your Azure OpenAI endpoint, deployment name, and API key.
         </InfoBox>
       )}
 

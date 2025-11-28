@@ -1,8 +1,10 @@
-﻿'use client'
+'use client'
 
 import { useEffect } from 'react'
 
-import { Button } from '@/components/button'
+import { Stack } from '@/components/layout'
+import { Heading, Text } from '@/components/typography'
+import { HealthCheck } from './_components/health-check'
 
 interface ReviewErrorProps {
   error: Error & { digest?: string }
@@ -15,14 +17,16 @@ export default function ReviewError({ error, reset }: ReviewErrorProps) {
   }, [error])
 
   return (
-    <div className="mx-auto flex min-h-[60vh] w-full max-w-xl flex-col items-center justify-center gap-6 text-center">
-      <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">Something went off-track</h1>
-      <p className="text-sm text-neutral-500 dark:text-neutral-400">
-        We couldn’t load the next work item. Please try again in a moment.
-      </p>
-      <Button onClick={reset} className="px-6">
-        Try again
-      </Button>
+    <div className="flex w-full flex-1 justify-center py-8">
+      <Stack gap={6} align="center" className="w-full max-w-2xl">
+        <Stack gap={2} align="center" className="text-center">
+          <Heading level="page">Something went off-track</Heading>
+          <Text variant="muted">
+            We couldn&apos;t load the next work item. Let&apos;s check the connections.
+          </Text>
+        </Stack>
+        <HealthCheck onRetry={reset} />
+      </Stack>
     </div>
   )
 }

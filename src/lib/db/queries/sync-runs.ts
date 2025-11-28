@@ -12,7 +12,6 @@ export type SyncRunStatus = 'RUNNING' | 'SUCCESS' | 'FAILED'
  */
 export async function startSyncRun(
   workspaceId: string,
-  configurationId: string,
   scope: string
 ): Promise<SyncRun> {
   const supabase = createSupabaseAdminClient()
@@ -21,7 +20,6 @@ export async function startSyncRun(
     .from('sync_runs')
     .insert({
       status: 'RUNNING',
-      configuration_id: configurationId,
       scope,
       fetched: 0,
       imported: 0,
@@ -58,7 +56,6 @@ export async function completeSyncRun(
       updated: stats.updated,
       skipped: stats.skipped,
       finished_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
     })
     .eq('id', id)
 
@@ -78,8 +75,7 @@ export async function failSyncRun(id: string, errorMessage: string): Promise<voi
     .update({
       status: 'FAILED',
       error: errorMessage,
-      completed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      finished_at: new Date().toISOString(),
     })
     .eq('id', id)
 
@@ -98,7 +94,7 @@ export async function getLatestSyncRun(workspaceId: string): Promise<SyncRun | n
     .from('sync_runs')
     .select('*')
     .eq('workspace_id', workspaceId)
-    .order('created_at', { ascending: false })
+    .order('started_at', { ascending: false })
     .limit(1)
     .single()
 
@@ -120,7 +116,7 @@ export async function listRecentSyncRuns(workspaceId: string, limit = 10): Promi
     .from('sync_runs')
     .select('*')
     .eq('workspace_id', workspaceId)
-    .order('created_at', { ascending: false })
+    .order('started_at', { ascending: false })
     .limit(limit)
 
   if (error) {
@@ -182,7 +178,7 @@ export async function deleteOldSyncRuns(workspaceId: string, olderThanDays = 30)
     .from('sync_runs')
     .delete()
     .eq('workspace_id', workspaceId)
-    .lt('created_at', cutoff)
+    .lt('started_at', cutoff)
     .select()
 
   if (error) {

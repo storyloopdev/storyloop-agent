@@ -1,0 +1,179 @@
+'use server'
+
+import { authActionWithWorkspace } from '@/lib/actions'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { decrypt } from '@shared/crypto/encryption'
+import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
+import { setupService } from '@shared/services/setup.service'
+
+export type HealthCheckResult = {
+  success: boolean
+  message: string
+}
+
+/**
+ * Checks database connectivity
+ * Simple ping to verify Supabase is reachable
+ */
+export const checkDatabase = authActionWithWorkspace.action(
+  async (): Promise<HealthCheckResult> => {
+    const supabase = await createServerSupabaseClient()
+
+    // Simple query to verify connectivity
+    const { error } = await supabase.from('workspaces').select('id').limit(1)
+
+    if (error) {
+      return {
+        success: false,
+        message: `Database connection failed: ${error.message}`,
+      }
+    }
+
+    return {
+      success: true,
+      message: 'Database connected successfully',
+    }
+  }
+)
+
+/**
+ * Checks Azure DevOps connection using saved credentials
+ * Returns error if not configured or connection fails
+ */
+export const checkAdoConnection = authActionWithWorkspace.action(
+  async ({ ctx }): Promise<HealthCheckResult> => {
+    const config = await setupService.getConfiguration(ctx.workspaceId)
+
+    if (!config) {
+      return {
+        success: false,
+        message: 'Azure DevOps not configured',
+      }
+    }
+
+    if (!config.organization || !config.project) {
+      return {
+        success: false,
+        message: 'Azure DevOps organization or project not set',
+      }
+    }
+
+    if (!config.pat_token_encrypted) {
+      return {
+        success: false,
+        message: 'Azure DevOps PAT token not configured',
+      }
+    }
+
+    try {
+      const patToken = decrypt(config.pat_token_encrypted)
+
+      const result = await setupService.testADOConnection({
+        organization: config.organization,
+        project: config.project,
+        patToken,
+      })
+
+      if (!result.success) {
+        return {
+          success: false,
+          message: result.error || 'Azure DevOps connection failed',
+        }
+      }
+
+      return {
+        success: true,
+        message: 'Azure DevOps connected successfully',
+      }
+    } catch (error) {
+      return {
+        success: false,
+        message: formatNetworkError(error, 'Azure DevOps connection'),
+      }
+    }
+  }
+)
+
+/**
+ * Checks Azure OpenAI connection using saved credentials
+ * Returns skipped status if not configured (optional feature)
+ */
+export const checkOpenAIConnection = authActionWithWorkspace.action(
+  async ({ ctx }): Promise<HealthCheckResult & { skipped?: boolean }> => {
+    const config = await setupService.getConfiguration(ctx.workspaceId)
+
+    if (!config) {
+      return {
+        success: true,
+        skipped: true,
+        message: 'Azure OpenAI not configured (optional)',
+      }
+    }
+
+    if (
+      !config.suggestion_endpoint ||
+      !config.suggestion_deployment ||
+      !config.suggestion_api_key_encrypted
+    ) {
+      return {
+        success: true,
+        skipped: true,
+        message: 'Azure OpenAI not configured (optional)',
+      }
+    }
+
+    try {
+      const apiKey = decrypt(config.suggestion_api_key_encrypted)
+
+      const testPayload = {
+        messages: [
+          { role: 'system', content: 'You are a helpful assistant.' },
+          { role: 'user', content: 'Say "ok".' },
+        ],
+        max_tokens: 5,
+      }
+
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 10000)
+
+      try {
+        const response = await fetch(
+          `${config.suggestion_endpoint}/openai/deployments/${config.suggestion_deployment}/chat/completions?api-version=2024-08-01-preview`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'api-key': apiKey,
+            },
+            body: JSON.stringify(testPayload),
+            signal: controller.signal,
+          }
+        )
+
+        if (!response.ok) {
+          const responseText = await response.text().catch(() => '')
+          return {
+            success: false,
+            message: parseAzureOpenAIError(
+              response.status,
+              responseText,
+              config.suggestion_deployment
+            ),
+          }
+        }
+
+        return {
+          success: true,
+          message: 'Azure OpenAI connected successfully',
+        }
+      } finally {
+        clearTimeout(timeout)
+      }
+    } catch (error) {
+      return {
+        success: false,
+        message: formatNetworkError(error, 'Azure OpenAI connection'),
+      }
+    }
+  }
+)

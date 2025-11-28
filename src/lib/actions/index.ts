@@ -2,6 +2,7 @@ import { createSafeActionClient } from 'next-safe-action'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getUserRole } from '@/lib/db/queries/users'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
+import { categorizeError } from '@shared/errors'
 
 /**
  * Public action client (no authentication required)
@@ -9,11 +10,7 @@ import { getCurrentWorkspaceId } from '@/lib/workspace/context'
  */
 export const publicAction = createSafeActionClient({
   handleServerError(error) {
-    // Return the error message to the client
-    if (error instanceof Error) {
-      return error.message
-    }
-    return 'An unexpected error occurred'
+    return categorizeError(error)
   },
 })
 
@@ -23,11 +20,7 @@ export const publicAction = createSafeActionClient({
  */
 export const authAction = createSafeActionClient({
   handleServerError(error) {
-    // Return the error message to the client
-    if (error instanceof Error) {
-      return error.message
-    }
-    return 'An unexpected error occurred'
+    return categorizeError(error)
   },
 }).use(async ({ next }) => {
   const supabase = await createServerSupabaseClient()
@@ -67,10 +60,7 @@ export const authAction = createSafeActionClient({
  */
 export const authActionWithWorkspace = createSafeActionClient({
   handleServerError(error) {
-    if (error instanceof Error) {
-      return error.message
-    }
-    return 'An unexpected error occurred'
+    return categorizeError(error)
   },
 }).use(async ({ next }) => {
   const supabase = await createServerSupabaseClient()
@@ -117,11 +107,7 @@ export const authActionWithWorkspace = createSafeActionClient({
  */
 export const adminAction = createSafeActionClient({
   handleServerError(error) {
-    // Return the error message to the client
-    if (error instanceof Error) {
-      return error.message
-    }
-    return 'An unexpected error occurred'
+    return categorizeError(error)
   },
 }).use(async ({ next }) => {
   const supabase = await createServerSupabaseClient()
