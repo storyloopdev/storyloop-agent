@@ -1,6 +1,6 @@
 import TurndownService from 'turndown'
-
-type Field = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
+import { HttpError } from './errors/http'
+import type { ReviewFieldConfig } from './review-fields'
 
 export interface ADOConfig {
   organization: string
@@ -11,7 +11,7 @@ export interface ADOConfig {
 
 export interface ADOWorkItem {
   id: number
-  fields: {
+  fields: Record<string, unknown> & {
     'System.Id': number
     'System.Title': string
     'System.Description'?: string
@@ -29,6 +29,20 @@ export interface ADOWorkItem {
   }
 }
 
+/** Base metadata fields always fetched from ADO */
+const BASE_METADATA_FIELDS = [
+  'System.Id',
+  'System.Title',
+  'System.WorkItemType',
+  'System.State',
+  'System.AreaPath',
+  'System.AssignedTo',
+  'System.IterationPath',
+  'System.ChangedDate',
+  'System.CreatedDate',
+  'System.Tags',
+]
+
 export interface ADOWorkItemBatch {
   count: number
   value: ADOWorkItem[]
@@ -40,11 +54,56 @@ interface WorkItemReference {
 }
 
 /**
- * Fetches work items from Azure DevOps backlog
+ * Builds the list of fields to fetch from ADO
+ * Combines base metadata fields with configured review fields
  */
-export async function fetchWorkItemsFromADO(config: ADOConfig): Promise<ADOWorkItem[]> {
+export function buildFieldList(reviewFields: ReviewFieldConfig[]): string[] {
+  const fields = new Set<string>(BASE_METADATA_FIELDS)
+
+  // Add configured review fields
+  for (const field of reviewFields) {
+    fields.add(field.adoReferenceName)
+  }
+
+  return Array.from(fields)
+}
+
+/**
+ * Extracts a field value from an ADO work item
+ * Handles different field types (string, object with displayName, etc.)
+ */
+export function extractFieldValue(
+  workItem: ADOWorkItem,
+  adoReferenceName: string
+): string | null {
+  const value = workItem.fields[adoReferenceName]
+
+  if (value === undefined || value === null) {
+    return null
+  }
+
+  // Handle identity fields (e.g., System.AssignedTo)
+  if (typeof value === 'object' && 'displayName' in (value as object)) {
+    return (value as { displayName: string }).displayName
+  }
+
+  // Handle all other types as strings
+  return String(value)
+}
+
+/**
+ * Fetches work items from Azure DevOps backlog
+ *
+ * @param config - ADO configuration
+ * @param reviewFields - Optional configured review fields (uses legacy fields if not provided)
+ */
+export async function fetchWorkItemsFromADO(
+  config: ADOConfig,
+  reviewFields?: ReviewFieldConfig[]
+): Promise<ADOWorkItem[]> {
   const { organization, project, patToken } = config
   const auth = Buffer.from(`:${patToken}`).toString('base64')
+  const fieldsToFetch = buildFieldList(reviewFields ?? [])
 
   try {
     // Step 1: Query for work items (using WIQL - Work Item Query Language)
@@ -73,7 +132,11 @@ export async function fetchWorkItemsFromADO(config: ADOConfig): Promise<ADOWorkI
     )
 
     if (!queryResponse.ok) {
-      throw new Error(`Failed to query work items: ${queryResponse.statusText}`)
+      throw new HttpError(
+        queryResponse.status,
+        `Failed to query work items: ${queryResponse.statusText}`,
+        queryResponse.headers
+      )
     }
 
     const queryResult = await queryResponse.json()
@@ -107,20 +170,7 @@ export async function fetchWorkItemsFromADO(config: ADOConfig): Promise<ADOWorkI
           },
           body: JSON.stringify({
             ids: batchIds,
-            fields: [
-              'System.Id',
-              'System.Title',
-              'System.Description',
-              'Microsoft.VSTS.Common.AcceptanceCriteria',
-              'System.WorkItemType',
-              'System.State',
-              'System.AreaPath',
-              'System.AssignedTo',
-              'System.IterationPath',
-              'System.ChangedDate',
-              'System.CreatedDate',
-              'System.Tags',
-            ],
+            fields: fieldsToFetch,
           }),
         }
       )
@@ -144,38 +194,45 @@ export async function fetchWorkItemsFromADO(config: ADOConfig): Promise<ADOWorkI
 }
 
 /**
- * Transforms an ADO work item into our Candidate format
+ * Extracts and converts a field value to markdown
+ * Used for dynamic review fields
  */
-export function transformADOWorkItem(workItem: ADOWorkItem) {
-  const fields = workItem.fields
+export function extractFieldContentAsMarkdown(
+  workItem: ADOWorkItem,
+  adoReferenceName: string,
+  fieldType: string
+): string {
+  const rawValue = extractFieldValue(workItem, adoReferenceName)
 
-  // Determine which field to review (priority: acceptance criteria > description > title)
-  let field: Field = 'TITLE'
-  if (fields['Microsoft.VSTS.Common.AcceptanceCriteria']) {
-    field = 'ACCEPTANCE_CRITERIA'
-  } else if (fields['System.Description']) {
-    field = 'DESCRIPTION'
+  if (!rawValue) {
+    return ''
   }
 
+  // HTML fields need conversion to markdown
+  if (fieldType === 'html') {
+    return htmlToMarkdown(rawValue)
+  }
+
+  // String and plainText fields can be used directly
+  return rawValue.trim()
+}
+
+/**
+ * Extracts context metadata from a work item
+ */
+export function extractWorkItemContext(workItem: ADOWorkItem): Record<string, unknown> {
+  const fields = workItem.fields
+
   return {
-    slug: `ado-${workItem.id}`,
-    adoWorkItemId: workItem.id.toString(),
-    field,
-    title: fields['System.Title'] || 'Untitled',
-    description: htmlToMarkdown(fields['System.Description'] || ''),
-    acceptanceCriteria: htmlToMarkdown(fields['Microsoft.VSTS.Common.AcceptanceCriteria'] || ''),
-    context: {
-      workItemId: workItem.id.toString(),
-      workItemType: fields['System.WorkItemType'],
-      state: fields['System.State'],
-      areaPath: fields['System.AreaPath'],
-      assignedTo: fields['System.AssignedTo']?.displayName,
-      iterationPath: fields['System.IterationPath'],
-      changedDate: fields['System.ChangedDate'],
-      createdDate: fields['System.CreatedDate'],
-      tags: fields['System.Tags'],
-    },
-    isSuggestion: false,
+    workItemId: workItem.id.toString(),
+    workItemType: fields['System.WorkItemType'],
+    state: fields['System.State'],
+    areaPath: fields['System.AreaPath'],
+    assignedTo: fields['System.AssignedTo']?.displayName,
+    iterationPath: fields['System.IterationPath'],
+    changedDate: fields['System.ChangedDate'],
+    createdDate: fields['System.CreatedDate'],
+    tags: fields['System.Tags'],
   }
 }
 

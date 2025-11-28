@@ -63,7 +63,7 @@ export default function ReviewWorkflow({
       if (!candidate || isVoting || isPending) {
         return
       }
-      vote(candidate.id, candidate.field, resolution)
+      vote(candidate.id, candidate.dynamicFieldId, resolution)
     },
     [candidate, isVoting, isPending, vote]
   )

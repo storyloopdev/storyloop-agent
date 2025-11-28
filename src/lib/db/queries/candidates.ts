@@ -307,3 +307,121 @@ export async function bulkInsertCandidates(
 
   return data
 }
+
+// ============================================================================
+// DYNAMIC FIELD QUERIES
+// ============================================================================
+
+/**
+ * Find candidate by slug (workspace-scoped)
+ */
+export async function findCandidateBySlug(
+  slug: string,
+  workspaceId: string
+): Promise<Candidate | null> {
+  const supabase = createSupabaseAdminClient()
+
+  const { data, error } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('slug', slug)
+    .eq('workspace_id', workspaceId)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // Not found
+    throw new Error(`Failed to find candidate by slug: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * Find candidate by ADO work item ID and dynamic field ID (workspace-scoped)
+ * Used for dynamic field sync where we create one candidate per configured field
+ */
+export async function findCandidateByAdoIdAndDynamicField(
+  adoWorkItemId: string | number,
+  dynamicFieldId: string,
+  workspaceId: string
+): Promise<Candidate | null> {
+  const supabase = createSupabaseAdminClient()
+
+  const adoIdString = typeof adoWorkItemId === 'number' ? String(adoWorkItemId) : adoWorkItemId
+
+  const { data, error } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('ado_work_item_id', adoIdString)
+    .eq('dynamic_field_id', dynamicFieldId)
+    .eq('workspace_id', workspaceId)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // Not found
+    throw new Error(`Failed to find candidate by ADO ID and dynamic field: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * Get next pending candidate for review, filtered by enabled dynamic fields
+ * This is used when review fields are configured
+ */
+export async function getNextPendingCandidateWithFieldFilter(
+  workspaceId: string,
+  enabledFieldIds: string[]
+): Promise<Candidate | null> {
+  const supabase = await createServerSupabaseClient()
+
+  if (enabledFieldIds.length === 0) {
+    return null
+  }
+
+  const { data, error } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('status', 'PENDING')
+    .eq('kind', 'ADO_WORK_ITEM')
+    .eq('workspace_id', workspaceId)
+    .in('dynamic_field_id', enabledFieldIds)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No pending candidates
+    throw new Error(`Failed to get next candidate with field filter: ${error.message}`)
+  }
+
+  return data
+}
+
+/**
+ * Count pending candidates by dynamic field (workspace-scoped)
+ */
+export async function countPendingCandidatesByField(
+  workspaceId: string,
+  enabledFieldIds: string[]
+): Promise<number> {
+  const supabase = await createServerSupabaseClient()
+
+  if (enabledFieldIds.length === 0) {
+    return 0
+  }
+
+  const { count, error } = await supabase
+    .from('candidates')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'PENDING')
+    .eq('kind', 'ADO_WORK_ITEM')
+    .eq('workspace_id', workspaceId)
+    .in('dynamic_field_id', enabledFieldIds)
+
+  if (error) {
+    throw new Error(`Failed to count candidates by field: ${error.message}`)
+  }
+
+  return count || 0
+}

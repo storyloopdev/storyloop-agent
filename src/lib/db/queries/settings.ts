@@ -1,5 +1,9 @@
 import { createSupabaseAdminClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import type { Database } from '../database.types'
+import {
+  validateReviewFields,
+  type ReviewFieldConfig,
+} from '@shared/review-fields'
 
 type WorkspaceRow = Database['public']['Tables']['workspaces']['Row']
 type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
@@ -10,6 +14,7 @@ type WorkspaceRowWithSync = WorkspaceRow & {
   ado_last_sync_at?: string | null
   ado_last_sync_item_count?: number | null
   ado_metadata_fields?: string[] | null
+  ado_review_fields?: unknown[] | null
 }
 
 export interface AdoConfiguration {
@@ -193,4 +198,81 @@ export async function updateSyncInfo(
 export async function clearSetupComplete(configId: string): Promise<void> {
   // No-op: Setup completion is determined by ADO configuration existence
   // This function is kept for backward compatibility
+}
+
+// ============================================================================
+// REVIEW FIELDS CONFIGURATION
+// ============================================================================
+
+/**
+ * Get review field configuration for a workspace
+ */
+export async function getReviewFieldsConfig(workspaceId: string): Promise<ReviewFieldConfig[]> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
+
+  if (!workspace) {
+    return []
+  }
+
+  const rawFields = workspace.ado_review_fields
+  return validateReviewFields(rawFields ?? [])
+}
+
+/**
+ * Update review field configuration for a workspace
+ */
+export async function updateReviewFieldsConfig(
+  workspaceId: string,
+  fields: ReviewFieldConfig[]
+): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('workspaces')
+    .update({
+      ado_review_fields: fields,
+    } as any)
+    .eq('id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to update review fields config: ${error.message}`)
+  }
+}
+
+/**
+ * Check if review fields are configured for a workspace
+ */
+export async function hasReviewFieldsConfigured(workspaceId: string): Promise<boolean> {
+  const fields = await getReviewFieldsConfig(workspaceId)
+  return fields.length > 0
+}
+
+// ============================================================================
+// SUGGESTION CONFIGURATION
+// ============================================================================
+
+/**
+ * Suggestion configuration shape
+ */
+export interface SuggestionConfiguration {
+  endpoint: string | null
+  deployment: string | null
+  apiKey: string | null
+}
+
+/**
+ * Get Azure OpenAI / suggestion configuration for a workspace
+ */
+export async function getSuggestionConfiguration(workspaceId: string): Promise<SuggestionConfiguration | null> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
+
+  if (!workspace) {
+    return null
+  }
+
+  return {
+    endpoint: workspace.suggestion_endpoint || null,
+    deployment: workspace.suggestion_deployment || null,
+    apiKey: workspace.suggestion_api_key_encrypted || null,
+  }
 }

@@ -7,7 +7,7 @@
 
 import { useCallback, useState, useTransition } from 'react'
 import { toast } from 'sonner'
-import type { ReviewCandidate, VoteResolution, Field } from '@shared/types'
+import type { ReviewCandidate, VoteResolution } from '@shared/types'
 import { voteYes, voteNo } from '@/app/(app)/(main)/review/actions'
 
 export interface UseVoteOptions {
@@ -16,7 +16,7 @@ export interface UseVoteOptions {
 }
 
 export interface UseVoteReturn {
-  vote: (candidateId: string, field: Field, resolution: VoteResolution) => Promise<void>
+  vote: (candidateId: string, dynamicFieldId: string, resolution: VoteResolution) => Promise<void>
   isPending: boolean
   error: string | null
   clearError: () => void
@@ -34,7 +34,7 @@ export interface UseVoteReturn {
  * })
  *
  * // Vote YES
- * await vote(candidate.id, candidate.field, 'YES')
+ * await vote(candidate.id, candidate.dynamicFieldId, 'YES')
  * ```
  */
 export function useVote(options: UseVoteOptions = {}): UseVoteReturn {
@@ -43,7 +43,7 @@ export function useVote(options: UseVoteOptions = {}): UseVoteReturn {
   const [isPending, startTransition] = useTransition()
 
   const vote = useCallback(
-    async (candidateId: string, field: Field, resolution: VoteResolution) => {
+    async (candidateId: string, dynamicFieldId: string, resolution: VoteResolution) => {
       if (isPending) {
         return
       }
@@ -51,7 +51,7 @@ export function useVote(options: UseVoteOptions = {}): UseVoteReturn {
       startTransition(async () => {
         try {
           const action = resolution === 'YES' ? voteYes : voteNo
-          const response = await action({ candidateId, field })
+          const response = await action({ candidateId, dynamicFieldId })
 
           if (response?.data) {
             setError(null)

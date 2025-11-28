@@ -1,13 +1,17 @@
-import { fetchWorkItemsFromADO, transformADOWorkItem } from '../ado-client'
+import {
+  fetchWorkItemsFromADO,
+  extractFieldContentAsMarkdown,
+  extractWorkItemContext,
+} from '../ado-client'
 import { decrypt } from '../crypto/encryption'
 import {
-  findCandidateByAdoId,
+  findCandidateByAdoIdAndDynamicField,
   createCandidate,
   updateCandidate,
 } from '@/lib/db/queries/candidates'
-import type { Database } from '@/lib/db/database.types'
 import {
   getAdoConfiguration,
+  getReviewFieldsConfig,
   updateLastSync,
   markSetupComplete,
   isSetupComplete,
@@ -24,9 +28,11 @@ import {
   type MetadataFieldId,
   isMetadataFieldId,
 } from '../metadata'
-
-type Candidate = Database['public']['Tables']['candidates']['Row']
-type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
+import { serviceHealthService } from './service-health.service'
+import { classifyError } from '../resilience/error-classifier'
+import { getHttpStatus } from '../errors/http'
+import { disableWorkerWithReason } from '@/lib/db/queries/agent-configs'
+import type { ReviewFieldConfig } from '../review-fields'
 
 export interface SyncResult {
   success: boolean
@@ -37,6 +43,10 @@ export interface SyncResult {
   fetched?: number
   scope?: string
   runId?: string
+  /** True if the fetcher worker was disabled due to a permanent error */
+  workerDisabled?: boolean
+  /** True if the circuit breaker prevented the request */
+  circuitOpen?: boolean
 }
 
 const SYNC_SCOPE_DESCRIPTION = "User Story · states ≠ New/Closed/Removed"
@@ -46,9 +56,26 @@ export class SyncService {
     let runId: string | null = null
 
     try {
+      // Check circuit breaker state before proceeding
+      const healthCheck = await serviceHealthService.canExecute(workspaceId, 'azure_devops')
+      if (!healthCheck.allowed) {
+        return {
+          success: false,
+          error: healthCheck.reason || 'Service temporarily unavailable',
+          circuitOpen: true,
+          scope: SYNC_SCOPE_DESCRIPTION,
+        }
+      }
+
       const config = await getAdoConfiguration(workspaceId)
       if (!config || !config.id) {
-        return { success: false, error: 'Configuration not found' }
+        return { success: false, error: 'Azure DevOps not configured' }
+      }
+
+      // Get configured review fields - required for sync
+      const reviewFields = await getReviewFieldsConfig(workspaceId)
+      if (reviewFields.length === 0) {
+        return { success: false, error: 'No review fields configured' }
       }
 
       const patToken = decrypt(config.patToken)
@@ -56,12 +83,19 @@ export class SyncService {
       const run = await startSyncRun(workspaceId, SYNC_SCOPE_DESCRIPTION)
       runId = run.id
 
-      const workItems = await fetchWorkItemsFromADO({
-        organization: config.organization,
-        project: config.project,
-        team: config.team || undefined,
-        patToken,
-      })
+      // Fetch work items with configured review fields
+      const workItems = await fetchWorkItemsFromADO(
+        {
+          organization: config.organization,
+          project: config.project,
+          team: config.team || undefined,
+          patToken,
+        },
+        reviewFields
+      )
+
+      // Record successful API call
+      await serviceHealthService.recordSuccess(workspaceId, 'azure_devops')
 
       const metadataFields = resolveMetadataFields(config.metadata_fields ?? [])
 
@@ -69,57 +103,69 @@ export class SyncService {
       let updated = 0
       let skipped = 0
 
+      // Process each work item - create one candidate per configured field
       for (const workItem of workItems) {
-        try {
-          const transformed = transformADOWorkItem(workItem)
+        const context = extractWorkItemContext(workItem)
+        const filteredContext = pickMetadataContext(context, metadataFields)
+        const title = workItem.fields['System.Title'] || 'Untitled'
 
-          const filteredContext = pickMetadataContext(transformed.context, metadataFields)
+        for (const fieldConfig of reviewFields) {
+          try {
+            const fieldContent = extractFieldContentAsMarkdown(
+              workItem,
+              fieldConfig.adoReferenceName,
+              fieldConfig.type
+            )
 
-          const existing = await findCandidateByAdoId(
-            transformed.adoWorkItemId!,
-            workspaceId,
-          )
-
-          if (existing) {
-            const hasChanges =
-              existing.title !== transformed.title ||
-              existing.description !== transformed.description ||
-              existing.acceptance_criteria !== transformed.acceptanceCriteria
-
-            if (hasChanges) {
-              await updateCandidate(existing.id, {
-                title: transformed.title,
-                description: transformed.description,
-                acceptance_criteria: transformed.acceptanceCriteria,
-                context: filteredContext,
-                field: transformed.field,
-                status:
-                  existing.status === 'NEEDS_REVISION'
-                    ? 'PENDING'
-                    : existing.status,
-              }, workspaceId)
-              updated++
-            } else {
-              skipped++
+            // Skip empty fields
+            if (!fieldContent.trim()) {
+              continue
             }
-          } else {
-            const slug = `ado-${transformed.adoWorkItemId}-${transformed.field.toLowerCase()}`
 
-            await createCandidate({
-              slug,
-              title: transformed.title,
-              description: transformed.description,
-              acceptance_criteria: transformed.acceptanceCriteria,
-              field: transformed.field,
-              context: filteredContext,
-              ado_work_item_id: String(transformed.adoWorkItemId!),
-              status: 'PENDING',
-              kind: 'ADO_WORK_ITEM',
-            }, workspaceId)
-            imported++
+            const slug = `ado-${workItem.id}-${fieldConfig.id}`
+
+            const existing = await findCandidateByAdoIdAndDynamicField(
+              workItem.id,
+              fieldConfig.id,
+              workspaceId
+            )
+
+            if (existing) {
+              // Check if content has changed (use type assertion for dynamic field columns)
+              const existingFieldContent = (existing as any).field_content as string | undefined
+              const hasChanges = existingFieldContent !== fieldContent
+
+              if (hasChanges) {
+                await updateCandidate(existing.id, {
+                  title,
+                  field_content: fieldContent,
+                  field_label: fieldConfig.label,
+                  context: filteredContext,
+                  status: existing.status === 'NEEDS_REVISION' ? 'PENDING' : existing.status,
+                } as any, workspaceId)
+                updated++
+              } else {
+                skipped++
+              }
+            } else {
+              // Create new candidate for this field
+              await createCandidate({
+                slug,
+                title,
+                field: 'TITLE', // Required by DB schema, but we use dynamic_field_id
+                dynamic_field_id: fieldConfig.id,
+                field_content: fieldContent,
+                field_label: fieldConfig.label,
+                context: filteredContext,
+                ado_work_item_id: String(workItem.id),
+                status: 'PENDING',
+                kind: 'ADO_WORK_ITEM',
+              } as any, workspaceId)
+              imported++
+            }
+          } catch (error) {
+            console.error(`Failed to process field ${fieldConfig.id} for work item ${workItem.id}:`, error)
           }
-        } catch (error) {
-          console.error(`Failed to process work item ${workItem.id}:`, error)
         }
       }
 
@@ -135,7 +181,7 @@ export class SyncService {
           fetched: workItems.length,
           imported,
           updated,
-          skipped: 0
+          skipped,
         })
       }
 
@@ -152,6 +198,32 @@ export class SyncService {
       const message = error instanceof Error ? error.message : 'Sync failed unexpectedly'
       console.error('Sync error:', error)
 
+      // Classify the error and record it for circuit breaker tracking
+      const httpStatus = getHttpStatus(error)
+      const classified = classifyError(error, httpStatus)
+      const failureResult = await serviceHealthService.recordFailure(
+        workspaceId,
+        'azure_devops',
+        classified
+      )
+
+      // Auto-disable affected workers on permanent errors (401, 403, 404)
+      if (failureResult.workerDisabled && failureResult.disabledWorkers) {
+        for (const workerType of failureResult.disabledWorkers) {
+          try {
+            await disableWorkerWithReason(
+              workspaceId,
+              workerType,
+              failureResult.disableReason || classified.message,
+              'system'
+            )
+            console.log(`Auto-disabled ${workerType} worker for workspace ${workspaceId}: ${failureResult.disableReason}`)
+          } catch (disableError) {
+            console.error(`Failed to disable ${workerType} worker:`, disableError)
+          }
+        }
+      }
+
       if (runId) {
         try {
           await failSyncRun(runId, message)
@@ -162,9 +234,10 @@ export class SyncService {
 
       return {
         success: false,
-        error: message,
+        error: classified.message,
         runId: runId ?? undefined,
         scope: SYNC_SCOPE_DESCRIPTION,
+        workerDisabled: failureResult.workerDisabled,
       }
     }
   }

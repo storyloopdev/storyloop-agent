@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import { Database, Cloud, Bot } from 'lucide-react'
+import { Database, Cloud, Bot, FileText } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import {
@@ -20,6 +20,7 @@ import {
   checkDatabase,
   checkAdoConnection,
   checkOpenAIConnection,
+  checkReviewFieldsConfig,
 } from '../health-actions'
 
 type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'skipped'
@@ -182,6 +183,12 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
     result: openAIResult,
   } = useAction(checkOpenAIConnection)
 
+  const {
+    execute: executeReviewFieldsCheck,
+    status: reviewFieldsStatus,
+    result: reviewFieldsResult,
+  } = useAction(checkReviewFieldsConfig)
+
   // Track if initial checks have run (prevents re-running when execute functions change)
   const hasRunInitialChecks = useRef(false)
 
@@ -192,26 +199,31 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
     executeDbCheck()
     executeAdoCheck()
     executeOpenAICheck()
-  }, [executeDbCheck, executeAdoCheck, executeOpenAICheck])
+    executeReviewFieldsCheck()
+  }, [executeDbCheck, executeAdoCheck, executeOpenAICheck, executeReviewFieldsCheck])
 
   const dbState = getCheckState(dbStatus, dbResult)
   const adoState = getCheckState(adoStatus, adoResult)
   const openAIState = getCheckState(openAIStatus, openAIResult)
+  const reviewFieldsState = getCheckState(reviewFieldsStatus, reviewFieldsResult)
 
   // Compute overall status for summary
   const allComplete =
     dbStatus !== 'executing' &&
     adoStatus !== 'executing' &&
     openAIStatus !== 'executing' &&
+    reviewFieldsStatus !== 'executing' &&
     dbStatus !== 'idle' &&
     adoStatus !== 'idle' &&
-    openAIStatus !== 'idle'
+    openAIStatus !== 'idle' &&
+    reviewFieldsStatus !== 'idle'
 
   const hasErrors =
-    dbState === 'error' || adoState === 'error' || openAIState === 'error'
+    dbState === 'error' || adoState === 'error' || openAIState === 'error' || reviewFieldsState === 'error'
   const allPassed =
     dbState === 'success' &&
     adoState === 'success' &&
+    reviewFieldsState === 'success' &&
     (openAIState === 'success' || openAIState === 'skipped')
 
   return (
@@ -252,6 +264,15 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
           status={openAIStatus}
           result={openAIResult}
           onRetry={executeOpenAICheck}
+        />
+
+        <HealthCheckRow
+          icon={FileText}
+          label="Review Fields"
+          description="Field configuration"
+          status={reviewFieldsStatus}
+          result={reviewFieldsResult}
+          onRetry={executeReviewFieldsCheck}
         />
       </CardContent>
 

@@ -1,7 +1,7 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { agentManagementService } from '@/lib/services/agent-management.service'
-import { PageShell, Stack } from '@/components/layout'
+import { Stack } from '@/components/layout'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/button'
 import { ArrowLeft } from 'lucide-react'
@@ -18,7 +18,7 @@ export default async function AgentInstallPage() {
     throw new Error('No workspace selected')
   }
 
-  // Get agent dashboard data for version info
+  // Get agent dashboard data for version info and existing key
   const dashboard = await agentManagementService.getAgentDashboard(workspaceId)
 
   // Configuration for the setup flow
@@ -28,29 +28,32 @@ export default async function AgentInstallPage() {
     `https://github.com/r-wa/adno-agent/releases/download/v${version}/adno-agent-windows-x64.exe`
   const checksumUrl = `${downloadUrl}.sha256`
 
+  // Check if an API key already exists
+  const existingKeyPrefix = dashboard.agent?.key_prefix ?? null
+
   return (
-    <PageShell maxWidth="wide" padding="none">
-      <Stack gap={6}>
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/settings/agents">
-            <ArrowLeft />
-            Back to Dashboard
-          </Link>
-        </Button>
+    <Stack gap={6}>
+      <Button variant="ghost" size="sm" asChild className="self-start">
+        <Link href="/settings/agents">
+          <ArrowLeft />
+          Back to Dashboard
+        </Link>
+      </Button>
 
-        <PageHeader
-          level="page"
-          title="Agent Installation"
-          description="Install the workspace agent to enable background processing"
-        />
+      <PageHeader
+        level="page"
+        title="Agent Installation"
+        description="Install the workspace agent to enable background processing"
+      />
 
-        <SetupFlow
-          apiUrl={apiUrl}
-          version={version}
-          downloadUrl={downloadUrl}
-          checksumUrl={checksumUrl}
-        />
-      </Stack>
-    </PageShell>
+      <SetupFlow
+        apiUrl={apiUrl}
+        version={version}
+        downloadUrl={downloadUrl}
+        checksumUrl={checksumUrl}
+        workspaceId={workspaceId}
+        existingKeyPrefix={existingKeyPrefix}
+      />
+    </Stack>
   )
 }

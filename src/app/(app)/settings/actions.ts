@@ -7,11 +7,13 @@ import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
 import { syncService } from '@shared/services/sync.service'
-import { getAdoConfiguration } from '@/lib/db/queries/settings'
+import { getAdoConfiguration, updateReviewFieldsConfig } from '@/lib/db/queries/settings'
 import {
   SetupConnectionSchema,
   transformSetupConnectionInput,
 } from '@shared/validations/setup'
+import { searchAdoFields } from '@shared/ado/fields-api'
+import { MIN_SEARCH_CHARS, type ReviewFieldConfig } from '@shared/review-fields'
 
 type UserRole = 'USER' | 'ADMIN'
 
@@ -394,4 +396,62 @@ export const testOpenAIConnectionOnboarding = authActionWithWorkspace
     }
 
     return result
+  })
+
+// ========== REVIEW FIELDS CONFIGURATION ACTIONS ==========
+
+/**
+ * Searches Azure DevOps fields for review configuration
+ * Returns only text-compatible fields (string, html, plainText)
+ * Admin-only action
+ */
+export const searchAdoFieldsAction = adminAction
+  .schema(
+    z.object({
+      query: z.string().min(MIN_SEARCH_CHARS),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    const config = await getAdoConfiguration(ctx.workspaceId)
+
+    if (!config?.pat_token_encrypted) {
+      throw new Error('Azure DevOps not configured')
+    }
+
+    const results = await searchAdoFields(
+      {
+        organization: config.organization,
+        project: config.project,
+        patToken: decrypt(config.pat_token_encrypted),
+      },
+      data.query
+    )
+
+    return results
+  })
+
+/**
+ * Updates review field configuration for a workspace
+ * Admin-only action
+ */
+const ReviewFieldConfigSchema = z.object({
+  id: z.string().min(1),
+  adoReferenceName: z.string().min(1),
+  label: z.string().min(1),
+  type: z.enum(['string', 'html', 'plainText']),
+  priority: z.number().min(1).max(5),
+})
+
+export const updateReviewFieldsAction = adminAction
+  .schema(
+    z.object({
+      reviewFields: z.array(ReviewFieldConfigSchema).max(5),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    await updateReviewFieldsConfig(ctx.workspaceId, data.reviewFields)
+
+    return {
+      success: true,
+    }
   })

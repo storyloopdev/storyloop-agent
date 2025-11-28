@@ -7,6 +7,66 @@
  */
 
 /**
+ * HTTP error that preserves status code for classification
+ *
+ * Use this when making HTTP requests so error handlers can determine
+ * if errors are permanent (401/403/404) or transient (429/5xx).
+ *
+ * @example
+ * ```ts
+ * const response = await fetch(url)
+ * if (!response.ok) {
+ *   throw new HttpError(response.status, 'Failed to fetch data', response.headers)
+ * }
+ * ```
+ */
+export class HttpError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly headers?: Headers,
+  ) {
+    super(message)
+    this.name = 'HttpError'
+  }
+
+  /**
+   * Creates an HttpError from a failed fetch response
+   */
+  static async fromResponse(response: Response, context?: string): Promise<HttpError> {
+    const message = context
+      ? `${context}: ${response.statusText}`
+      : response.statusText || `HTTP ${response.status}`
+    return new HttpError(response.status, message, response.headers)
+  }
+}
+
+/**
+ * Type guard to check if an error is an HttpError
+ */
+export function isHttpError(error: unknown): error is HttpError {
+  return error instanceof HttpError
+}
+
+/**
+ * Extracts HTTP status from various error types
+ * Returns undefined if status cannot be determined
+ */
+export function getHttpStatus(error: unknown): number | undefined {
+  if (error instanceof HttpError) {
+    return error.status
+  }
+  // Handle errors with status property (e.g., from some fetch wrappers)
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status: unknown }).status
+    if (typeof status === 'number') {
+      return status
+    }
+  }
+  return undefined
+}
+
+/**
  * HTTP status code categories
  */
 export type HttpErrorCategory =

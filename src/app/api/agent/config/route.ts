@@ -3,7 +3,7 @@ import { problem } from '@/lib/api/problem'
 import { requireAgentAuth } from '@/lib/auth/agent-guards'
 import { getAgentConfigForApi } from '@/lib/db/queries/agent-configs'
 import { getRecommendedVersion, shouldAgentUpdate } from '@/lib/db/queries/agent-versions'
-import type { GetAgentConfigResponse } from '@/lib/db/types/agent.types'
+import { serviceHealthService } from '@shared/services/service-health.service'
 
 /**
  * GET /api/agent/config
@@ -14,11 +14,12 @@ export async function GET(request: NextRequest) {
     const { auth, error } = await requireAgentAuth(request)
     if (error) return error
 
-    // Get configuration for the workspace
-    const config = await getAgentConfigForApi(auth.workspace_id)
-
-    // Get recommended version info
-    const recommendedVersion = await getRecommendedVersion()
+    // Get configuration and service health for the workspace in parallel
+    const [config, serviceHealth, recommendedVersion] = await Promise.all([
+      getAgentConfigForApi(auth.workspace_id),
+      serviceHealthService.getWorkspaceHealth(auth.workspace_id),
+      getRecommendedVersion(),
+    ])
     const versionInfo = recommendedVersion
       ? {
           recommended_version: recommendedVersion.version,
@@ -54,13 +55,15 @@ export async function GET(request: NextRequest) {
         },
         version: 'v1',
         version_info: versionInfo,
+        service_health: serviceHealth,
       })
     }
 
-    // Return config with version info
+    // Return config with version info and service health
     return NextResponse.json({
       ...config,
       version_info: versionInfo,
+      service_health: serviceHealth,
     })
   } catch (error) {
     console.error('Agent config error:', error)

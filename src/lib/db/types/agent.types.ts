@@ -149,7 +149,11 @@ export interface AgentTask {
 }
 
 // Agent status for workspace display
-export type AgentStatus = 'not_installed' | 'online' | 'offline'
+// - not_configured: No API key exists for this workspace
+// - awaiting_connection: API key exists but agent hasn't sent first heartbeat yet
+// - online: Agent connected and heartbeat received within last 5 minutes
+// - offline: Agent was connected but heartbeat is stale (>5 minutes)
+export type AgentStatus = 'not_configured' | 'awaiting_connection' | 'online' | 'offline'
 
 // Extended workspace type with agent fields
 export interface WorkspaceWithAgent {
@@ -164,28 +168,45 @@ export interface WorkspaceWithAgent {
 
 // Worker Settings Types - per-worker configuration
 
-export interface FetcherWorkerSettings {
+/**
+ * Who disabled a worker
+ * - admin: User manually disabled via UI
+ * - system: Auto-disabled due to service error (401, 403, 404)
+ */
+export type DisabledBy = 'admin' | 'system'
+
+/**
+ * Base fields shared by all worker settings
+ * Includes optional disabled reason tracking for transparency
+ */
+export interface BaseWorkerSettings {
   enabled: boolean
+  /** Why the worker was disabled (user-friendly message) */
+  disabled_reason?: string
+  /** When the worker was disabled (ISO timestamp) */
+  disabled_at?: string
+  /** Who disabled the worker */
+  disabled_by?: DisabledBy
+}
+
+export interface FetcherWorkerSettings extends BaseWorkerSettings {
   schedule_interval_ms: number  // How often fetcher creates sync tasks (1h/8h/24h)
 }
 
-export interface SuggestionWorkerSettings {
-  enabled: boolean
+export interface SuggestionWorkerSettings extends BaseWorkerSettings {
   active_rules: SuggestionRuleId[]
 }
 
-export interface ApplyWorkerSettings {
-  enabled: boolean
+export interface ApplyWorkerSettings extends BaseWorkerSettings {
+  // No additional fields
 }
 
-export interface LoggerWorkerSettings {
-  enabled: boolean
+export interface LoggerWorkerSettings extends BaseWorkerSettings {
   log_level: 'debug' | 'info' | 'warn' | 'error'
   schedule_interval_ms: number  // How often logger sends logs to backend (10s/30s/60s)
 }
 
-export interface MaintainWorkerSettings {
-  enabled: boolean
+export interface MaintainWorkerSettings extends BaseWorkerSettings {
   retention_days: number
   schedule_interval_ms: number  // How often maintain runs cleanup (1h/6h/24h)
 }

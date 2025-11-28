@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
+import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
 
 export type HealthCheckResult = {
   success: boolean
@@ -173,6 +174,35 @@ export const checkOpenAIConnection = authActionWithWorkspace.action(
       return {
         success: false,
         message: formatNetworkError(error, 'Azure OpenAI connection'),
+      }
+    }
+  }
+)
+
+/**
+ * Checks if review fields are configured
+ * Returns error if no fields are configured (blocking requirement)
+ */
+export const checkReviewFieldsConfig = authActionWithWorkspace.action(
+  async ({ ctx }): Promise<HealthCheckResult> => {
+    try {
+      const reviewFields = await getReviewFieldsConfig(ctx.workspaceId)
+
+      if (reviewFields.length === 0) {
+        return {
+          success: false,
+          message: 'No review fields configured. Configure fields in Azure DevOps settings.',
+        }
+      }
+
+      return {
+        success: true,
+        message: `${reviewFields.length} review field${reviewFields.length > 1 ? 's' : ''} configured`,
+      }
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to check review fields configuration',
       }
     }
   }

@@ -40,7 +40,9 @@ export const voteYes = authActionWithWorkspace
       throw new Error('Candidate not found')
     }
 
-    if (candidate.field !== payload.field) {
+    // Access dynamic_field_id using type assertion since generated types may not include it yet
+    const candidateDynamicFieldId = (candidate as any).dynamic_field_id as string | undefined
+    if (candidateDynamicFieldId !== payload.dynamicFieldId) {
       throw new Error('Field mismatch for candidate')
     }
 
@@ -70,7 +72,7 @@ export const voteYes = authActionWithWorkspace
       pointValue: suggestionVotePoints,
       eventType: 'SUGGESTION_VOTE',
       sourceCandidateId: payload.candidateId,
-      metadata: { field: candidate.field, resolution: 'YES' },
+      metadata: { dynamicFieldId: candidateDynamicFieldId, resolution: 'YES' },
     }, ctx.workspaceId)
 
     // Handle different candidate types
@@ -115,7 +117,9 @@ export const voteNo = authActionWithWorkspace
       throw new Error('Candidate not found')
     }
 
-    if (candidate.field !== payload.field) {
+    // Access dynamic_field_id using type assertion since generated types may not include it yet
+    const candidateDynamicFieldId = (candidate as any).dynamic_field_id as string | undefined
+    if (candidateDynamicFieldId !== payload.dynamicFieldId) {
       throw new Error('Field mismatch for candidate')
     }
 
@@ -150,7 +154,7 @@ export const voteNo = authActionWithWorkspace
       pointValue: suggestionVotePoints,
       eventType: 'SUGGESTION_VOTE',
       sourceCandidateId: payload.candidateId,
-      metadata: { field: candidate.field, resolution: 'NO' },
+      metadata: { dynamicFieldId: candidateDynamicFieldId, resolution: 'NO' },
     }, ctx.workspaceId)
 
     if (suggestionReport) {

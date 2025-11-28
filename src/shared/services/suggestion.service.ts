@@ -5,8 +5,9 @@ import { z } from 'zod'
 import { sharedEnv } from '@shared/env'
 import { decrypt } from '../crypto/encryption'
 import { parseAzureOpenAIError } from '../errors'
+import { HttpError } from '../errors/http'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
-import { getAgentConfig } from '@/lib/db/queries/agent-configs'
+import { getAgentConfig, disableWorkerWithReason } from '@/lib/db/queries/agent-configs'
 import { findCandidateById } from '@/lib/db/queries/candidates'
 import type { WorkerSettings } from '@/lib/db/types/agent.types'
 import { fetchWorkItemById } from '../ado/fetch-by-id'
@@ -23,6 +24,8 @@ import {
 } from '../suggestion/prompt'
 import type { SuggestionReport } from '../types'
 import type { ADOConfig } from '../ado-client'
+import { serviceHealthService } from './service-health.service'
+import { classifyError } from '../resilience/error-classifier'
 
 const DEFAULT_API_VERSION = sharedEnv.azureOpenAiApiVersion
 const DEFAULT_TIMEOUT_MS = 30000
@@ -61,6 +64,8 @@ export type SuggestionEvaluationOutcome =
   | { status: 'disabled'; reason: string }
   | { status: 'skipped'; hash: string; report: SuggestionReport | null }
   | { status: 'scored'; hash: string; report: SuggestionReport; raw: unknown; completedAt: Date }
+  | { status: 'circuit_open'; reason: string }
+  | { status: 'error'; error: string; workerDisabled?: boolean }
 
 function clampScore(value: number): number {
   if (Number.isNaN(value)) return 0
@@ -249,7 +254,16 @@ export class SuggestionService {
       }
     }
 
-    // Step 5: Score using Azure OpenAI
+    // Step 5: Check circuit breaker before Azure OpenAI call
+    const healthCheck = await serviceHealthService.canExecute(workspaceId, 'azure_openai')
+    if (!healthCheck.allowed) {
+      return {
+        status: 'circuit_open',
+        reason: healthCheck.reason || 'Azure OpenAI service temporarily unavailable',
+      }
+    }
+
+    // Step 6: Score using Azure OpenAI
     const messages = [
       {
         role: 'system',
@@ -295,7 +309,8 @@ export class SuggestionService {
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => '')
-        throw new Error(parseAzureOpenAIError(response.status, errorText, suggestionConfig.deployment))
+        const userFriendlyMessage = parseAzureOpenAIError(response.status, errorText, suggestionConfig.deployment)
+        throw new HttpError(response.status, userFriendlyMessage, response.headers)
       }
 
       const completion = await response.json()
@@ -309,6 +324,9 @@ export class SuggestionService {
       const validated = SuggestionResponseValidator.parse(parsed)
       const report = normalizeSuggestionReport(validated)
 
+      // Record successful API call
+      await serviceHealthService.recordSuccess(workspaceId, 'azure_openai')
+
       return {
         status: 'scored',
         hash,
@@ -317,12 +335,65 @@ export class SuggestionService {
         completedAt: new Date(),
       }
     } catch (error) {
+      // Handle abort/timeout errors
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Suggestion scoring request timed out. Please try again.')
+        const classified = classifyError(error)
+        const failureResult = await serviceHealthService.recordFailure(workspaceId, 'azure_openai', classified)
+
+        // Auto-disable affected workers on permanent errors
+        if (failureResult.workerDisabled && failureResult.disabledWorkers) {
+          await this.disableAffectedWorkers(workspaceId, failureResult)
+        }
+
+        return {
+          status: 'error',
+          error: 'Suggestion scoring request timed out. Please try again.',
+          workerDisabled: failureResult.workerDisabled,
+        }
       }
-      throw error
+
+      // Classify the error and record it for circuit breaker tracking
+      const httpStatus = error instanceof HttpError ? error.status : undefined
+      const headers = error instanceof HttpError ? error.headers : undefined
+      const classified = classifyError(error, httpStatus, headers)
+      const failureResult = await serviceHealthService.recordFailure(workspaceId, 'azure_openai', classified)
+
+      // Auto-disable affected workers on permanent errors (401, 403, 404)
+      if (failureResult.workerDisabled && failureResult.disabledWorkers) {
+        await this.disableAffectedWorkers(workspaceId, failureResult)
+      }
+
+      return {
+        status: 'error',
+        error: classified.message,
+        workerDisabled: failureResult.workerDisabled,
+      }
     } finally {
       clearTimeout(timeout)
+    }
+  }
+
+  /**
+   * Helper to disable workers affected by a permanent error
+   */
+  private async disableAffectedWorkers(
+    workspaceId: string,
+    failureResult: { disabledWorkers?: string[]; disableReason?: string }
+  ): Promise<void> {
+    if (!failureResult.disabledWorkers) return
+
+    for (const workerType of failureResult.disabledWorkers) {
+      try {
+        await disableWorkerWithReason(
+          workspaceId,
+          workerType as 'fetcher' | 'suggestion' | 'apply' | 'logger' | 'maintain',
+          failureResult.disableReason || 'Service error',
+          'system'
+        )
+        console.log(`Auto-disabled ${workerType} worker for workspace ${workspaceId}: ${failureResult.disableReason}`)
+      } catch (disableError) {
+        console.error(`Failed to disable ${workerType} worker:`, disableError)
+      }
     }
   }
 }

@@ -3,12 +3,14 @@
 import { useMemo, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
+import type { ReviewFieldConfig } from '@shared/review-fields'
 
 import { FormSection } from '@/components/form-section'
 import { FieldBlock } from '@/components/field-block'
 import { FormError } from '@/components/form-error'
 import { InfoBox } from '@/components/info-box'
 import { RevealableInput } from '@/components/revealable-input'
+import { ReviewFieldsConfig } from '@/components/review-fields-config'
 import { ToggleTile } from '@/components/toggle-tile'
 import { Button } from '@/components/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
@@ -21,10 +23,11 @@ import {
   isMetadataFieldId,
 } from '@shared/metadata'
 
-import { updateConnection, testConnection } from '../actions'
+import { updateConnection, testConnection, updateReviewFieldsAction } from '../actions'
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
+  initialReviewFields: ReviewFieldConfig[]
 }
 
 function arraysEqual(a: MetadataFieldId[], b: MetadataFieldId[]): boolean {
@@ -34,7 +37,19 @@ function arraysEqual(a: MetadataFieldId[], b: MetadataFieldId[]): boolean {
   return aSorted.every((value, index) => value === bSorted[index])
 }
 
-export default function ADOConfigTab({ config }: ADOConfigTabProps) {
+function reviewFieldsEqual(a: ReviewFieldConfig[], b: ReviewFieldConfig[]): boolean {
+  if (a.length !== b.length) return false
+  return a.every((field, index) => {
+    const other = b[index]
+    return (
+      field.id === other?.id &&
+      field.adoReferenceName === other?.adoReferenceName &&
+      field.priority === other?.priority
+    )
+  })
+}
+
+export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigTabProps) {
   const initialMetadata = useMemo<MetadataFieldId[]>(() => {
     const configured = config?.metadata_fields?.filter(isMetadataFieldId)
     if (configured && configured.length > 0) {
@@ -47,8 +62,10 @@ export default function ADOConfigTab({ config }: ADOConfigTabProps) {
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
   const [metadataFields, setMetadataFields] = useState<MetadataFieldId[]>(initialMetadata)
+  const [reviewFields, setReviewFields] = useState<ReviewFieldConfig[]>(initialReviewFields)
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
   const [metadataError, setMetadataError] = useState<string | null>(null)
+  const [reviewFieldsError, setReviewFieldsError] = useState<string | null>(null)
 
   const organizationChanged = config ? organization !== config.organization : organization.length > 0
   const projectChanged = config ? project !== config.project : project.length > 0
@@ -80,6 +97,15 @@ export default function ADOConfigTab({ config }: ADOConfigTabProps) {
     },
   })
 
+  const { execute: executeUpdateReviewFields, status: reviewFieldsStatus } = useAction(updateReviewFieldsAction, {
+    onSuccess: () => {
+      setReviewFieldsError(null)
+    },
+    onError: ({ error }) => {
+      setReviewFieldsError(error.serverError || 'Failed to update review fields.')
+    },
+  })
+
   const toggleMetadataField = (id: MetadataFieldId) => {
     setMetadataFields((current) =>
       current.includes(id) ? current.filter((field) => field !== id) : [...current, id],
@@ -95,8 +121,9 @@ export default function ADOConfigTab({ config }: ADOConfigTabProps) {
     })
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setMetadataError(null)
+    setReviewFieldsError(null)
 
     if (metadataFields.length === 0) {
       setMetadataError('Select at least one metadata field to display.')
@@ -113,22 +140,30 @@ export default function ADOConfigTab({ config }: ADOConfigTabProps) {
       return
     }
 
+    // Save connection settings
     execute({
       organization,
       project,
       patToken: patToken || undefined,
       metadataFields,
     })
+
+    // Save review fields if they changed
+    const reviewFieldsChanged = !reviewFieldsEqual(reviewFields, initialReviewFields)
+    if (reviewFieldsChanged) {
+      executeUpdateReviewFields({ reviewFields })
+    }
   }
 
-  const isLoading = status === 'executing'
+  const isLoading = status === 'executing' || reviewFieldsStatus === 'executing'
   const isTesting = testStatus === 'executing'
 
   const hasChanges =
     organization !== (config?.organization || '') ||
     project !== (config?.project || '') ||
     patToken !== '' ||
-    !arraysEqual(metadataFields, initialMetadata)
+    !arraysEqual(metadataFields, initialMetadata) ||
+    !reviewFieldsEqual(reviewFields, initialReviewFields)
 
   return (
     <Stack gap={8}>
@@ -240,6 +275,14 @@ export default function ADOConfigTab({ config }: ADOConfigTabProps) {
           </Stack>
         </CardContent>
       </Card>
+
+      <ReviewFieldsConfig
+        selectedFields={reviewFields}
+        onFieldsChange={setReviewFields}
+        isAdoConnected={!!config}
+        disabled={isLoading}
+        error={reviewFieldsError}
+      />
     </Stack>
   )
 }

@@ -10,7 +10,12 @@ interface StatusHeaderProps {
   downloadUrl?: string | null
 }
 
-const statusConfig = {
+const statusConfig: Record<AgentStatus, {
+  bg: string
+  text: string
+  dotColor: string
+  label: string
+}> = {
   online: {
     bg: 'bg-card',
     text: 'text-card-foreground',
@@ -23,11 +28,17 @@ const statusConfig = {
     dotColor: 'bg-destructive',
     label: 'Agent offline',
   },
-  not_installed: {
+  not_configured: {
     bg: 'bg-card',
     text: 'text-muted-foreground',
     dotColor: 'bg-muted-foreground',
     label: 'No agent',
+  },
+  awaiting_connection: {
+    bg: 'bg-card',
+    text: 'text-amber-600',
+    dotColor: 'bg-amber-500',
+    label: 'Awaiting connection',
   },
 }
 

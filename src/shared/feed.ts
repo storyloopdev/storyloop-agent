@@ -1,76 +1,35 @@
-﻿import type { Database } from '@/lib/db/database.types'
-import { findCandidateById, getNextPendingCandidate } from '@/lib/db/queries/candidates'
-import { computeContentHash } from '@shared/services/suggestion.service'
-import { fetchWorkItemById } from '@shared/ado/fetch-by-id'
-import { getAdoConfiguration } from '@/lib/db/queries/settings'
-import { decrypt } from '@shared/crypto/encryption'
+import type { Database } from '@/lib/db/database.types'
+import {
+  findCandidateById,
+  getNextPendingCandidateWithFieldFilter,
+} from '@/lib/db/queries/candidates'
+import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
+import { getConfiguredFieldIds } from '@shared/review-fields'
 import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@shared/types'
-import type { ADOConfig } from '@shared/ado-client'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
-type Field = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 /**
- * Maps a database Candidate to a ReviewCandidate with the active field value
- * For ADO work items, fetches fresh data from Azure DevOps on-demand
- * For AI suggestions, uses stored data
+ * Maps a database Candidate to a ReviewCandidate
+ * Uses the dynamic field content stored during sync
  */
-export async function mapCandidateToReview(candidate: Candidate, workspaceId: string): Promise<ReviewCandidate> {
-  let title: string
-  let description: string
-  let acceptanceCriteria: string
-  let context: CandidateContext | undefined
-
-  // Fetch data based on candidate kind
-  if (candidate.kind === 'ADO_WORK_ITEM' && candidate.ado_work_item_id) {
-    // Fetch from Azure DevOps on-demand
-    const adoConfig = await getAdoConfiguration(workspaceId)
-    if (!adoConfig) {
-      throw new Error('Azure DevOps configuration not found')
-    }
-
-    const adoData = await fetchWorkItemById(
-      {
-        organization: adoConfig.organization,
-        project: adoConfig.project,
-        patToken: decrypt(adoConfig.pat_token_encrypted!),
-      } as ADOConfig,
-      candidate.ado_work_item_id,
-    )
-
-    title = adoData.title
-    description = adoData.description
-    acceptanceCriteria = adoData.acceptanceCriteria
-
-    // Merge ADO metadata with stored context
-    context = {
-      ...(candidate.context as CandidateContext | undefined),
-      ...adoData.metadata,
-    }
-  } else {
-    // For AI suggestions, use stored data
-    title = candidate.title || ''
-    description = candidate.description || ''
-    acceptanceCriteria = candidate.acceptance_criteria || ''
-    context = candidate.context as CandidateContext | undefined
-  }
-
-  const field = candidate.field as Field
-  const suggestionContentHash = computeContentHash(
-    title,
-    description,
-    acceptanceCriteria,
-  )
+export function mapCandidateToReview(candidate: Candidate): ReviewCandidate {
+  const context = candidate.context as CandidateContext | undefined
   const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
+
+  // For dynamic fields, use field_content as the active value
+  const fieldContent = (candidate as any).field_content || ''
+  const fieldLabel = (candidate as any).field_label || ''
+  const dynamicFieldId = (candidate as any).dynamic_field_id || ''
+
+  // Compute content hash from the field content
+  const suggestionContentHash = computeSimpleHash(fieldContent)
   const suggestionReady = Boolean(suggestionReport) && candidate.suggestion_hash === suggestionContentHash
 
   return {
     id: candidate.id,
     slug: candidate.slug,
-    field,
-    title,
-    description,
-    acceptanceCriteria,
+    title: candidate.title,
     context,
     suggestionScore: candidate.suggestion_score ?? undefined,
     suggestionHash: candidate.suggestion_hash ?? undefined,
@@ -79,31 +38,52 @@ export async function mapCandidateToReview(candidate: Candidate, workspaceId: st
     kind: candidate.kind,
     sourceCandidateId: candidate.source_candidate_id ?? undefined,
     approvalCount: candidate.approval_count ?? undefined,
-    activeFieldValue:
-      field === 'TITLE'
-        ? title
-        : field === 'ACCEPTANCE_CRITERIA'
-          ? acceptanceCriteria
-          : description,
+    adoWorkItemId: candidate.ado_work_item_id ?? undefined,
+    adoChangedDate: candidate.ado_changed_date ?? undefined,
+    adoCreatedDate: candidate.ado_created_date ?? undefined,
+    // Dynamic field properties
+    dynamicFieldId,
+    fieldContent,
+    fieldLabel,
+    activeFieldValue: fieldContent,
     suggestionContentHash,
     suggestionReady,
   }
 }
 
 /**
- * Gets the next pending candidate for review (workspace-scoped).
- * Prioritizes candidates from Azure DevOps (with adoWorkItemId).
- * Fetches ADO data on-demand for fresh content.
+ * Simple hash function for content comparison
+ */
+function computeSimpleHash(content: string): string {
+  let hash = 0
+  for (let i = 0; i < content.length; i++) {
+    const char = content.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash // Convert to 32bit integer
+  }
+  return hash.toString(16)
+}
+
+/**
+ * Gets the next pending candidate for review (workspace-scoped)
+ * Only returns candidates for currently enabled review fields
  */
 export async function getNextCandidate(workspaceId: string): Promise<ReviewCandidate | null> {
   try {
-    const candidate = await getNextPendingCandidate(workspaceId)
+    // Get configured review fields
+    const reviewFields = await getReviewFieldsConfig(workspaceId)
+    if (reviewFields.length === 0) {
+      return null
+    }
+
+    const enabledFieldIds = getConfiguredFieldIds(reviewFields)
+    const candidate = await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
 
     if (!candidate) {
       return null
     }
 
-    return await mapCandidateToReview(candidate, workspaceId)
+    return mapCandidateToReview(candidate)
   } catch (error) {
     console.error('Failed to load next candidate', error)
     throw error
@@ -112,15 +92,13 @@ export async function getNextCandidate(workspaceId: string): Promise<ReviewCandi
 
 /**
  * Gets a specific candidate by ID (workspace-scoped)
- * Fetches ADO data on-demand for fresh content.
  */
 export async function getCandidateById(id: string, workspaceId: string): Promise<ReviewCandidate | null> {
   try {
     const candidate = await findCandidateById(id, workspaceId)
-    return candidate ? await mapCandidateToReview(candidate, workspaceId) : null
+    return candidate ? mapCandidateToReview(candidate) : null
   } catch (error) {
     console.error('Failed to load candidate by id', error)
     throw error
   }
 }
-

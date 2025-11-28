@@ -1,7 +1,5 @@
 import type { MetadataFieldId } from './metadata'
 
-export type Field = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
-
 export type VoteResolution = 'YES' | 'NO'
 
 export type CandidateKind = 'ADO_WORK_ITEM' | 'AI_SUGGESTION' | 'APPROVED_SUGGESTION'
@@ -29,11 +27,7 @@ export interface SuggestionReport {
 export interface Candidate {
   id: string
   slug: string
-  field: Field
-  // Text fields are optional for ADO_WORK_ITEM (fetched on-demand), required for AI_SUGGESTION
   title: string | null
-  description: string | null
-  acceptanceCriteria: string | null
   context?: CandidateContext
   suggestionScore?: number
   suggestionHash?: string | null
@@ -46,9 +40,14 @@ export interface Candidate {
   adoWorkItemId?: string | null
   adoChangedDate?: string | null
   adoCreatedDate?: string | null
+  // Dynamic field system
+  dynamicFieldId: string
+  fieldContent: string
+  fieldLabel: string
 }
 
 export interface ReviewCandidate extends Candidate {
+  /** Content of the field being reviewed */
   activeFieldValue: string
   suggestionContentHash: string
   suggestionReady: boolean
@@ -56,7 +55,7 @@ export interface ReviewCandidate extends Candidate {
 
 export interface VotePayload {
   candidateId: string
-  field: Field
+  dynamicFieldId: string
   resolution: VoteResolution
 }
 

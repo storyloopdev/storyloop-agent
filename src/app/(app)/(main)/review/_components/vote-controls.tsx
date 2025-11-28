@@ -17,7 +17,7 @@ export default function VoteControls({
   errorMessage,
   onVote,
 }: VoteControlsProps) {
-  const fieldLabel = candidate.field.toLowerCase().replace(/_/g, ' ')
+  const fieldLabel = (candidate.fieldLabel || 'field').toLowerCase()
   const disabled = isPending
 
   return (

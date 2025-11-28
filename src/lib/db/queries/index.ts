@@ -21,9 +21,6 @@ export * from './point-events'
 // Settings
 export * from './settings'
 
-// Agents
-export * from './agents'
-
 // Background Jobs
 export * from './background-jobs'
 

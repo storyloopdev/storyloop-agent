@@ -217,6 +217,8 @@ export const CustomIcon: Story = {
 
 /**
  * All header variants side by side for comparison.
+ * Note: Uses plain elements instead of DialogTitle/DialogDescription
+ * since those require Dialog context.
  */
 export const AllVariants: Story = {
   parameters: {
@@ -226,32 +228,32 @@ export const AllVariants: Story = {
     <Stack gap={6}>
       <div className="border rounded-lg p-6">
         <DialogHeader>
-          <DialogTitle>Default (no variant)</DialogTitle>
-          <DialogDescription>Standard dialog header without icon.</DialogDescription>
+          <h2 className="text-lg font-semibold leading-none tracking-tight">Default (no variant)</h2>
+          <p className="text-sm text-neutral-500">Standard dialog header without icon.</p>
         </DialogHeader>
       </div>
       <div className="border rounded-lg p-6">
         <DialogHeader variant="success">
-          <DialogTitle>Success variant</DialogTitle>
-          <DialogDescription>Green icon for completion states.</DialogDescription>
+          <h2 className="text-lg font-semibold leading-none tracking-tight">Success variant</h2>
+          <p className="text-sm text-neutral-500">Green icon for completion states.</p>
         </DialogHeader>
       </div>
       <div className="border rounded-lg p-6">
         <DialogHeader variant="warning">
-          <DialogTitle>Warning variant</DialogTitle>
-          <DialogDescription>Amber icon for caution messages.</DialogDescription>
+          <h2 className="text-lg font-semibold leading-none tracking-tight">Warning variant</h2>
+          <p className="text-sm text-neutral-500">Amber icon for caution messages.</p>
         </DialogHeader>
       </div>
       <div className="border rounded-lg p-6">
         <DialogHeader variant="error">
-          <DialogTitle>Error variant</DialogTitle>
-          <DialogDescription>Red icon for destructive actions.</DialogDescription>
+          <h2 className="text-lg font-semibold leading-none tracking-tight">Error variant</h2>
+          <p className="text-sm text-neutral-500">Red icon for destructive actions.</p>
         </DialogHeader>
       </div>
       <div className="border rounded-lg p-6">
         <DialogHeader variant="info">
-          <DialogTitle>Info variant</DialogTitle>
-          <DialogDescription>Blue icon for informational content.</DialogDescription>
+          <h2 className="text-lg font-semibold leading-none tracking-tight">Info variant</h2>
+          <p className="text-sm text-neutral-500">Blue icon for informational content.</p>
         </DialogHeader>
       </div>
     </Stack>

@@ -1,18 +1,12 @@
-﻿import type { Field } from '@shared/types'
 import { cn } from '@shared/utils'
 
 interface FieldPillProps {
-  field: Field
+  /** Dynamic field label from configuration */
+  label: string
   className?: string
 }
 
-const FIELD_LABELS: Record<Field, string> = {
-  TITLE: 'Title',
-  DESCRIPTION: 'Description',
-  ACCEPTANCE_CRITERIA: 'Acceptance Criteria',
-}
-
-export default function FieldPill({ field, className }: FieldPillProps) {
+export default function FieldPill({ label, className }: FieldPillProps) {
   return (
     <span
       className={cn(
@@ -20,7 +14,7 @@ export default function FieldPill({ field, className }: FieldPillProps) {
         className,
       )}
     >
-      {FIELD_LABELS[field]}
+      {label}
     </span>
   )
 }

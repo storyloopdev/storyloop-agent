@@ -5,9 +5,6 @@ import { Separator } from '@/components/separator'
 import { formatContextKey } from '@shared/format'
 import { getMetadataField, getMetadataValue, resolveMetadataFieldId, type MetadataFieldId } from '@shared/metadata'
 import type { ReviewCandidate } from '@shared/types'
-import ReactMarkdown, { type Options } from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import { compactMarkdownComponents } from '@/components/markdown-components'
 
 interface ContextPanelProps {
   candidate: ReviewCandidate | null
@@ -56,32 +53,8 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
       </CardHeader>
       <CardContent className="space-y-6 text-sm text-neutral-600 dark:text-neutral-300">
         <section className="space-y-2">
-          <FieldPill field="TITLE" />
+          <FieldPill label="Title" />
           <p className="break-words font-medium text-neutral-800 dark:text-neutral-100">{candidate.title}</p>
-        </section>
-
-        <Separator />
-
-        <section className="space-y-2">
-          <FieldPill field="DESCRIPTION" className="text-[10px]" />
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
-            components={compactMarkdownComponents}
-          >
-            {candidate.description}
-          </ReactMarkdown>
-        </section>
-
-        <Separator />
-
-        <section className="space-y-2">
-          <FieldPill field="ACCEPTANCE_CRITERIA" className="text-[10px]" />
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
-            components={compactMarkdownComponents}
-          >
-            {candidate.acceptanceCriteria}
-          </ReactMarkdown>
         </section>
 
         {hasMetadata && (
