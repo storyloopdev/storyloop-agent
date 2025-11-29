@@ -64,3 +64,31 @@ export function formatFullDate(dateString: string): string {
     minute: '2-digit',
   })
 }
+
+/**
+ * Format a past date as compact relative time for log viewers
+ * Examples: "2m", "8h", "3d", "2w"
+ * Designed for dense, scannable log displays
+ */
+export function formatCompactTime(dateString: string): string {
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+
+  // Handle future dates (shouldn't happen for logs)
+  if (diffMs < 0) return 'now'
+
+  const seconds = Math.floor(diffMs / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  const days = Math.floor(hours / 24)
+  const weeks = Math.floor(days / 7)
+
+  if (seconds < 60) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  if (hours < 24) return `${hours}h`
+  if (days < 7) return `${days}d`
+  if (weeks < 52) return `${weeks}w`
+
+  return `${Math.floor(days / 365)}y`
+}

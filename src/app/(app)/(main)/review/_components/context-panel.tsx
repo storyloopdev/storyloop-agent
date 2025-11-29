@@ -2,13 +2,12 @@ import FieldPill from './field-pill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 import { Badge } from '@/components/badge'
 import { Separator } from '@/components/separator'
-import { formatContextKey } from '@shared/format'
-import { getMetadataField, getMetadataValue, resolveMetadataFieldId, type MetadataFieldId } from '@shared/metadata'
+import type { MetadataFieldConfig } from '@shared/metadata-fields'
 import type { ReviewCandidate } from '@shared/types'
 
 interface ContextPanelProps {
   candidate: ReviewCandidate | null
-  metadataFields?: MetadataFieldId[]
+  metadataFields?: MetadataFieldConfig[]
 }
 
 export default function ContextPanel({ candidate, metadataFields }: ContextPanelProps) {
@@ -20,19 +19,18 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
     )
   }
 
-  const metadataFieldOrder =
-    metadataFields && metadataFields.length > 0 ? metadataFields : null
-  const metadataEntries = metadataFieldOrder
-    ? metadataFieldOrder.map((fieldId) => ({
-        key: fieldId,
-        value: getMetadataValue(candidate.context as Record<string, unknown> | null, fieldId),
-      }))
-    : Object.entries(candidate.context ?? {}).map(([key, value]) => ({
-        key,
-        value,
-      }))
+  const context = candidate.context as Record<string, unknown> | null
 
-  const hasMetadata = metadataFieldOrder ? metadataFieldOrder.length > 0 : metadataEntries.length > 0
+  // Use configured metadata fields if available, otherwise show nothing
+  const metadataEntries = metadataFields && metadataFields.length > 0
+    ? metadataFields.map((field) => ({
+        label: field.label,
+        type: field.type,
+        value: context?.[field.adoReferenceName] ?? null,
+      }))
+    : []
+
+  const hasMetadata = metadataEntries.length > 0
 
   return (
     <Card className="border-border/40 bg-white/90 backdrop-blur dark:bg-neutral-900/90">
@@ -65,13 +63,13 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
                 Metadata
               </h3>
               <dl className="space-y-2">
-                {metadataEntries.map(({ key, value }) => (
-                  <div key={key} className="flex items-start justify-between gap-4 text-xs">
+                {metadataEntries.map(({ label, type, value }) => (
+                  <div key={label} className="flex items-start justify-between gap-4 text-xs">
                     <dt className="font-medium text-neutral-500 dark:text-neutral-400">
-                      {formatMetadataLabel(key)}
+                      {label}
                     </dt>
                     <dd className="text-right text-neutral-700 dark:text-neutral-200">
-                      {formatMetadataValue(key, value)}
+                      {formatMetadataValue(type, value)}
                     </dd>
                   </div>
                 ))}
@@ -89,42 +87,43 @@ const metadataDateFormatter = new Intl.DateTimeFormat('en-US', {
   timeStyle: 'short',
 })
 
-function formatMetadataLabel(key: MetadataFieldId | string): string {
-  const resolvedId = resolveMetadataFieldId(key)
-  if (resolvedId) {
-    return getMetadataField(resolvedId).label
-  }
-  return formatContextKey(key)
-}
-
-function formatMetadataValue(key: MetadataFieldId | string, value: unknown): string {
+/**
+ * Format a metadata value based on its ADO field type
+ */
+function formatMetadataValue(type: string, value: unknown): string {
   if (value === null || value === undefined || value === '') {
     return '-'
   }
 
   const stringValue = String(value)
 
-  const resolvedId = resolveMetadataFieldId(key)
-
-  if (resolvedId) {
-    switch (resolvedId) {
-      case 'workItemId':
-        return `#${stringValue}`
-      case 'tags':
-        return stringValue
-      case 'changedDate':
-      case 'createdDate': {
-        const date = new Date(stringValue)
-        if (!Number.isNaN(date.getTime())) {
-          return metadataDateFormatter.format(date)
-        }
-        break
+  switch (type.toLowerCase()) {
+    case 'datetime': {
+      const date = new Date(stringValue)
+      if (!Number.isNaN(date.getTime())) {
+        return metadataDateFormatter.format(date)
       }
-      default:
-        break
+      return stringValue
     }
+    case 'integer':
+    case 'double':
+      // Format numbers with locale-aware formatting
+      const num = Number(value)
+      if (!Number.isNaN(num)) {
+        return num.toLocaleString()
+      }
+      return stringValue
+    case 'boolean':
+      return value === true || value === 'true' ? 'Yes' : 'No'
+    case 'identity':
+      // Identity fields may contain complex objects with displayName
+      if (typeof value === 'object' && value !== null) {
+        const identityValue = value as { displayName?: string; uniqueName?: string }
+        return identityValue.displayName || identityValue.uniqueName || stringValue
+      }
+      return stringValue
+    default:
+      return stringValue
   }
-
-  return stringValue
 }
 

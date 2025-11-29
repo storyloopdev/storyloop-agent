@@ -1,16 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Database, Cloud, Bot, FileText } from 'lucide-react'
+import { Database, Cloud, Bot, FileText, FolderOpen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/card'
-import { Stack, Inline } from '@/components/layout'
+import { Stack } from '@/components/layout'
 import { Button } from '@/components/button'
 import { Text } from '@/components/typography'
 import { cn } from '@/lib/utils'
@@ -19,46 +18,47 @@ import { cn } from '@/lib/utils'
  * Static demonstration component for Storybook
  * The actual HealthCheck component uses server actions that can't run in Storybook
  */
-type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'warning' | 'skipped'
+type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'warning' | 'skipped' | 'info'
+type CheckCategory = 'service' | 'data'
 
-// Status configuration (matches health-check.tsx)
-const checkStatusConfig = {
-  idle: {
-    dotColor: 'bg-neutral-300',
-    textColor: 'text-neutral-600',
-    bgColor: '',
-    label: 'Not checked',
+// Base status styling (colors, backgrounds) - matches health-check.tsx
+const statusStyles = {
+  idle: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-600', bgColor: '' },
+  checking: { dotColor: 'bg-blue-500', textColor: 'text-blue-600', bgColor: '' },
+  success: { dotColor: 'bg-green-500', textColor: 'text-green-600', bgColor: 'bg-green-50/50 dark:bg-green-950/20' },
+  error: { dotColor: 'bg-red-500', textColor: 'text-red-600', bgColor: 'bg-red-50/50 dark:bg-red-950/20' },
+  warning: { dotColor: 'bg-amber-500', textColor: 'text-amber-600', bgColor: 'bg-amber-50/50 dark:bg-amber-950/20' },
+  skipped: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-500', bgColor: '' },
+  info: { dotColor: 'bg-blue-500', textColor: 'text-blue-600', bgColor: '' },
+}
+
+// Labels differ by category
+const statusLabels: Record<CheckCategory, Record<CheckState, string>> = {
+  service: {
+    idle: 'Not checked',
+    checking: 'Checking...',
+    success: 'Connected',
+    error: 'Failed',
+    warning: 'Unavailable',
+    skipped: 'Not configured',
+    info: 'Info',
   },
-  checking: {
-    dotColor: 'bg-blue-500',
-    textColor: 'text-blue-600',
-    bgColor: '',
-    label: 'Checking...',
+  data: {
+    idle: 'Not checked',
+    checking: 'Checking...',
+    success: 'Empty',
+    error: 'Failed',
+    warning: 'Issue',
+    skipped: 'Skipped',
+    info: '', // No label - description shows the count
   },
-  success: {
-    dotColor: 'bg-green-500',
-    textColor: 'text-green-600',
-    bgColor: 'bg-green-50/50 dark:bg-green-950/20',
-    label: 'Connected',
-  },
-  error: {
-    dotColor: 'bg-red-500',
-    textColor: 'text-red-600',
-    bgColor: 'bg-red-50/50 dark:bg-red-950/20',
-    label: 'Failed',
-  },
-  warning: {
-    dotColor: 'bg-amber-500',
-    textColor: 'text-amber-600',
-    bgColor: 'bg-amber-50/50 dark:bg-amber-950/20',
-    label: 'Unavailable',
-  },
-  skipped: {
-    dotColor: 'bg-neutral-300',
-    textColor: 'text-neutral-500',
-    bgColor: '',
-    label: 'Not configured',
-  },
+}
+
+function getStatusConfig(state: CheckState, category: CheckCategory) {
+  return {
+    ...statusStyles[state],
+    label: statusLabels[category][state],
+  }
 }
 
 interface StaticCheckRowProps {
@@ -67,6 +67,8 @@ interface StaticCheckRowProps {
   description: string
   state: CheckState
   message?: string
+  /** Category determines status labels (service vs data) */
+  category?: CheckCategory
   /** Optional services show warning instead of error - they don't block the user */
   isOptional?: boolean
 }
@@ -83,11 +85,12 @@ function StaticCheckRow({
   state,
   message,
   isRetrying = false,
+  category = 'service',
   isOptional = false,
 }: StaticCheckRowInternalProps) {
   // Optional services show warning instead of error (they don't block reviewing)
   const effectiveState = isOptional && state === 'error' ? 'warning' : state
-  const config = checkStatusConfig[effectiveState]
+  const config = getStatusConfig(effectiveState, category)
 
   // Button only shows on error/warning OR when retrying after an error
   const showRetryButton = effectiveState === 'error' || effectiveState === 'warning' || isRetrying
@@ -145,10 +148,13 @@ interface HealthCheckDisplayProps {
   adoState: CheckState
   reviewFieldsState: CheckState
   openAIState?: CheckState
+  dataState?: CheckState
   dbMessage?: string
   adoMessage?: string
   reviewFieldsMessage?: string
   openAIMessage?: string
+  dataMessage?: string
+  pendingCount?: number
 }
 
 function HealthCheckDisplay({
@@ -156,17 +162,14 @@ function HealthCheckDisplay({
   adoState,
   reviewFieldsState,
   openAIState,
+  dataState = 'success',
   dbMessage,
   adoMessage,
   reviewFieldsMessage,
   openAIMessage,
+  dataMessage,
+  pendingCount = 0,
 }: HealthCheckDisplayProps) {
-  // Only required services block the user - OpenAI is optional
-  const allPassed =
-    dbState === 'success' &&
-    adoState === 'success' &&
-    reviewFieldsState === 'success'
-
   return (
     <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-neutral-900/90">
       <CardHeader className="pb-4">
@@ -178,51 +181,70 @@ function HealthCheckDisplay({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        {/* Required services */}
-        <StaticCheckRow
-          icon={Database}
-          label="Database"
-          description="Supabase connection"
-          state={dbState}
-          message={dbMessage}
-        />
+      <CardContent className="space-y-5">
+        {/* Application section - configuration and data state */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+            Application
+          </h3>
 
-        <StaticCheckRow
-          icon={Cloud}
-          label="Azure DevOps"
-          description="Service connection"
-          state={adoState}
-          message={adoMessage}
-        />
+          {/* Review Fields - configuration state, shows warning not error */}
+          <StaticCheckRow
+            icon={FileText}
+            label="Review Fields"
+            description="Field configuration"
+            state={reviewFieldsState}
+            message={reviewFieldsMessage}
+            category="service"
+            isOptional
+          />
 
-        <StaticCheckRow
-          icon={FileText}
-          label="Review Fields"
-          description="Field configuration"
-          state={reviewFieldsState}
-          message={reviewFieldsMessage}
-        />
+          <StaticCheckRow
+            icon={FolderOpen}
+            label="Pending Items"
+            description={pendingCount > 0 ? `${pendingCount.toLocaleString()} item${pendingCount > 1 ? 's' : ''} in queue` : 'No items in queue'}
+            state={dataState}
+            message={dataMessage}
+            category="data"
+          />
+        </div>
 
-        {/* Optional services - only checked if required services have problems */}
-        <StaticCheckRow
-          icon={Bot}
-          label="Azure OpenAI"
-          description="Service connection"
-          state={openAIState ?? 'idle'}
-          message={openAIMessage}
-          isOptional
-        />
+        {/* Services section */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+            Services
+          </h3>
+
+          <StaticCheckRow
+            icon={Database}
+            label="Database"
+            description="Supabase connection"
+            state={dbState}
+            message={dbMessage}
+            category="service"
+          />
+
+          <StaticCheckRow
+            icon={Cloud}
+            label="Azure DevOps"
+            description="Service connection"
+            state={adoState}
+            message={adoMessage}
+            category="service"
+          />
+
+          {/* Optional services - only checked if required services have problems */}
+          <StaticCheckRow
+            icon={Bot}
+            label="Azure OpenAI"
+            description="Service connection"
+            state={openAIState ?? 'idle'}
+            message={openAIMessage}
+            category="service"
+            isOptional
+          />
+        </div>
       </CardContent>
-
-      {/* Footer - only show Continue when required services pass */}
-      {allPassed && (
-        <CardFooter className="border-t pt-4">
-          <Inline justify="end" className="w-full">
-            <Button>Continue</Button>
-          </Inline>
-        </CardFooter>
-      )}
     </Card>
   )
 }
@@ -260,6 +282,15 @@ const meta = {
       control: 'select',
       options: ['idle', 'checking', 'success', 'error', 'warning', 'skipped'],
       description: 'Azure OpenAI connection state (optional - shows warning instead of error)',
+    },
+    dataState: {
+      control: 'select',
+      options: ['idle', 'checking', 'success', 'error', 'warning', 'skipped', 'info'],
+      description: 'Pending items data state (info = has items, success = empty queue)',
+    },
+    pendingCount: {
+      control: 'number',
+      description: 'Number of pending items (0 = empty)',
     },
   },
 } satisfies Meta<typeof HealthCheckDisplay>
@@ -329,6 +360,17 @@ export const MultipleErrors: Story = {
   },
 }
 
+export const WithPendingItems: Story = {
+  name: 'With Pending Items',
+  args: {
+    dbState: 'success',
+    adoState: 'success',
+    reviewFieldsState: 'success',
+    dataState: 'info',
+    pendingCount: 12,
+  },
+}
+
 export const AllStates: Story = {
   args: {
     dbState: 'checking',
@@ -338,28 +380,42 @@ export const AllStates: Story = {
   render: () => (
     <Stack gap={8}>
       <Stack gap={2}>
-        <Text variant="muted">Checking required (OpenAI idle - not checked yet)</Text>
+        <Text variant="muted">Checking (data state = checking)</Text>
         <HealthCheckDisplay
           dbState="checking"
           adoState="checking"
           reviewFieldsState="checking"
+          dataState="checking"
         />
       </Stack>
       <Stack gap={2}>
-        <Text variant="muted">All passed (OpenAI still idle - not checked)</Text>
+        <Text variant="muted">All services passed, no pending items (data state = success/empty)</Text>
         <HealthCheckDisplay
           dbState="success"
           adoState="success"
           reviewFieldsState="success"
+          dataState="success"
         />
       </Stack>
       <Stack gap={2}>
-        <Text variant="muted">Required error - OpenAI now checked, shows warning</Text>
+        <Text variant="muted">All services passed, has pending items (data state = info)</Text>
+        <HealthCheckDisplay
+          dbState="success"
+          adoState="success"
+          reviewFieldsState="success"
+          dataState="info"
+          pendingCount={5}
+        />
+      </Stack>
+      <Stack gap={2}>
+        <Text variant="muted">Service error - OpenAI checked, shows warning</Text>
         <HealthCheckDisplay
           dbState="success"
           adoState="error"
           reviewFieldsState="success"
           openAIState="error"
+          dataState="info"
+          pendingCount={3}
           adoMessage="Azure DevOps connection refused. The service may be down or the URL incorrect."
           openAIMessage="Azure OpenAI connection failed. Check your network connection and the service URL."
         />

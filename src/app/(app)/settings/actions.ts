@@ -7,13 +7,21 @@ import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
 import { syncService } from '@shared/services/sync.service'
-import { getAdoConfiguration, updateReviewFieldsConfig, setAdoConfiguration } from '@/lib/db/queries/settings'
+import {
+  getAdoConfiguration,
+  updateReviewFieldsConfig,
+  updateMetadataFieldsConfig,
+} from '@/lib/db/queries/settings'
 import {
   SetupConnectionSchema,
   transformSetupConnectionInput,
 } from '@shared/validations/setup'
-import { searchAdoFields } from '@shared/ado/fields-api'
+import { searchAdoFields, searchAdoMetadataFields } from '@shared/ado/fields-api'
 import { MIN_SEARCH_CHARS, type ReviewFieldConfig } from '@shared/review-fields'
+import {
+  MIN_SEARCH_CHARS as MIN_METADATA_SEARCH_CHARS,
+  ALLOWED_METADATA_FIELD_TYPES,
+} from '@shared/metadata-fields'
 
 type UserRole = 'USER' | 'ADMIN'
 
@@ -101,7 +109,6 @@ export const updateConnection = adminAction
   .action(async ({ parsedInput: data, ctx }) => {
     const config = await setupService.getConfiguration(ctx.workspaceId)
     const input = transformSetupConnectionInput(data)
-    const metadataFields = input.metadataFields
 
     if (!config && !input.patToken) {
       throw new Error('Enter a Personal Access Token to configure Azure DevOps.')
@@ -130,7 +137,6 @@ export const updateConnection = adminAction
       organization: input.organization,
       project: input.project,
       patToken: input.patToken,
-      metadataFields,
       suggestionEndpoint: input.suggestionEndpoint ?? null,
       suggestionDeployment: input.suggestionDeployment ?? null,
       suggestionApiKey: input.suggestionApiKey,
@@ -154,7 +160,6 @@ export const updateConnectionOnboarding = authActionWithWorkspace
   .action(async ({ parsedInput: data, ctx }) => {
     const config = await setupService.getConfiguration(ctx.workspaceId)
     const input = transformSetupConnectionInput(data)
-    const metadataFields = input.metadataFields
 
     if (!config && !input.patToken) {
       throw new Error('Enter a Personal Access Token to configure Azure DevOps.')
@@ -183,7 +188,6 @@ export const updateConnectionOnboarding = authActionWithWorkspace
       organization: input.organization,
       project: input.project,
       patToken: input.patToken,
-      metadataFields,
       suggestionEndpoint: input.suggestionEndpoint ?? null,
       suggestionDeployment: input.suggestionDeployment ?? null,
       suggestionApiKey: input.suggestionApiKey,
@@ -363,7 +367,6 @@ export const updateOpenAIConnection = adminAction
       organization: config.organization,
       project: config.project,
       patToken: undefined, // Don't update PAT
-      metadataFields: config.metadata_fields?.filter((f): f is string => typeof f === 'string') || [],
       suggestionEndpoint: data.endpoint,
       suggestionDeployment: data.deployment,
       suggestionApiKey: data.apiKey,
@@ -459,19 +462,55 @@ export const updateReviewFieldsAction = adminAction
 // ========== METADATA FIELDS CONFIGURATION ACTIONS ==========
 
 /**
- * Updates metadata field configuration for a workspace
+ * Searches Azure DevOps fields for metadata configuration
+ * Returns fields compatible with metadata display (integer, string, treePath, dateTime, identity, boolean, double)
  * Admin-only action
  */
-export const updateMetadataFieldsAction = adminAction
+export const searchAdoMetadataFieldsAction = adminAction
   .schema(
     z.object({
-      metadataFields: z.array(z.string()).min(1, 'Select at least one metadata field'),
+      query: z.string().min(MIN_METADATA_SEARCH_CHARS),
     })
   )
   .action(async ({ parsedInput: data, ctx }) => {
-    await setAdoConfiguration(ctx.workspaceId, {
-      metadata_fields: data.metadataFields,
+    const config = await getAdoConfiguration(ctx.workspaceId)
+
+    if (!config?.pat_token_encrypted) {
+      throw new Error('Azure DevOps not configured')
+    }
+
+    const results = await searchAdoMetadataFields(
+      {
+        organization: config.organization,
+        project: config.project,
+        patToken: decrypt(config.pat_token_encrypted),
+      },
+      data.query
+    )
+
+    return results
+  })
+
+/**
+ * Updates metadata field configuration for a workspace
+ * Admin-only action
+ */
+const MetadataFieldConfigSchema = z.object({
+  id: z.string().min(1),
+  adoReferenceName: z.string().min(1),
+  label: z.string().min(1),
+  type: z.enum(ALLOWED_METADATA_FIELD_TYPES),
+  priority: z.number().min(1).max(5),
+})
+
+export const updateMetadataFieldsAction = adminAction
+  .schema(
+    z.object({
+      metadataFields: z.array(MetadataFieldConfigSchema).max(5),
     })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    await updateMetadataFieldsConfig(ctx.workspaceId, data.metadataFields)
 
     return {
       success: true,

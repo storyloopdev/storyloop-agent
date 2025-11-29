@@ -145,7 +145,6 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
         organization,
         project,
         patToken: undefined, // Keep existing encrypted PAT
-        metadataFields: (config?.metadata_fields || []) as any, // Preserve existing metadata
       })
       return
     }
@@ -192,7 +191,6 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
       organization,
       project,
       patToken: isUpdatingPat ? patToken : undefined, // Only send if user entered new one
-      metadataFields: (config?.metadata_fields || []) as any, // Preserve existing metadata
     })
   }
 

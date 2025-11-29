@@ -51,12 +51,17 @@ export type AgentSignalType =
   | 'config_updated'
   | 'error'
 
+// Signal category distinguishes operational events from application logs
+export type SignalCategory = 'event' | 'log'
+
 export type SignalSeverity = 'debug' | 'info' | 'warn' | 'error'
 
 export interface AgentSignal {
   id: string
   workspace_id: string
   agent_key_id: string
+  // Category distinguishes events from logs
+  category: SignalCategory | null
   signal_type: AgentSignalType
   payload: Record<string, unknown> | null
   severity: SignalSeverity | null
@@ -265,6 +270,8 @@ export interface GetAgentConfigResponse {
 
 export interface SignalRequest {
   signals: Array<{
+    // Category distinguishes events from logs
+    category?: SignalCategory
     type: AgentSignalType
     payload?: Record<string, unknown>
     severity?: SignalSeverity

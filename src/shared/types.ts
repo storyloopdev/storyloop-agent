@@ -1,10 +1,11 @@
-import type { MetadataFieldId } from './metadata'
-
 export type VoteResolution = 'YES' | 'NO'
 
 export type CandidateKind = 'ADO_WORK_ITEM' | 'AI_SUGGESTION' | 'APPROVED_SUGGESTION'
 
-export type CandidateContext = Partial<Record<MetadataFieldId, string>>
+/**
+ * Context contains ADO field values keyed by their reference name (e.g., "System.State")
+ */
+export type CandidateContext = Record<string, unknown>
 
 export interface SuggestionBreakdown {
   title: number

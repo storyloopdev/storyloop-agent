@@ -1,6 +1,6 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
-import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
+import { getReviewFieldsConfig, getMetadataFieldsConfig } from '@/lib/db/queries/settings'
 import { PageHeader } from '@/components/page-header'
 import { InfoBox } from '@/components/info-box'
 import { Stack } from '@/components/layout'
@@ -11,9 +11,10 @@ export const dynamic = 'force-dynamic'
 export default async function ADOSettingsPage() {
   const session = await requireWorkspaceAdmin()
 
-  const [config, reviewFields] = await Promise.all([
+  const [config, reviewFields, metadataFields] = await Promise.all([
     setupService.getConfiguration(session.workspaceId),
     getReviewFieldsConfig(session.workspaceId),
+    getMetadataFieldsConfig(session.workspaceId),
   ])
   const isConfigured = await setupService.isADOConfigured(session.workspaceId)
 
@@ -30,7 +31,11 @@ export default async function ADOSettingsPage() {
         </InfoBox>
       )}
 
-      <ADOConfigTab config={config} initialReviewFields={reviewFields} />
+      <ADOConfigTab
+        config={config}
+        initialReviewFields={reviewFields}
+        initialMetadataFields={metadataFields}
+      />
     </Stack>
   )
 }

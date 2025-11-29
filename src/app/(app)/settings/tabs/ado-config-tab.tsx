@@ -5,30 +5,26 @@ import { useAction } from 'next-safe-action/hooks'
 import { X, Search, Loader2 } from 'lucide-react'
 import type { AdoConfiguration } from '@/lib/db/types/settings.types'
 import type { ReviewFieldConfig, ADOFieldSearchResult } from '@shared/review-fields'
+import type { MetadataFieldConfig } from '@shared/metadata-fields'
+import { validateMetadataFields } from '@shared/metadata-fields'
 
 import { Button } from '@/components/button'
 import { Card, CardContent, CardFooter } from '@/components/card'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
 import { Label } from '@/components/label'
+import { MetadataFieldsConfig } from '@/components/metadata-fields-config'
 import { RetryableError } from '@/components/retryable-error'
 import { RevealableInput } from '@/components/revealable-input'
 import { SavingIndicator } from '@/components/saving-indicator'
 import { StepHeader } from '@/components/step-header'
 import { Text } from '@/components/typography/text'
-import { ToggleTile } from '@/components/toggle-tile'
 import {
   MAX_REVIEW_FIELDS,
   MIN_SEARCH_CHARS,
   SEARCH_DEBOUNCE_MS,
   generateFieldId,
 } from '@shared/review-fields'
-import {
-  DEFAULT_METADATA_FIELDS,
-  METADATA_FIELDS,
-  type MetadataFieldId,
-  isMetadataFieldId,
-} from '@shared/metadata'
 import {
   updateConnection,
   testConnection,
@@ -45,6 +41,7 @@ const MAX_SEARCH_LENGTH = 50
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
   initialReviewFields: ReviewFieldConfig[]
+  initialMetadataFields: MetadataFieldConfig[]
 }
 
 /**
@@ -56,15 +53,7 @@ interface ADOConfigTabProps {
  * - Uses useEffect for debounced search
  * - Uses useCallback for memoized handlers
  */
-export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigTabProps) {
-  const initialMetadata = useMemo<MetadataFieldId[]>(() => {
-    const configured = config?.metadata_fields?.filter(isMetadataFieldId)
-    if (configured && configured.length > 0) {
-      return configured as MetadataFieldId[]
-    }
-    return DEFAULT_METADATA_FIELDS
-  }, [config?.metadata_fields])
-
+export default function ADOConfigTab({ config, initialReviewFields, initialMetadataFields }: ADOConfigTabProps) {
   // Connection state
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
@@ -78,8 +67,8 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [reviewFieldsError, setReviewFieldsError] = useState<string | null>(null)
 
-  // Metadata state
-  const [metadataFields, setMetadataFields] = useState<MetadataFieldId[]>(initialMetadata)
+  // Metadata state (now using JSONB structure)
+  const [metadataFields, setMetadataFields] = useState<MetadataFieldConfig[]>(initialMetadataFields)
   const [metadataError, setMetadataError] = useState<string | null>(null)
 
   const organizationChanged = config ? organization !== config.organization : organization.length > 0
@@ -131,6 +120,17 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
       setMetadataError(error.serverError || 'Failed to save metadata fields.')
     },
   })
+
+  // Handle metadata fields change (from MetadataFieldsConfig component)
+  const handleMetadataFieldsChange = useCallback(
+    (fields: MetadataFieldConfig[]) => {
+      setMetadataFields(fields)
+      setMetadataError(null)
+      // Auto-save
+      executeUpdateMetadataFields({ metadataFields: fields })
+    },
+    [executeUpdateMetadataFields]
+  )
 
   const { execute: searchFields, status: searchStatus } = useAction(searchAdoFieldsAction, {
     onSuccess: ({ data }) => {
@@ -202,26 +202,6 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
     [reviewFields, executeUpdateReviewFields]
   )
 
-  const toggleMetadataField = useCallback(
-    (id: MetadataFieldId) => {
-      const updated = metadataFields.includes(id)
-        ? metadataFields.filter((field) => field !== id)
-        : [...metadataFields, id]
-
-      // Prevent saving empty array
-      if (updated.length === 0) {
-        setMetadataError('Select at least one metadata field.')
-        return
-      }
-
-      setMetadataFields(updated)
-      setMetadataError(null)
-
-      // Auto-save
-      executeUpdateMetadataFields({ metadataFields: updated })
-    },
-    [metadataFields, executeUpdateMetadataFields]
-  )
 
   const handleTest = () => {
     setTestResult(null)
@@ -253,7 +233,7 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
       organization,
       project,
       patToken: patToken || undefined,
-      metadataFields: initialMetadata, // Keep existing metadata
+      // Note: metadata fields are now saved separately via updateMetadataFieldsAction
     })
   }
 
@@ -272,6 +252,9 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
     setMetadataError(null)
     executeUpdateMetadataFields({ metadataFields })
   }, [metadataFields, executeUpdateMetadataFields])
+
+  // Check if we can add more metadata fields
+  const MAX_METADATA_FIELDS = 5
 
   const hasConnectionChanges =
     organization !== (config?.organization || '') ||
@@ -515,27 +498,18 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
           <StepHeader
             step={3}
             title="Metadata Fields"
-            description="Choose the fields reviewers see alongside each work item."
+            description="Choose up to 5 Azure DevOps fields to display as context during review."
           />
 
-          <div className="space-y-2 pl-9 max-w-md">
-            {METADATA_FIELDS.map((field) => (
-              <ToggleTile
-                key={field.id}
-                checked={metadataFields.includes(field.id)}
-                title={field.label}
-                onClick={() => toggleMetadataField(field.id)}
-                disabled={isMetadataSaving}
-                className="py-2.5 px-3"
-              />
-            ))}
-            {metadataError && (
-              <RetryableError
-                message={metadataError}
-                onRetry={handleRetryMetadataFields}
-                isRetrying={isMetadataSaving}
-              />
-            )}
+          <div className="space-y-4 pl-9">
+            <MetadataFieldsConfig
+              selectedFields={metadataFields}
+              onFieldsChange={handleMetadataFieldsChange}
+              isAdoConnected={isAdoConnected}
+              disabled={false}
+              isSaving={isMetadataSaving}
+              error={metadataError}
+            />
           </div>
         </CardContent>
       </Card>

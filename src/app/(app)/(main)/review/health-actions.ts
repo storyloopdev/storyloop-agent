@@ -6,7 +6,8 @@ import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
 import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
-import { countCandidatesByStatus } from '@/lib/db/queries/candidates'
+import { countPendingCandidatesByField } from '@/lib/db/queries/candidates'
+import { getConfiguredFieldIds } from '@shared/review-fields'
 
 export type HealthCheckResult = {
   success: boolean
@@ -217,12 +218,18 @@ export type DataCheckResult = {
 
 /**
  * Checks if there are pending candidates to review
- * This determines if we're truly "all caught up" vs having a sync issue
+ * Only counts candidates matching currently enabled review fields
+ * (same filter as the review page uses to show candidates)
  */
 export const checkPendingData = authActionWithWorkspace.action(
   async ({ ctx }): Promise<DataCheckResult> => {
     try {
-      const pendingCount = await countCandidatesByStatus('PENDING', ctx.workspaceId)
+      // Get configured review fields - must match what review page uses
+      const reviewFields = await getReviewFieldsConfig(ctx.workspaceId)
+      const enabledFieldIds = getConfiguredFieldIds(reviewFields)
+
+      // Count only pending candidates for enabled fields
+      const pendingCount = await countPendingCandidatesByField(ctx.workspaceId, enabledFieldIds)
 
       if (pendingCount === 0) {
         return {

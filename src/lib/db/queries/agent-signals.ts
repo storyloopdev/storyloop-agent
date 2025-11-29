@@ -4,12 +4,26 @@ import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentSignal,
   AgentSignalType,
+  SignalCategory,
   SignalSeverity,
   SignalRequest,
 } from '@/lib/db/types/agent.types'
 
 // Re-export types for external use
-export type { AgentSignalType, SignalSeverity }
+export type { AgentSignalType, SignalCategory, SignalSeverity }
+
+/**
+ * Derive category from signal type for backwards compatibility
+ * Signals without explicit category get inferred from type
+ */
+function inferCategory(signal: SignalRequest['signals'][0]): SignalCategory {
+  // Explicit category takes precedence
+  if (signal.category) {
+    return signal.category
+  }
+  // Log type signals are logs, everything else is an event
+  return signal.type === 'log' ? 'log' : 'event'
+}
 
 /**
  * Record agent signals (heartbeat, logs, etc)
@@ -24,6 +38,7 @@ export async function recordAgentSignals(
   const signalRecords = signals.map(signal => ({
     workspace_id: workspaceId,
     agent_key_id: agentKeyId,
+    category: inferCategory(signal),
     signal_type: signal.type,
     payload: signal.payload || null,
     severity: signal.severity || null,
@@ -61,6 +76,7 @@ export async function recordAgentSignals(
 export async function getAgentSignals(
   workspaceId: string,
   options?: {
+    category?: SignalCategory
     signal_type?: AgentSignalType
     severity?: SignalSeverity
     limit?: number
@@ -76,6 +92,11 @@ export async function getAgentSignals(
     .select('*', { count: 'exact' })
     .eq('workspace_id', workspaceId)
     .order('received_at', { ascending: false })
+
+  // Category filter (event or log)
+  if (options?.category) {
+    query = query.eq('category', options.category)
+  }
 
   if (options?.signal_type) {
     query = query.eq('signal_type', options.signal_type)
@@ -195,6 +216,7 @@ export async function checkStaleAgents(): Promise<string[]> {
 
 /**
  * Get agent logs with search
+ * Filters by category='log' to only show application logs (not events)
  */
 export async function searchAgentLogs(
   workspaceId: string,
@@ -211,7 +233,7 @@ export async function searchAgentLogs(
     .from('agent_signals' as any)
     .select('*', { count: 'exact' })
     .eq('workspace_id', workspaceId)
-    .in('signal_type', ['log', 'error'])
+    .eq('category', 'log')  // Only application logs, not events
     .order('received_at', { ascending: false })
 
   // Search in message field

@@ -21,13 +21,13 @@ import ContextPanel from './_components/context-panel'
 import { ApprovalIndicator } from './_components/approval-indicator'
 import { Card, CardContent } from '@/components/card'
 import type { ReviewCandidate } from '@shared/types'
-import type { MetadataFieldId } from '@shared/metadata'
+import type { MetadataFieldConfig } from '@shared/metadata-fields'
 
 import { useVote, useReviewKeyboardShortcuts } from '@/hooks'
 
 interface ReviewWorkflowProps {
   initialCandidate: ReviewCandidate
-  metadataFields: MetadataFieldId[]
+  metadataFields: MetadataFieldConfig[]
   approvalThreshold: number
 }
 

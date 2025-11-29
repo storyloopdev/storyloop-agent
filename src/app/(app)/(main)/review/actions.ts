@@ -96,8 +96,9 @@ export const voteYes = authActionWithWorkspace
       }, ctx.workspaceId)
     }
 
-    // Get next candidate
-    const nextCandidate = await getNextCandidate(ctx.workspaceId)
+    // Get next candidate (extract from discriminated union)
+    const result = await getNextCandidate(ctx.workspaceId)
+    const nextCandidate = result.status === 'success' ? result.candidate : null
 
     return {
       nextCandidate,
@@ -170,8 +171,9 @@ export const voteNo = authActionWithWorkspace
       })
     }
 
-    // Get next candidate
-    const nextCandidate = await getNextCandidate(ctx.workspaceId)
+    // Get next candidate (extract from discriminated union)
+    const result = await getNextCandidate(ctx.workspaceId)
+    const nextCandidate = result.status === 'success' ? result.candidate : null
 
     return {
       nextCandidate,

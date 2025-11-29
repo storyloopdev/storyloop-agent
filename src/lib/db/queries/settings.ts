@@ -4,6 +4,10 @@ import {
   validateReviewFields,
   type ReviewFieldConfig,
 } from '@shared/review-fields'
+import {
+  validateMetadataFields,
+  type MetadataFieldConfig,
+} from '@shared/metadata-fields'
 
 type WorkspaceRow = Database['public']['Tables']['workspaces']['Row']
 type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
@@ -13,7 +17,8 @@ type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
 type WorkspaceRowWithSync = WorkspaceRow & {
   ado_last_sync_at?: string | null
   ado_last_sync_item_count?: number | null
-  ado_metadata_fields?: string[] | null
+  /** @deprecated - now uses JSONB structure */
+  ado_metadata_fields?: unknown[] | null
   ado_review_fields?: unknown[] | null
 }
 
@@ -232,6 +237,53 @@ export async function updateReviewFieldsConfig(
  */
 export async function hasReviewFieldsConfigured(workspaceId: string): Promise<boolean> {
   const fields = await getReviewFieldsConfig(workspaceId)
+  return fields.length > 0
+}
+
+// ============================================================================
+// METADATA FIELDS CONFIGURATION
+// ============================================================================
+
+/**
+ * Get metadata field configuration for a workspace
+ */
+export async function getMetadataFieldsConfig(workspaceId: string): Promise<MetadataFieldConfig[]> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
+
+  if (!workspace) {
+    return []
+  }
+
+  const rawFields = workspace.ado_metadata_fields
+  return validateMetadataFields(rawFields ?? [])
+}
+
+/**
+ * Update metadata field configuration for a workspace
+ */
+export async function updateMetadataFieldsConfig(
+  workspaceId: string,
+  fields: MetadataFieldConfig[]
+): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('workspaces')
+    .update({
+      ado_metadata_fields: fields,
+    } as any)
+    .eq('id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to update metadata fields config: ${error.message}`)
+  }
+}
+
+/**
+ * Check if metadata fields are configured for a workspace
+ */
+export async function hasMetadataFieldsConfigured(workspaceId: string): Promise<boolean> {
+  const fields = await getMetadataFieldsConfig(workspaceId)
   return fields.length > 0
 }
 

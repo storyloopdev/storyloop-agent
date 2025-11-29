@@ -1,7 +1,6 @@
 import {
   fetchWorkItemsFromADO,
   extractFieldContentAsMarkdown,
-  extractWorkItemContext,
 } from '../ado-client'
 import { decrypt } from '../crypto/encryption'
 import {
@@ -12,6 +11,7 @@ import {
 import {
   getAdoConfiguration,
   getReviewFieldsConfig,
+  getMetadataFieldsConfig,
   updateLastSync,
   markSetupComplete,
   isSetupComplete,
@@ -23,11 +23,7 @@ import {
   getLatestSyncRun,
   listRecentSyncRuns,
 } from '@/lib/db/queries/sync-runs'
-import {
-  DEFAULT_METADATA_FIELDS,
-  type MetadataFieldId,
-  isMetadataFieldId,
-} from '../metadata'
+import type { MetadataFieldConfig } from '../metadata-fields'
 import { serviceHealthService } from './service-health.service'
 import { classifyError } from '../resilience/error-classifier'
 import { getHttpStatus } from '../errors/http'
@@ -97,7 +93,8 @@ export class SyncService {
       // Record successful API call
       await serviceHealthService.recordSuccess(workspaceId, 'azure_devops')
 
-      const metadataFields = resolveMetadataFields(config.metadata_fields ?? [])
+      // Get configured metadata fields
+      const metadataFields = await getMetadataFieldsConfig(workspaceId)
 
       let imported = 0
       let updated = 0
@@ -105,8 +102,8 @@ export class SyncService {
 
       // Process each work item - create one candidate per configured field
       for (const workItem of workItems) {
-        const context = extractWorkItemContext(workItem)
-        const filteredContext = pickMetadataContext(context, metadataFields)
+        // Extract context using configured metadata fields
+        const filteredContext = extractMetadataContext(workItem.fields, metadataFields)
         const title = workItem.fields['System.Title'] || 'Untitled'
 
         for (const fieldConfig of reviewFields) {
@@ -284,49 +281,27 @@ export class SyncService {
 
 export const syncService = new SyncService()
 
-function pickMetadataContext(
-  context: Record<string, unknown> | undefined,
-  fields: MetadataFieldId[],
-): Record<string, string> {
-  const entries = fields
-    .map((field) => {
-      const normalized = normalizeMetadataValue(field, context?.[field])
-      return normalized ? [field, normalized] : null
+/**
+ * Extracts metadata context from work item fields based on configured metadata fields.
+ * Returns a record keyed by the ADO reference name with the raw values.
+ */
+function extractMetadataContext(
+  fields: Record<string, unknown>,
+  metadataFieldConfigs: MetadataFieldConfig[],
+): Record<string, unknown> {
+  if (metadataFieldConfigs.length === 0) {
+    return {}
+  }
+
+  const entries = metadataFieldConfigs
+    .map((config) => {
+      const value = fields[config.adoReferenceName]
+      if (value === null || value === undefined) {
+        return null
+      }
+      return [config.adoReferenceName, value]
     })
-    .filter(Boolean) as [string, string][]
+    .filter(Boolean) as [string, unknown][]
 
   return Object.fromEntries(entries)
-}
-
-function normalizeMetadataValue(field: MetadataFieldId, value: unknown): string | undefined {
-  if (value === null || value === undefined) {
-    return undefined
-  }
-
-  switch (field) {
-    case 'tags': {
-      if (typeof value !== 'string') return undefined
-      const tags = value
-        .split(';')
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-      return tags.join(', ')
-    }
-    case 'changedDate':
-    case 'createdDate': {
-      const date = new Date(String(value))
-      if (Number.isNaN(date.getTime())) return undefined
-      return date.toISOString()
-    }
-    default:
-      return String(value)
-  }
-}
-
-function resolveMetadataFields(selected?: string[] | null): MetadataFieldId[] {
-  const filtered = selected?.filter(isMetadataFieldId) as MetadataFieldId[] | undefined
-  if (filtered && filtered.length > 0) {
-    return filtered
-  }
-  return DEFAULT_METADATA_FIELDS
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/auth/guards'
 import { searchAgentLogs, getAgentSignals } from '@/lib/db/queries/agent-signals'
-import type { SignalSeverity } from '@/lib/db/types/agent.types'
+import type { SignalCategory, SignalSeverity } from '@/lib/db/types/agent.types'
 
 /**
  * GET /api/admin/agents/[id]/logs
@@ -10,6 +10,7 @@ import type { SignalSeverity } from '@/lib/db/types/agent.types'
  * Query parameters:
  * - limit: number of logs to return (default: 20, max: 100)
  * - offset: offset for pagination (default: 0)
+ * - category: filter by category (event, log) - distinguishes events from application logs
  * - severity: filter by severity (debug, info, warn, error)
  * - search: search in log messages
  * - startDate: filter logs from this date
@@ -35,6 +36,7 @@ export async function GET(
     const searchParams = request.nextUrl.searchParams
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100)
     const offset = parseInt(searchParams.get('offset') || '0')
+    const category = searchParams.get('category') as SignalCategory | null
     const severity = searchParams.get('severity') as SignalSeverity | null
     const search = searchParams.get('search')
     const startDate = searchParams.get('startDate')
@@ -44,7 +46,11 @@ export async function GET(
     const options: any = {
       limit,
       offset,
-      signalType: 'log', // Only get log signals
+    }
+
+    // Filter by category if specified
+    if (category) {
+      options.category = category
     }
 
     if (severity) {
@@ -52,11 +58,11 @@ export async function GET(
     }
 
     if (startDate) {
-      options.startDate = new Date(startDate).toISOString()
+      options.start_date = new Date(startDate).toISOString()
     }
 
     if (endDate) {
-      options.endDate = new Date(endDate).toISOString()
+      options.end_date = new Date(endDate).toISOString()
     }
 
     // Use search or regular query
@@ -64,7 +70,7 @@ export async function GET(
     let total
 
     if (search) {
-      // Use search function for text search
+      // Use search function for text search (only searches logs, not events)
       const result = await searchAgentLogs(workspaceId, search, options)
       logs = result.logs
       total = result.total

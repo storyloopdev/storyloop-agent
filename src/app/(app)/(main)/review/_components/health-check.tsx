@@ -22,56 +22,59 @@ import {
   checkPendingData,
 } from '../health-actions'
 
-type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'warning' | 'skipped'
+type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'warning' | 'skipped' | 'info'
+type CheckCategory = 'service' | 'data'
 
-// Status configuration (like status-header.tsx pattern)
-const checkStatusConfig = {
-  idle: {
-    dotColor: 'bg-neutral-300',
-    textColor: 'text-neutral-600',
-    bgColor: '',
-    label: 'Not checked',
+// Base status styling (colors, backgrounds)
+const statusStyles = {
+  idle: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-600', bgColor: '' },
+  checking: { dotColor: 'bg-blue-500', textColor: 'text-blue-600', bgColor: '' },
+  success: { dotColor: 'bg-green-500', textColor: 'text-green-600', bgColor: 'bg-green-50/50 dark:bg-green-950/20' },
+  error: { dotColor: 'bg-red-500', textColor: 'text-red-600', bgColor: 'bg-red-50/50 dark:bg-red-950/20' },
+  warning: { dotColor: 'bg-amber-500', textColor: 'text-amber-600', bgColor: 'bg-amber-50/50 dark:bg-amber-950/20' },
+  skipped: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-500', bgColor: '' },
+  info: { dotColor: 'bg-blue-500', textColor: 'text-blue-600', bgColor: '' },
+}
+
+// Labels differ by category
+const statusLabels: Record<CheckCategory, Record<CheckState, string>> = {
+  service: {
+    idle: 'Not checked',
+    checking: 'Checking...',
+    success: 'Connected',
+    error: 'Failed',
+    warning: 'Unavailable',
+    skipped: 'Not configured',
+    info: 'Info',
   },
-  checking: {
-    dotColor: 'bg-blue-500',
-    textColor: 'text-blue-600',
-    bgColor: '',
-    label: 'Checking...',
+  data: {
+    idle: 'Not checked',
+    checking: 'Checking...',
+    success: 'Empty',
+    error: 'Failed',
+    warning: 'Issue',
+    skipped: 'Skipped',
+    info: '', // No label needed - description shows the count
   },
-  success: {
-    dotColor: 'bg-green-500',
-    textColor: 'text-green-600',
-    bgColor: 'bg-green-50/50 dark:bg-green-950/20',
-    label: 'Connected',
-  },
-  error: {
-    dotColor: 'bg-red-500',
-    textColor: 'text-red-600',
-    bgColor: 'bg-red-50/50 dark:bg-red-950/20',
-    label: 'Failed',
-  },
-  warning: {
-    dotColor: 'bg-amber-500',
-    textColor: 'text-amber-600',
-    bgColor: 'bg-amber-50/50 dark:bg-amber-950/20',
-    label: 'Unavailable',
-  },
-  skipped: {
-    dotColor: 'bg-neutral-300',
-    textColor: 'text-neutral-500',
-    bgColor: '',
-    label: 'Not configured',
-  },
+}
+
+function getStatusConfig(state: CheckState, category: CheckCategory) {
+  return {
+    ...statusStyles[state],
+    label: statusLabels[category][state],
+  }
 }
 
 // Helper to determine check state from action status + result
 function getCheckState(
   status: string,
-  result?: { data?: { success?: boolean; skipped?: boolean } }
+  result?: { data?: { success?: boolean; skipped?: boolean; info?: boolean } }
 ): CheckState {
   if (status === 'executing') return 'checking'
   if (status === 'idle') return 'idle'
   if (result?.data?.skipped) return 'skipped'
+  // Info state for purely informational indicators (e.g., pending items count)
+  if (result?.data?.info) return 'info'
   if (result?.data?.success) return 'success'
   if (status === 'hasSucceeded' && result?.data?.success === false) return 'error'
   if (status === 'hasErrored') return 'error'
@@ -85,10 +88,12 @@ interface HealthCheckRowProps {
   description: string
   status: string
   result?: {
-    data?: { success?: boolean; skipped?: boolean; message?: string }
+    data?: { success?: boolean; skipped?: boolean; info?: boolean; message?: string }
     serverError?: string
   }
   onRetry: () => void
+  /** Category determines status labels (service vs data) */
+  category?: CheckCategory
   /** Optional services show warning instead of error - they don't block the user */
   isOptional?: boolean
 }
@@ -100,12 +105,13 @@ function HealthCheckRow({
   status,
   result,
   onRetry,
+  category = 'service',
   isOptional = false,
 }: HealthCheckRowProps) {
   const rawCheckState = getCheckState(status, result)
   // Optional services show warning instead of error (they don't block reviewing)
   const checkState = isOptional && rawCheckState === 'error' ? 'warning' : rawCheckState
-  const config = checkStatusConfig[checkState]
+  const config = getStatusConfig(checkState, category)
   const isChecking = status === 'executing'
   const errorMessage = result?.serverError || result?.data?.message
 
@@ -226,30 +232,22 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
 
   const dbState = getCheckState(dbStatus, dbResult)
   const adoState = getCheckState(adoStatus, adoResult)
-  const reviewFieldsState = getCheckState(reviewFieldsStatus, reviewFieldsResult)
 
   // Check if required services have completed
   const requiredChecksComplete =
     dbStatus !== 'executing' && dbStatus !== 'idle' &&
-    adoStatus !== 'executing' && adoStatus !== 'idle' &&
-    reviewFieldsStatus !== 'executing' && reviewFieldsStatus !== 'idle'
+    adoStatus !== 'executing' && adoStatus !== 'idle'
 
-  // Check if any required service has an error
-  const hasRequiredError =
-    dbState === 'error' || adoState === 'error' || reviewFieldsState === 'error'
+  // Check if any required service has an error (Review Fields is config, not a service)
+  const hasRequiredError = dbState === 'error' || adoState === 'error'
 
-  const allRequiredPassed =
-    dbState === 'success' &&
-    adoState === 'success' &&
-    reviewFieldsState === 'success'
-
-  // Run data check when required services pass
+  // Always run data check to show pending count
   const hasRunDataCheck = useRef(false)
   useEffect(() => {
-    if (!requiredChecksComplete || !allRequiredPassed || hasRunDataCheck.current) return
+    if (hasRunDataCheck.current) return
     hasRunDataCheck.current = true
     executeDataCheck()
-  }, [requiredChecksComplete, allRequiredPassed, executeDataCheck])
+  }, [executeDataCheck])
 
   // Only check optional services if required services have problems
   const hasRunOptionalChecks = useRef(false)
@@ -259,8 +257,7 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
     executeOpenAICheck()
   }, [requiredChecksComplete, hasRequiredError, executeOpenAICheck])
 
-  // Build data check result for display
-  const dataCheckMessage = dataCheckResult?.data?.message ?? ''
+  // Get pending count for display
   const pendingCount = dataCheckResult?.data?.pendingCount ?? 0
 
   return (
@@ -270,64 +267,86 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
           System Status
         </CardTitle>
         <CardDescription>
-          Checking service connections
+          Verifying application and service status
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        {/* Required services - these block the user if not connected */}
-        <HealthCheckRow
-          icon={Database}
-          label="Database"
-          description="Supabase connection"
-          status={dbStatus}
-          result={dbResult}
-          onRetry={executeDbCheck}
-        />
+      <CardContent className="space-y-5">
+        {/* Application section - configuration and data state */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+            Application
+          </h3>
 
-        <HealthCheckRow
-          icon={Cloud}
-          label="Azure DevOps"
-          description="Service connection"
-          status={adoStatus}
-          result={adoResult}
-          onRetry={executeAdoCheck}
-        />
+          {/* Review Fields - configuration state, not a service */}
+          <HealthCheckRow
+            icon={FileText}
+            label="Review Fields"
+            description="Field configuration"
+            status={reviewFieldsStatus}
+            result={reviewFieldsResult}
+            onRetry={executeReviewFieldsCheck}
+            category="service"
+            isOptional
+          />
 
-        <HealthCheckRow
-          icon={FileText}
-          label="Review Fields"
-          description="Field configuration"
-          status={reviewFieldsStatus}
-          result={reviewFieldsResult}
-          onRetry={executeReviewFieldsCheck}
-        />
+          {/* Data check - purely informational, shows pending items count */}
+          <HealthCheckRow
+            icon={FolderOpen}
+            label="Pending Items"
+            description={pendingCount > 0 ? `${pendingCount.toLocaleString()} item${pendingCount > 1 ? 's' : ''} in queue` : 'No items in queue'}
+            status={dataCheckStatus}
+            result={{
+              data: {
+                // info = has items (just informational), success = empty queue, error = check failed
+                success: dataCheckStatus === 'hasSucceeded',
+                info: dataCheckResult?.data?.hasPendingItems === true,
+              },
+            }}
+            onRetry={onRetry}
+            category="data"
+          />
+        </div>
 
-        {/* Optional services - only checked if required services have problems */}
-        <HealthCheckRow
-          icon={Bot}
-          label="Azure OpenAI"
-          description="Service connection"
-          status={openAIStatus}
-          result={openAIResult}
-          onRetry={executeOpenAICheck}
-          isOptional
-        />
+        {/* Services section */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+            Services
+          </h3>
 
-        {/* Data check - shows pending items count, allows refresh */}
-        <HealthCheckRow
-          icon={FolderOpen}
-          label="Pending Items"
-          description={pendingCount > 0 ? `${pendingCount} item${pendingCount > 1 ? 's' : ''} in queue` : 'Items awaiting review'}
-          status={dataCheckStatus}
-          result={{
-            data: {
-              success: dataCheckResult?.data?.hasPendingItems === false,
-              message: dataCheckMessage,
-            },
-          }}
-          onRetry={onRetry}
-        />
+          {/* Required services - these block the user if not connected */}
+          <HealthCheckRow
+            icon={Database}
+            label="Database"
+            description="Supabase connection"
+            status={dbStatus}
+            result={dbResult}
+            onRetry={executeDbCheck}
+            category="service"
+          />
+
+          <HealthCheckRow
+            icon={Cloud}
+            label="Azure DevOps"
+            description="Service connection"
+            status={adoStatus}
+            result={adoResult}
+            onRetry={executeAdoCheck}
+            category="service"
+          />
+
+          {/* Optional services - only checked if required services have problems */}
+          <HealthCheckRow
+            icon={Bot}
+            label="Azure OpenAI"
+            description="Service connection"
+            status={openAIStatus}
+            result={openAIResult}
+            onRetry={executeOpenAICheck}
+            category="service"
+            isOptional
+          />
+        </div>
       </CardContent>
     </Card>
   )

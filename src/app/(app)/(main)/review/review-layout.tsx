@@ -11,11 +11,11 @@ import FieldSection from './_components/field-section'
 import ContextPanel from './_components/context-panel'
 import { ApprovalIndicator } from './_components/approval-indicator'
 import type { ReviewCandidate } from '@shared/types'
-import type { MetadataFieldId } from '@shared/metadata'
+import type { MetadataFieldConfig } from '@shared/metadata-fields'
 
 interface ReviewLayoutProps {
   candidate: ReviewCandidate
-  metadataFields: MetadataFieldId[]
+  metadataFields: MetadataFieldConfig[]
   approvalThreshold: number
   children: React.ReactNode // For the client-side vote controls
 }

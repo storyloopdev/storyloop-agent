@@ -8,7 +8,6 @@ import {
   markSetupComplete as markConfigSetupComplete,
   clearSetupComplete as clearConfigSetupComplete
 } from '@/lib/db/queries/settings'
-import { DEFAULT_METADATA_FIELDS, isMetadataFieldId } from '../metadata'
 import type { Database } from '@/lib/db/database.types'
 
 type Workspace = Database['public']['Tables']['workspaces']['Row']
@@ -172,6 +171,7 @@ export class SetupService {
 
   /**
    * Saves system configuration with encrypted secrets for a workspace
+   * Note: Metadata fields are now managed separately via updateMetadataFieldsConfig
    */
   async saveConfiguration(
     workspaceId: string,
@@ -180,7 +180,6 @@ export class SetupService {
       project: string
       team?: string
       patToken?: string
-      metadataFields?: string[]
       suggestionEndpoint?: string | null
       suggestionDeployment?: string | null
       suggestionApiKey?: string
@@ -188,11 +187,6 @@ export class SetupService {
     }
   ): Promise<Workspace> {
     const existing = await getAdoConfiguration(workspaceId)
-
-    // Determine which metadata fields to persist
-    const selectedMetadata = (config.metadataFields && config.metadataFields.length > 0
-      ? config.metadataFields.filter(isMetadataFieldId)
-      : existing?.metadata_fields?.filter(isMetadataFieldId) || DEFAULT_METADATA_FIELDS) as string[]
 
     const patTokenEncrypted = config.patToken
       ? encrypt(config.patToken)
@@ -243,7 +237,6 @@ export class SetupService {
       project: config.project,
       team: config.team,
       pat_token_encrypted: patTokenEncrypted,
-      metadata_fields: selectedMetadata,
       suggestion_endpoint: suggestionEndpoint,
       suggestion_deployment: suggestionDeployment,
       suggestion_api_key_encrypted: suggestionApiKeyEncrypted,

@@ -1,14 +1,9 @@
 import { z } from 'zod'
 
-import { DEFAULT_METADATA_FIELDS, METADATA_FIELD_IDS } from '../metadata'
-
-const MetadataFieldEnum = z.enum(METADATA_FIELD_IDS)
-
-type MetadataFieldEnumType = z.infer<typeof MetadataFieldEnum>
-
 /**
  * Schema for Azure DevOps connection configuration
  * Used in settings page to configure/update ADO connection
+ * Note: Metadata fields are now configured separately via MetadataFieldsConfig
  */
 export const SetupConnectionSchema = z.object({
   organization: z
@@ -24,7 +19,6 @@ export const SetupConnectionSchema = z.object({
     .optional()
     .or(z.literal(''))
     .transform((value) => (value ? value : undefined)),
-  metadataFields: z.array(MetadataFieldEnum).optional(),
   suggestionEndpoint: z
     .string()
     .url('Enter a valid Azure OpenAI endpoint URL (e.g., https://demo.openai.azure.com/)')
@@ -62,10 +56,7 @@ export const CompleteSetupSchema = SetupConnectionSchema.extend({
     .string()
     .min(8, 'Password must be at least 8 characters')
     .max(100, 'Password too long'),
-}).transform((data) => ({
-  ...data,
-  metadataFields: data.metadataFields ?? DEFAULT_METADATA_FIELDS,
-}))
+})
 
 type SetupConnectionParsed = z.infer<typeof SetupConnectionSchema>
 
@@ -75,19 +66,15 @@ export const transformSetupConnectionInput = (
   organization: string
   project: string
   patToken?: string
-  metadataFields: MetadataFieldEnumType[]
   suggestionEndpoint?: string
   suggestionDeployment?: string
   suggestionApiKey?: string
   suggestionEnabled?: boolean
 } => {
-  const selected = input.metadataFields ?? DEFAULT_METADATA_FIELDS
-  const unique = Array.from(new Set(selected))
   return {
     organization: input.organization,
     project: input.project,
     patToken: input.patToken,
-    metadataFields: unique,
     suggestionEndpoint: input.suggestionEndpoint,
     suggestionDeployment: input.suggestionDeployment,
     suggestionApiKey: input.suggestionApiKey,

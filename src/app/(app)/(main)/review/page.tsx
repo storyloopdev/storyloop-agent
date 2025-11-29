@@ -6,12 +6,12 @@ import { Inline } from '@/components/layout'
 import { requireSetupCompletion } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getNextCandidate } from '@shared/feed'
-import { setupService } from '@shared/services/setup.service'
-import { DEFAULT_METADATA_FIELDS, type MetadataFieldId, isMetadataFieldId } from '@shared/metadata'
+import { getMetadataFieldsConfig } from '@/lib/db/queries/settings'
 
 import { ReviewLayout } from './review-layout'
 import { VoteInteraction } from './vote-interaction'
-import { ReviewEmptyState } from './_components/review-empty-state'
+import { ReviewDiagnostic } from './_components/review-diagnostic'
+import { ReviewAllCaughtUp } from './_components/review-all-caught-up'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
@@ -32,32 +32,39 @@ export default async function ReviewPage() {
     throw new Error('No workspace context')
   }
 
-  const [candidate, configuration] = await Promise.all([
+  const [result, metadataFields] = await Promise.all([
     getNextCandidate(workspaceId),
-    setupService.getConfiguration(workspaceId),
+    getMetadataFieldsConfig(workspaceId),
   ])
-
-  const configuredFields = configuration?.metadata_fields?.filter(isMetadataFieldId) ?? []
-  const metadataFields = (configuredFields.length > 0
-    ? configuredFields
-    : DEFAULT_METADATA_FIELDS) as MetadataFieldId[]
 
   return (
     <Inline align="start" className="w-full lg:flex-row">
       <Suspense fallback={<ReviewLoading />}>
-        {!candidate ? (
+        {/* Scenario 1 & 2: Config incomplete or error → Show diagnostic health check */}
+        {(result.status === 'error' ||
+          (result.status === 'empty' && result.reason === 'no_fields_configured')) && (
           <div className="flex w-full flex-1 justify-center">
-            <ReviewEmptyState />
+            <ReviewDiagnostic result={result} />
           </div>
-        ) : (
+        )}
+
+        {/* Scenario 3: Genuinely empty → Show engaging empty state */}
+        {result.status === 'empty' && result.reason === 'no_pending_candidates' && (
+          <div className="flex w-full flex-1 justify-center">
+            <ReviewAllCaughtUp />
+          </div>
+        )}
+
+        {/* Happy path: Show review interface */}
+        {result.status === 'success' && (
           <ReviewLayout
-            candidate={candidate}
+            candidate={result.candidate}
             metadataFields={metadataFields}
             approvalThreshold={3}
           >
             <VoteInteraction
-              key={candidate.id}
-              candidate={candidate}
+              key={result.candidate.id}
+              candidate={result.candidate}
             />
           </ReviewLayout>
         )}

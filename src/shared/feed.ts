@@ -9,6 +9,19 @@ import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@share
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
 
+// ============================================================================
+// RESULT TYPES
+// ============================================================================
+
+/**
+ * Discriminated union for getNextCandidate results
+ * Allows the review page to distinguish between different scenarios
+ */
+export type GetNextCandidateResult =
+  | { status: 'success'; candidate: ReviewCandidate }
+  | { status: 'empty'; reason: 'no_fields_configured' | 'no_pending_candidates' }
+  | { status: 'error'; error: string }
+
 /**
  * Maps a database Candidate to a ReviewCandidate
  * Uses the dynamic field content stored during sync
@@ -67,26 +80,35 @@ function computeSimpleHash(content: string): string {
 /**
  * Gets the next pending candidate for review (workspace-scoped)
  * Only returns candidates for currently enabled review fields
+ *
+ * Returns a discriminated union to allow the review page to distinguish between:
+ * - success: A candidate is ready for review
+ * - empty (no_fields_configured): No review fields have been configured
+ * - empty (no_pending_candidates): All caught up - no items pending
+ * - error: Something went wrong fetching candidates
  */
-export async function getNextCandidate(workspaceId: string): Promise<ReviewCandidate | null> {
+export async function getNextCandidate(workspaceId: string): Promise<GetNextCandidateResult> {
   try {
     // Get configured review fields
     const reviewFields = await getReviewFieldsConfig(workspaceId)
     if (reviewFields.length === 0) {
-      return null
+      return { status: 'empty', reason: 'no_fields_configured' }
     }
 
     const enabledFieldIds = getConfiguredFieldIds(reviewFields)
     const candidate = await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
 
     if (!candidate) {
-      return null
+      return { status: 'empty', reason: 'no_pending_candidates' }
     }
 
-    return mapCandidateToReview(candidate)
+    return { status: 'success', candidate: mapCandidateToReview(candidate) }
   } catch (error) {
     console.error('Failed to load next candidate', error)
-    throw error
+    return {
+      status: 'error',
+      error: error instanceof Error ? error.message : 'Failed to load candidates',
+    }
   }
 }
 
