@@ -2,6 +2,8 @@
 
 import { useTransition } from 'react'
 import { Switch } from '@/components/switch'
+import { SettingRow } from '@/components/setting-row'
+import { WorkerTypeBadge } from '@/components/worker-type-badge'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SegmentedControl } from '../segmented-control'
@@ -63,9 +65,7 @@ export function WorkerCard<T extends WorkerType>({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium">{name}</span>
-            <span className="bg-muted text-muted-foreground text-xs px-1.5 py-0.5 rounded">
-              {workerType}
-            </span>
+            <WorkerTypeBadge type={workerType} />
           </div>
           <div className="text-sm text-muted-foreground">{description}</div>
         </div>
@@ -96,11 +96,18 @@ export function WorkerCard<T extends WorkerType>({
   )
 }
 
-// Fetcher schedule: how often to sync from ADO
+// Fetcher schedule: how often to fetch from ADO
 const FETCHER_SCHEDULE_OPTIONS = [
   { value: '3600000', label: '1h' },
   { value: '28800000', label: '8h' },
   { value: '86400000', label: '24h' },
+]
+
+// Fetcher max items: how many items to fetch per run
+const FETCHER_MAX_ITEMS_OPTIONS = [
+  { value: '100', label: '100' },
+  { value: '500', label: '500' },
+  { value: '1000', label: '1000' },
 ]
 
 const LOG_LEVEL_OPTIONS = [
@@ -196,16 +203,41 @@ function FetcherInlineSettings({ settings, onChange, isLoading }: FetcherInlineS
     })
   }
 
+  const handleMaxItemsChange = (value: string) => {
+    startTransition(() => {
+      onChange({ max_items: parseInt(value, 10) })
+    })
+  }
+
+  // Default to 500 if max_items is not set
+  const maxItems = settings.max_items ?? 500
+
   return (
-    <div className="flex items-center gap-3 pt-2">
-      <span className="text-xs text-muted-foreground">Sync:</span>
-      <SegmentedControl
-        options={FETCHER_SCHEDULE_OPTIONS}
-        value={String(settings.schedule_interval_ms)}
-        onChange={handleScheduleIntervalChange}
-        disabled={isLoading || isPending}
-      />
-      {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+    <div className="space-y-2 pt-2">
+      <SettingRow
+        label="Fetch interval"
+        description="How often to pull work items from Azure DevOps"
+        isPending={isPending}
+      >
+        <SegmentedControl
+          options={FETCHER_SCHEDULE_OPTIONS}
+          value={String(settings.schedule_interval_ms)}
+          onChange={handleScheduleIntervalChange}
+          disabled={isLoading || isPending}
+        />
+      </SettingRow>
+      <SettingRow
+        label="Items per fetch"
+        description="Maximum work items to pull each run"
+        isPending={isPending}
+      >
+        <SegmentedControl
+          options={FETCHER_MAX_ITEMS_OPTIONS}
+          value={String(maxItems)}
+          onChange={handleMaxItemsChange}
+          disabled={isLoading || isPending}
+        />
+      </SettingRow>
     </div>
   )
 }
@@ -287,26 +319,31 @@ function LoggerInlineSettings({ settings, onChange, isLoading }: LoggerInlineSet
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2">
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground">Level:</span>
+    <div className="space-y-2 pt-2">
+      <SettingRow
+        label="Log level"
+        description="Minimum severity to capture"
+        isPending={isPending}
+      >
         <SegmentedControl
           options={LOG_LEVEL_OPTIONS}
           value={settings.log_level}
           onChange={handleLogLevelChange}
           disabled={isLoading || isPending}
         />
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground">Send:</span>
+      </SettingRow>
+      <SettingRow
+        label="Send interval"
+        description="How often to send logs to backend"
+        isPending={isPending}
+      >
         <SegmentedControl
           options={LOGGER_SCHEDULE_OPTIONS}
           value={String(settings.schedule_interval_ms)}
           onChange={handleScheduleIntervalChange}
           disabled={isLoading || isPending}
         />
-      </div>
-      {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+      </SettingRow>
     </div>
   )
 }
@@ -333,26 +370,31 @@ function MaintainInlineSettings({ settings, onChange, isLoading }: MaintainInlin
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2">
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground">Keep:</span>
+    <div className="space-y-2 pt-2">
+      <SettingRow
+        label="Retention"
+        description="Days to keep completed tasks and logs"
+        isPending={isPending}
+      >
         <SegmentedControl
           options={RETENTION_OPTIONS}
           value={String(settings.retention_days)}
           onChange={handleRetentionChange}
           disabled={isLoading || isPending}
         />
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground">Run:</span>
+      </SettingRow>
+      <SettingRow
+        label="Run interval"
+        description="How often to run cleanup"
+        isPending={isPending}
+      >
         <SegmentedControl
           options={MAINTAIN_SCHEDULE_OPTIONS}
           value={String(settings.schedule_interval_ms)}
           onChange={handleScheduleIntervalChange}
           disabled={isLoading || isPending}
         />
-      </div>
-      {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+      </SettingRow>
     </div>
   )
 }

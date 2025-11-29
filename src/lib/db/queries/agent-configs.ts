@@ -15,10 +15,13 @@ import { DEFAULT_ACTIVE_SUGGESTION_RULE_IDS } from '@shared/suggestion/rules'
 import { WORKER_DEPENDENCIES, type WorkerType, type ServiceType } from '@shared/resilience'
 import { getAdoConfiguration, getSuggestionConfiguration } from './settings'
 
+// Default max items per sync (matches agent DEFAULT_MAX_ITEMS)
+const DEFAULT_MAX_ITEMS = 500
+
 // Default worker settings when none exist
 // schedule_interval_ms = how often the worker creates tasks
 const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
-  fetcher: { enabled: true, schedule_interval_ms: 28800000 },       // 8 hours
+  fetcher: { enabled: true, schedule_interval_ms: 28800000, max_items: DEFAULT_MAX_ITEMS },       // 8 hours
   suggestion: { enabled: true, active_rules: DEFAULT_ACTIVE_SUGGESTION_RULE_IDS },
   apply: { enabled: true },
   logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
@@ -131,6 +134,7 @@ export async function getAgentConfigForApi(
 /**
  * Merge stored worker settings with defaults
  * Ensures all worker types have complete settings even if partially stored
+ * worker_settings.fetcher.max_items is the source of truth for item limits
  */
 function mergeWorkerSettings(stored: WorkerSettings | null): WorkerSettings {
   if (!stored) {

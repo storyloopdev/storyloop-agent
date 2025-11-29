@@ -115,9 +115,15 @@ export const WORKER_REGISTRY: Record<AgentTaskType, WorkerDefinition> = {
 } as const
 
 // Derived worker lists for different use cases
-export const ALL_WORKERS = Object.values(WORKER_REGISTRY)
-export const SCHEDULED_WORKERS = ALL_WORKERS.filter(w => w.executionType === 'scheduled')
-export const EVENT_WORKERS = ALL_WORKERS.filter(w => w.executionType === 'event')
+// Ordered: scheduled first (alphabetically), then event (alphabetically)
+const allWorkers = Object.values(WORKER_REGISTRY)
+export const SCHEDULED_WORKERS = allWorkers
+  .filter(w => w.executionType === 'scheduled')
+  .sort((a, b) => a.name.localeCompare(b.name))
+export const EVENT_WORKERS = allWorkers
+  .filter(w => w.executionType === 'event')
+  .sort((a, b) => a.name.localeCompare(b.name))
+export const ALL_WORKERS = [...SCHEDULED_WORKERS, ...EVENT_WORKERS]
 
 export type AgentTaskStatus =
   | 'PENDING'
@@ -191,6 +197,8 @@ export interface BaseWorkerSettings {
 
 export interface FetcherWorkerSettings extends BaseWorkerSettings {
   schedule_interval_ms: number  // How often fetcher creates sync tasks (1h/8h/24h)
+  /** Maximum items to fetch per sync (100=small, 500=medium, 1000=large). Default: 500 */
+  max_items?: number
 }
 
 export interface SuggestionWorkerSettings extends BaseWorkerSettings {
