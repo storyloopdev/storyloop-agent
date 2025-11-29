@@ -66,29 +66,29 @@ export function formatFullDate(dateString: string): string {
 }
 
 /**
- * Format a past date as compact relative time for log viewers
- * Examples: "2m", "8h", "3d", "2w"
- * Designed for dense, scannable log displays
+ * Format timestamp for log viewers - absolute time
+ * Shows HH:mm:ss for today, or MM/DD HH:mm for older logs
+ * Designed for scannable log displays like Splunk/Datadog
  */
-export function formatCompactTime(dateString: string): string {
+export function formatLogTimestamp(dateString: string): string {
   const date = new Date(dateString)
   const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
+  const isToday = date.toDateString() === now.toDateString()
 
-  // Handle future dates (shouldn't happen for logs)
-  if (diffMs < 0) return 'now'
+  if (isToday) {
+    // Today: just show time HH:mm:ss
+    return date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+  }
 
-  const seconds = Math.floor(diffMs / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-  const weeks = Math.floor(days / 7)
-
-  if (seconds < 60) return 'now'
-  if (minutes < 60) return `${minutes}m`
-  if (hours < 24) return `${hours}h`
-  if (days < 7) return `${days}d`
-  if (weeks < 52) return `${weeks}w`
-
-  return `${Math.floor(days / 365)}y`
+  // Older: show MM/DD HH:mm
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const mins = String(date.getMinutes()).padStart(2, '0')
+  return `${month}/${day} ${hours}:${mins}`
 }

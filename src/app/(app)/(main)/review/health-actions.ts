@@ -5,7 +5,8 @@ import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
-import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
+import { getReviewFieldsConfig, getScopeConfig } from '@/lib/db/queries/settings'
+import { formatPathForDisplay } from '@shared/scope-config'
 import { countPendingCandidatesByField } from '@/lib/db/queries/candidates'
 import { getConfiguredFieldIds } from '@shared/review-fields'
 
@@ -176,6 +177,35 @@ export const checkOpenAIConnection = authActionWithWorkspace.action(
       return {
         success: false,
         message: formatNetworkError(error, 'Azure OpenAI connection'),
+      }
+    }
+  }
+)
+
+/**
+ * Checks if scope (area path) is configured
+ * Returns error if scope is not configured (blocking requirement)
+ */
+export const checkScopeConfig = authActionWithWorkspace.action(
+  async ({ ctx }): Promise<HealthCheckResult> => {
+    try {
+      const scopePath = await getScopeConfig(ctx.workspaceId)
+
+      if (!scopePath) {
+        return {
+          success: false,
+          message: 'No scope configured. Select an area path in Azure DevOps settings.',
+        }
+      }
+
+      return {
+        success: true,
+        message: `Scope: ${formatPathForDisplay(scopePath)}`,
+      }
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to check scope configuration',
       }
     }
   }

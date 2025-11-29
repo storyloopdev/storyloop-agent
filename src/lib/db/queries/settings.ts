@@ -8,6 +8,11 @@ import {
   validateMetadataFields,
   type MetadataFieldConfig,
 } from '@shared/metadata-fields'
+import { validateScopePath, hasScopeConfigured as checkScopeConfigured } from '@shared/scope-config'
+import {
+  validateExclusions,
+  type ExclusionConfig,
+} from '@shared/exclusions'
 
 type WorkspaceRow = Database['public']['Tables']['workspaces']['Row']
 type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
@@ -20,6 +25,8 @@ type WorkspaceRowWithSync = WorkspaceRow & {
   /** @deprecated - now uses JSONB structure */
   ado_metadata_fields?: unknown[] | null
   ado_review_fields?: unknown[] | null
+  ado_scope_path?: string | null
+  ado_exclusions?: unknown[] | null
 }
 
 import type { AdoConfiguration } from '@/lib/db/types/settings.types'
@@ -74,6 +81,7 @@ export async function getAdoConfiguration(workspaceId: string): Promise<AdoConfi
     suggestion_api_key_encrypted: workspace.suggestion_api_key_encrypted,
     suggestion_vote_points: workspace.suggestion_vote_points || 1,
     metadata_fields: workspace.ado_metadata_fields || [],
+    scope_path: workspace.ado_scope_path || null,
   }
 }
 
@@ -315,4 +323,117 @@ export async function getSuggestionConfiguration(workspaceId: string): Promise<S
     deployment: workspace.suggestion_deployment || null,
     apiKey: workspace.suggestion_api_key_encrypted || null,
   }
+}
+
+// ============================================================================
+// SCOPE (AREA PATH) CONFIGURATION
+// ============================================================================
+
+/**
+ * Get scope (area path) configuration for a workspace
+ */
+export async function getScopeConfig(workspaceId: string): Promise<string | null> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
+
+  if (!workspace) {
+    return null
+  }
+
+  return validateScopePath(workspace.ado_scope_path)
+}
+
+/**
+ * Update scope (area path) configuration for a workspace
+ */
+export async function updateScopeConfig(workspaceId: string, path: string): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const validatedPath = validateScopePath(path)
+  if (!validatedPath) {
+    throw new Error('Invalid scope path')
+  }
+
+  const { error } = await supabase
+    .from('workspaces')
+    .update({
+      ado_scope_path: validatedPath,
+    } as any)
+    .eq('id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to update scope config: ${error.message}`)
+  }
+}
+
+/**
+ * Clear scope configuration for a workspace
+ */
+export async function clearScopeConfig(workspaceId: string): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('workspaces')
+    .update({
+      ado_scope_path: null,
+    } as any)
+    .eq('id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to clear scope config: ${error.message}`)
+  }
+}
+
+/**
+ * Check if scope is configured for a workspace
+ */
+export async function hasScopeConfigured(workspaceId: string): Promise<boolean> {
+  const scopePath = await getScopeConfig(workspaceId)
+  return checkScopeConfigured(scopePath)
+}
+
+// ============================================================================
+// EXCLUSIONS CONFIGURATION
+// ============================================================================
+
+/**
+ * Get exclusions configuration for a workspace
+ */
+export async function getExclusionsConfig(workspaceId: string): Promise<ExclusionConfig[]> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
+
+  if (!workspace) {
+    return []
+  }
+
+  const rawExclusions = workspace.ado_exclusions
+  return validateExclusions(rawExclusions ?? [])
+}
+
+/**
+ * Update exclusions configuration for a workspace
+ */
+export async function updateExclusionsConfig(
+  workspaceId: string,
+  exclusions: ExclusionConfig[]
+): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('workspaces')
+    .update({
+      ado_exclusions: exclusions,
+    } as any)
+    .eq('id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to update exclusions config: ${error.message}`)
+  }
+}
+
+/**
+ * Check if exclusions are configured for a workspace
+ */
+export async function hasExclusionsConfigured(workspaceId: string): Promise<boolean> {
+  const exclusions = await getExclusionsConfig(workspaceId)
+  return exclusions.length > 0
 }

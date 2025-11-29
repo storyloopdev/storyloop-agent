@@ -92,22 +92,36 @@ export function extractFieldValue(
 }
 
 /**
+ * Options for fetching work items from Azure DevOps
+ */
+export interface FetchWorkItemsOptions {
+  /** Configured review fields to fetch */
+  reviewFields?: ReviewFieldConfig[]
+  /** Area path to filter by (uses UNDER semantics to include children) */
+  scopePath?: string
+}
+
+/**
  * Fetches work items from Azure DevOps backlog
  *
  * @param config - ADO configuration
- * @param reviewFields - Optional configured review fields (uses legacy fields if not provided)
+ * @param options - Fetch options including review fields and scope path
  */
 export async function fetchWorkItemsFromADO(
   config: ADOConfig,
-  reviewFields?: ReviewFieldConfig[]
+  options: FetchWorkItemsOptions = {}
 ): Promise<ADOWorkItem[]> {
   const { organization, project, patToken } = config
+  const { reviewFields, scopePath } = options
   const auth = Buffer.from(`:${patToken}`).toString('base64')
   const fieldsToFetch = buildFieldList(reviewFields ?? [])
 
   try {
     // Step 1: Query for work items (using WIQL - Work Item Query Language)
     // This gets active User Stories (excluding New, Closed, Removed states)
+    // If scopePath is provided, filter by area path (UNDER includes children)
+    const scopeClause = scopePath ? `AND [System.AreaPath] UNDER '${scopePath}'` : ''
+
     const queryResponse = await fetch(
       `https://dev.azure.com/${organization}/${project}/_apis/wit/wiql?api-version=7.1`,
       {
@@ -125,6 +139,7 @@ export async function fetchWorkItemsFromADO(
             WHERE [System.TeamProject] = '${project}'
               AND [System.WorkItemType] = 'User Story'
               AND [System.State] NOT IN ('New', 'Closed', 'Removed')
+              ${scopeClause}
             ORDER BY [System.ChangedDate] DESC
           `,
         }),

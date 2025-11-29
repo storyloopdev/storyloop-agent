@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import { Database, Cloud, Bot, FileText, FolderOpen } from 'lucide-react'
+import { Database, Cloud, Bot, FileText, FolderOpen, FolderTree } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import {
@@ -18,6 +18,7 @@ import {
   checkDatabase,
   checkAdoConnection,
   checkOpenAIConnection,
+  checkScopeConfig,
   checkReviewFieldsConfig,
   checkPendingData,
 } from '../health-actions'
@@ -207,6 +208,12 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
   } = useAction(checkOpenAIConnection)
 
   const {
+    execute: executeScopeCheck,
+    status: scopeStatus,
+    result: scopeResult,
+  } = useAction(checkScopeConfig)
+
+  const {
     execute: executeReviewFieldsCheck,
     status: reviewFieldsStatus,
     result: reviewFieldsResult,
@@ -227,8 +234,9 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
     hasRunInitialChecks.current = true
     executeDbCheck()
     executeAdoCheck()
+    executeScopeCheck()
     executeReviewFieldsCheck()
-  }, [executeDbCheck, executeAdoCheck, executeReviewFieldsCheck])
+  }, [executeDbCheck, executeAdoCheck, executeScopeCheck, executeReviewFieldsCheck])
 
   const dbState = getCheckState(dbStatus, dbResult)
   const adoState = getCheckState(adoStatus, adoResult)
@@ -293,6 +301,17 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
             }}
             onRetry={onRetry}
             category="data"
+          />
+
+          {/* Scope - area path configuration, required for fetching */}
+          <HealthCheckRow
+            icon={FolderTree}
+            label="Scope"
+            description="Area path configuration"
+            status={scopeStatus}
+            result={scopeResult}
+            onRetry={executeScopeCheck}
+            category="service"
           />
 
           {/* Review Fields - configuration state, shows warning not error */}

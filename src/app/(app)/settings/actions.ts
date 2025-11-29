@@ -11,17 +11,28 @@ import {
   getAdoConfiguration,
   updateReviewFieldsConfig,
   updateMetadataFieldsConfig,
+  updateExclusionsConfig,
 } from '@/lib/db/queries/settings'
 import {
   SetupConnectionSchema,
   transformSetupConnectionInput,
 } from '@shared/validations/setup'
 import { searchAdoFields, searchAdoMetadataFields } from '@shared/ado/fields-api'
+import { searchAreaPaths } from '@shared/ado/classifications-api'
 import { MIN_SEARCH_CHARS, type ReviewFieldConfig } from '@shared/review-fields'
 import {
   MIN_SEARCH_CHARS as MIN_METADATA_SEARCH_CHARS,
   ALLOWED_METADATA_FIELD_TYPES,
 } from '@shared/metadata-fields'
+import {
+  MIN_SEARCH_CHARS as MIN_SCOPE_SEARCH_CHARS,
+} from '@shared/scope-config'
+import { updateScopeConfig, clearScopeConfig } from '@/lib/db/queries/settings'
+import {
+  validateExclusions,
+  EXCLUSION_TYPES,
+  type ExclusionConfig,
+} from '@shared/exclusions'
 
 type UserRole = 'USER' | 'ADMIN'
 
@@ -511,6 +522,111 @@ export const updateMetadataFieldsAction = adminAction
   )
   .action(async ({ parsedInput: data, ctx }) => {
     await updateMetadataFieldsConfig(ctx.workspaceId, data.metadataFields)
+
+    return {
+      success: true,
+    }
+  })
+
+// ========== SCOPE (AREA PATH) CONFIGURATION ACTIONS ==========
+
+/**
+ * Searches Azure DevOps area paths for scope configuration
+ * Admin-only action
+ */
+export const searchAreaPathsAction = adminAction
+  .schema(
+    z.object({
+      query: z.string().min(MIN_SCOPE_SEARCH_CHARS),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    const config = await getAdoConfiguration(ctx.workspaceId)
+
+    if (!config?.pat_token_encrypted) {
+      throw new Error('Azure DevOps not configured')
+    }
+
+    const results = await searchAreaPaths(
+      {
+        organization: config.organization,
+        project: config.project,
+        patToken: decrypt(config.pat_token_encrypted),
+      },
+      data.query
+    )
+
+    return results
+  })
+
+/**
+ * Updates scope (area path) configuration for a workspace
+ * Admin-only action
+ */
+export const updateScopeAction = adminAction
+  .schema(
+    z.object({
+      path: z.string().min(1, 'Area path is required'),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    await updateScopeConfig(ctx.workspaceId, data.path)
+
+    return {
+      success: true,
+    }
+  })
+
+/**
+ * Clears scope (area path) configuration for a workspace
+ * Admin-only action
+ */
+export const clearScopeAction = adminAction.action(async ({ ctx }) => {
+  await clearScopeConfig(ctx.workspaceId)
+
+  return {
+    success: true,
+  }
+})
+
+// ========== EXCLUSIONS CONFIGURATION ACTIONS ==========
+
+/**
+ * Exclusion config schema for validation
+ */
+const ExclusionConfigSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(EXCLUSION_TYPES),
+  fieldId: z.string().min(1),
+  enabled: z.boolean(),
+  params: z
+    .object({
+      type: z.enum(EXCLUSION_TYPES),
+      text: z.string().optional(),
+      caseSensitive: z.boolean().optional(),
+    })
+    .optional(),
+})
+
+/**
+ * Updates exclusions configuration for a workspace
+ * Admin-only action
+ */
+export const updateExclusionsAction = adminAction
+  .schema(
+    z.object({
+      exclusions: z.array(ExclusionConfigSchema),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Validate exclusions using shared validation
+    const validatedExclusions = validateExclusions(data.exclusions)
+
+    if (validatedExclusions.length !== data.exclusions.length) {
+      throw new Error('Invalid exclusion configuration')
+    }
+
+    await updateExclusionsConfig(ctx.workspaceId, validatedExclusions)
 
     return {
       success: true,

@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { X, Search, Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
 import { Text } from '@/components/typography/text'
+import { BLUR_DELAY_MS } from '@shared/utils'
 
 // ============================================================================
 // TYPES
@@ -116,32 +117,50 @@ export function FieldsConfig<T extends BaseFieldConfig, R extends BaseFieldSearc
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
 
-  // Debounced search effect
-  useEffect(() => {
-    if (!isAdoConnected || searchQuery.length < variant.minSearchChars) {
-      return
-    }
+  // Track debounce timer
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-    setIsSearching(true)
-    const timer = setTimeout(async () => {
-      try {
-        const results = await onSearch(searchQuery)
-        setSearchResults(results)
-      } catch {
-        setSearchResults([])
-      } finally {
-        setIsSearching(false)
+  // Handle search query change with debouncing
+  const handleSearchQueryChange = useCallback(
+    (newQuery: string) => {
+      setSearchQuery(newQuery)
+
+      // Clear any existing timer
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+        debounceTimerRef.current = null
       }
-    }, variant.searchDebounceMs)
 
+      // Only search if ADO connected and query long enough
+      if (isAdoConnected && newQuery.length >= variant.minSearchChars) {
+        setIsSearching(true)
+        debounceTimerRef.current = setTimeout(async () => {
+          try {
+            const results = await onSearch(newQuery)
+            setSearchResults(results)
+          } catch {
+            setSearchResults([])
+          } finally {
+            setIsSearching(false)
+          }
+        }, variant.searchDebounceMs)
+      }
+    },
+    [isAdoConnected, onSearch, variant.minSearchChars, variant.searchDebounceMs]
+  )
+
+  // Cleanup timer on unmount
+  useEffect(() => {
     return () => {
-      clearTimeout(timer)
-      setIsSearching(false)
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
     }
-  }, [searchQuery, isAdoConnected, onSearch, variant.minSearchChars, variant.searchDebounceMs])
+  }, [])
 
-  // Clear results when query becomes too short
-  const effectiveSearchResults = searchQuery.length >= variant.minSearchChars ? searchResults : []
+  // Derive effective results - show empty if query too short or ADO disconnected
+  const effectiveSearchResults =
+    isAdoConnected && searchQuery.length >= variant.minSearchChars ? searchResults : []
 
   const handleAddField = useCallback(
     (result: R) => {
@@ -192,11 +211,11 @@ export function FieldsConfig<T extends BaseFieldConfig, R extends BaseFieldSearc
             <Input
               id="field-search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchQueryChange(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
               onBlur={() => {
                 // Delay to allow click on results
-                setTimeout(() => setIsSearchFocused(false), 200)
+                setTimeout(() => setIsSearchFocused(false), BLUR_DELAY_MS)
               }}
               placeholder={variant.searchPlaceholder}
               className="pl-10"
@@ -234,19 +253,19 @@ export function FieldsConfig<T extends BaseFieldConfig, R extends BaseFieldSearc
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <div className="font-medium">{result.name}</div>
-                            <div className="text-xs text-muted-foreground truncate">
+                            <Text variant="strong" as="div">{result.name}</Text>
+                            <Text variant="help" as="div" className="truncate">
                               {result.referenceName}
-                            </div>
+                            </Text>
                             {result.description && (
-                              <div className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                              <Text variant="help" as="div" className="mt-1 line-clamp-2">
                                 {result.description}
-                              </div>
+                              </Text>
                             )}
                           </div>
-                          <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
+                          <Text variant="help" as="span" className="bg-muted px-1.5 py-0.5 rounded shrink-0">
                             {result.type}
-                          </span>
+                          </Text>
                         </div>
                       </button>
                     </li>
@@ -274,7 +293,7 @@ export function FieldsConfig<T extends BaseFieldConfig, R extends BaseFieldSearc
 
       {/* Max fields reached message */}
       {!canAddMore && isAdoConnected && (
-        <Text className="text-xs text-muted-foreground">
+        <Text variant="help">
           Maximum of {variant.maxFields} fields reached
         </Text>
       )}
@@ -307,8 +326,8 @@ function SelectedFieldRow({ field, onRemove, disabled }: SelectedFieldRowProps) 
           {field.priority}
         </span>
         <div className="min-w-0">
-          <div className="text-sm font-medium truncate">{field.label}</div>
-          <div className="text-xs text-muted-foreground truncate">{field.adoReferenceName}</div>
+          <Text variant="strong" as="div" className="truncate">{field.label}</Text>
+          <Text variant="help" as="div" className="truncate">{field.adoReferenceName}</Text>
         </div>
       </div>
       <Button

@@ -38,6 +38,7 @@ export async function GET(
     const offset = parseInt(searchParams.get('offset') || '0')
     const category = searchParams.get('category') as SignalCategory | null
     const severity = searchParams.get('severity') as SignalSeverity | null
+    const signalType = searchParams.get('signalType')  // From chip click
     const search = searchParams.get('search')
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
@@ -57,6 +58,11 @@ export async function GET(
       options.severity = severity
     }
 
+    // Signal type filter from chip click
+    if (signalType) {
+      options.signalType = signalType
+    }
+
     if (startDate) {
       options.start_date = new Date(startDate).toISOString()
     }
@@ -68,12 +74,14 @@ export async function GET(
     // Use search or regular query
     let logs
     let total
+    let signalTypeFacets: Array<{ type: string; count: number }> = []
 
     if (search) {
-      // Use search function for text search (only searches logs, not events)
+      // Use search function for multi-field text search
       const result = await searchAgentLogs(workspaceId, search, options)
       logs = result.logs
       total = result.total
+      signalTypeFacets = result.signalTypeFacets
     } else {
       // Use regular query with filters
       const result = await getAgentSignals(workspaceId, options)
@@ -86,6 +94,7 @@ export async function GET(
     return NextResponse.json({
       logs,
       total,
+      signalTypeFacets,  // For Gmail-style chip generation
       page: Math.floor(offset / limit) + 1,
       pageSize: limit,
       totalPages: Math.ceil(total / limit),

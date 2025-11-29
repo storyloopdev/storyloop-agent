@@ -12,6 +12,7 @@ import {
   getAdoConfiguration,
   getReviewFieldsConfig,
   getMetadataFieldsConfig,
+  getScopeConfig,
   updateLastSync,
   markSetupComplete,
   isSetupComplete,
@@ -45,11 +46,21 @@ export interface SyncResult {
   circuitOpen?: boolean
 }
 
-const SYNC_SCOPE_DESCRIPTION = "User Story · states ≠ New/Closed/Removed"
+/**
+ * Builds the sync scope description including the area path
+ */
+function buildScopeDescription(scopePath: string | null): string {
+  const base = "User Story · states ≠ New/Closed/Removed"
+  if (scopePath) {
+    return `${base} · area: ${scopePath}`
+  }
+  return base
+}
 
 export class SyncService {
   async fetchFromADO(workspaceId: string): Promise<SyncResult> {
     let runId: string | null = null
+    let scopeDescription = buildScopeDescription(null)
 
     try {
       // Check circuit breaker state before proceeding
@@ -59,7 +70,7 @@ export class SyncService {
           success: false,
           error: healthCheck.reason || 'Service temporarily unavailable',
           circuitOpen: true,
-          scope: SYNC_SCOPE_DESCRIPTION,
+          scope: scopeDescription,
         }
       }
 
@@ -67,6 +78,15 @@ export class SyncService {
       if (!config || !config.id) {
         return { success: false, error: 'Azure DevOps not configured' }
       }
+
+      // Get configured scope path - required for sync
+      const scopePath = await getScopeConfig(workspaceId)
+      if (!scopePath) {
+        return { success: false, error: 'No scope (area path) configured' }
+      }
+
+      // Update scope description with actual path
+      scopeDescription = buildScopeDescription(scopePath)
 
       // Get configured review fields - required for sync
       const reviewFields = await getReviewFieldsConfig(workspaceId)
@@ -76,10 +96,10 @@ export class SyncService {
 
       const patToken = decrypt(config.patToken)
 
-      const run = await startSyncRun(workspaceId, SYNC_SCOPE_DESCRIPTION)
+      const run = await startSyncRun(workspaceId, scopeDescription)
       runId = run.id
 
-      // Fetch work items with configured review fields
+      // Fetch work items with configured review fields and scope
       const workItems = await fetchWorkItemsFromADO(
         {
           organization: config.organization,
@@ -87,7 +107,10 @@ export class SyncService {
           team: config.team || undefined,
           patToken,
         },
-        reviewFields
+        {
+          reviewFields,
+          scopePath,
+        }
       )
 
       // Record successful API call
@@ -188,7 +211,7 @@ export class SyncService {
         updated,
         skipped,
         fetched: workItems.length,
-        scope: SYNC_SCOPE_DESCRIPTION,
+        scope: scopeDescription,
         runId: runId || undefined,
       }
     } catch (error) {
@@ -233,7 +256,7 @@ export class SyncService {
         success: false,
         error: classified.message,
         runId: runId ?? undefined,
-        scope: SYNC_SCOPE_DESCRIPTION,
+        scope: scopeDescription,
         workerDisabled: failureResult.workerDisabled,
       }
     }
@@ -245,12 +268,15 @@ export class SyncService {
       return null
     }
 
-    const latest = await getLatestSyncRun(workspaceId)
+    const [latest, scopePath] = await Promise.all([
+      getLatestSyncRun(workspaceId),
+      getScopeConfig(workspaceId),
+    ])
 
     return {
       lastSyncAt: latest?.finished_at ?? config.lastSync ?? null,
       lastSyncItemCount: latest?.fetched ?? config.itemCount ?? 0,
-      scope: SYNC_SCOPE_DESCRIPTION,
+      scope: buildScopeDescription(scopePath),
       status: latest?.status ?? null,
     }
   }
@@ -261,12 +287,16 @@ export class SyncService {
       return []
     }
 
-    const runs = await listRecentSyncRuns(workspaceId, limit)
+    const [runs, scopePath] = await Promise.all([
+      listRecentSyncRuns(workspaceId, limit),
+      getScopeConfig(workspaceId),
+    ])
+    const scopeDescription = buildScopeDescription(scopePath)
 
     return runs.map((run) => ({
       id: run.id,
       status: run.status,
-      scope: SYNC_SCOPE_DESCRIPTION,
+      scope: scopeDescription,
       fetched: run.fetched,
       imported: run.imported,
       updated: run.updated,

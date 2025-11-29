@@ -399,6 +399,48 @@ export async function getNextPendingCandidateWithFieldFilter(
 }
 
 /**
+ * Get next pending candidate for review, filtered by enabled dynamic fields
+ * and excluding specific candidate IDs (used by exclusion filtering)
+ */
+export async function getNextPendingCandidateWithFieldFilterExcluding(
+  workspaceId: string,
+  enabledFieldIds: string[],
+  excludeIds: string[]
+): Promise<Candidate | null> {
+  const supabase = await createServerSupabaseClient()
+
+  if (enabledFieldIds.length === 0) {
+    return null
+  }
+
+  let query = supabase
+    .from('candidates')
+    .select('*')
+    .eq('status', 'PENDING')
+    .eq('kind', 'ADO_WORK_ITEM')
+    .eq('workspace_id', workspaceId)
+    .in('dynamic_field_id', enabledFieldIds)
+
+  // Exclude specific IDs if provided
+  if (excludeIds.length > 0) {
+    // Supabase doesn't have a direct "not in" for arrays, so we use .not with .in
+    query = query.not('id', 'in', `(${excludeIds.join(',')})`)
+  }
+
+  const { data, error } = await query
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No pending candidates
+    throw new Error(`Failed to get next candidate with field filter (excluding): ${error.message}`)
+  }
+
+  return data
+}
+
+/**
  * Count pending candidates by dynamic field (workspace-scoped)
  */
 export async function countPendingCandidatesByField(

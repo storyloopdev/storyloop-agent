@@ -12,6 +12,7 @@ import { ReviewLayout } from './review-layout'
 import { VoteInteraction } from './vote-interaction'
 import { ReviewDiagnostic } from './_components/review-diagnostic'
 import { ReviewAllCaughtUp } from './_components/review-all-caught-up'
+import { ReviewAllExcluded } from './_components/review-all-excluded'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
@@ -52,6 +53,13 @@ export default async function ReviewPage() {
         {result.status === 'empty' && result.reason === 'no_pending_candidates' && (
           <div className="flex w-full flex-1 justify-center">
             <ReviewAllCaughtUp />
+          </div>
+        )}
+
+        {/* Scenario 4: All candidates excluded by rules → Guide to settings */}
+        {result.status === 'empty' && result.reason === 'all_candidates_excluded' && (
+          <div className="flex w-full flex-1 justify-center">
+            <ReviewAllExcluded />
           </div>
         )}
 

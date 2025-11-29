@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { JsonPayload } from '@/components/json-payload'
 import { cn } from '@/lib/utils'
-import { formatCompactTime, formatFullDate } from '@/lib/utils/date-formatting'
+import { formatLogTimestamp, formatFullDate } from '@/lib/utils/date-formatting'
 
-// Reusable log entry types (mirrors the agent-logs-viewer types)
+// Reusable log entry types (mirrors logs-tab.tsx)
 type SignalCategory = 'event' | 'log'
 type SignalSeverity = 'debug' | 'info' | 'warn' | 'error'
 
@@ -17,7 +16,7 @@ interface LogEntry {
   received_at: string
 }
 
-// Helper functions (mirrors agent-logs-viewer)
+// Helper functions (mirrors logs-tab.tsx)
 function getSeverityStyles(severity: SignalSeverity | null): string {
   switch (severity) {
     case 'error':
@@ -40,9 +39,43 @@ function formatEventType(signalType: string): string {
     .join(' ')
 }
 
-// Standalone LogEntry component for stories
+/**
+ * Flatten nested objects into dot-notation key=value pairs
+ */
+function flattenPayload(
+  obj: Record<string, unknown>,
+  prefix = ''
+): Array<{ key: string; value: string }> {
+  const result: Array<{ key: string; value: string }> = []
+
+  for (const [key, value] of Object.entries(obj)) {
+    const fullKey = prefix ? `${prefix}.${key}` : key
+
+    if (value === null || value === undefined) {
+      result.push({ key: fullKey, value: 'null' })
+    } else if (typeof value === 'boolean' || typeof value === 'number') {
+      result.push({ key: fullKey, value: String(value) })
+    } else if (typeof value === 'string') {
+      const display = value.length > 60 ? `${value.slice(0, 60)}…` : value
+      result.push({ key: fullKey, value: `"${display}"` })
+    } else if (Array.isArray(value)) {
+      result.push({ key: fullKey, value: `[${value.length} items]` })
+    } else if (typeof value === 'object') {
+      if (prefix.split('.').length < 2) {
+        result.push(...flattenPayload(value as Record<string, unknown>, fullKey))
+      } else {
+        result.push({ key: fullKey, value: `{${Object.keys(value).length} keys}` })
+      }
+    }
+  }
+
+  return result
+}
+
+// Standalone LogEntry component for stories (simplified - no expand in static stories)
 function LogEntryRow({ log }: { log: LogEntry }) {
   const severityStyles = getSeverityStyles(log.severity)
+  const payloadPairs = log.payload ? flattenPayload(log.payload) : []
 
   return (
     <div
@@ -51,18 +84,19 @@ function LogEntryRow({ log }: { log: LogEntry }) {
         severityStyles.split(' ')[0]
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2">
+        {/* Timestamp - absolute time */}
         <span
-          className="text-neutral-400 w-8 shrink-0 text-right tabular-nums"
+          className="text-neutral-400 shrink-0 tabular-nums"
           title={formatFullDate(log.received_at)}
         >
-          {formatCompactTime(log.received_at)}
+          {formatLogTimestamp(log.received_at)}
         </span>
 
         {log.severity && (
           <span
             className={cn(
-              'w-10 shrink-0 uppercase font-medium tabular-nums',
+              'w-10 shrink-0 uppercase font-medium',
               severityStyles.split(' ')[1]
             )}
           >
@@ -70,18 +104,31 @@ function LogEntryRow({ log }: { log: LogEntry }) {
           </span>
         )}
 
-        <span className="text-neutral-600 shrink-0">
+        <span className="text-neutral-600 shrink-0 font-medium">
           {formatEventType(log.signal_type)}
         </span>
 
         {log.message && (
-          <span className="text-neutral-800 flex-1 truncate" title={log.message}>
+          <span className="text-neutral-800 shrink-0 max-w-xs truncate">
             {log.message}
           </span>
         )}
 
-        {log.payload && Object.keys(log.payload).length > 0 && (
-          <JsonPayload data={log.payload} className="shrink-0" />
+        {/* Inline flattened payload */}
+        {payloadPairs.length > 0 && (
+          <span className="text-neutral-500 flex-1 truncate">
+            {payloadPairs.slice(0, 5).map(({ key, value }, i) => (
+              <span key={key}>
+                {i > 0 && ' '}
+                <span className="text-neutral-400">{key}</span>
+                <span className="text-neutral-300">=</span>
+                <span className="text-neutral-600">{value}</span>
+              </span>
+            ))}
+            {payloadPairs.length > 5 && (
+              <span className="text-neutral-400"> +{payloadPairs.length - 5}</span>
+            )}
+          </span>
         )}
       </div>
     </div>
@@ -203,9 +250,6 @@ export const HeartbeatEvent: Story = {
       message: null,
       payload: {
         version: '1.2.0',
-        activeTasks: 1,
-        maxConcurrentTasks: 5,
-        uptime: 7200,
       },
       received_at: minutesAgo(1),
     },

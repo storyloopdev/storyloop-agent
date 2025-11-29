@@ -2,9 +2,11 @@ import type { Database } from '@/lib/db/database.types'
 import {
   findCandidateById,
   getNextPendingCandidateWithFieldFilter,
+  getNextPendingCandidateWithFieldFilterExcluding,
 } from '@/lib/db/queries/candidates'
-import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
+import { getReviewFieldsConfig, getExclusionsConfig } from '@/lib/db/queries/settings'
 import { getConfiguredFieldIds } from '@shared/review-fields'
+import { shouldExcludeCandidate, getActiveExclusions } from '@shared/exclusions'
 import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@shared/types'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
@@ -19,8 +21,11 @@ type Candidate = Database['public']['Tables']['candidates']['Row']
  */
 export type GetNextCandidateResult =
   | { status: 'success'; candidate: ReviewCandidate }
-  | { status: 'empty'; reason: 'no_fields_configured' | 'no_pending_candidates' }
+  | { status: 'empty'; reason: 'no_fields_configured' | 'no_pending_candidates' | 'all_candidates_excluded' }
   | { status: 'error'; error: string }
+
+/** Maximum candidates to evaluate before giving up (prevents infinite loops) */
+const MAX_EXCLUSION_ATTEMPTS = 50
 
 /**
  * Maps a database Candidate to a ReviewCandidate
@@ -80,11 +85,13 @@ function computeSimpleHash(content: string): string {
 /**
  * Gets the next pending candidate for review (workspace-scoped)
  * Only returns candidates for currently enabled review fields
+ * Applies exclusion rules to filter out low-quality candidates
  *
  * Returns a discriminated union to allow the review page to distinguish between:
  * - success: A candidate is ready for review
  * - empty (no_fields_configured): No review fields have been configured
  * - empty (no_pending_candidates): All caught up - no items pending
+ * - empty (all_candidates_excluded): Items exist but all match exclusion rules
  * - error: Something went wrong fetching candidates
  */
 export async function getNextCandidate(workspaceId: string): Promise<GetNextCandidateResult> {
@@ -96,13 +103,61 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
     }
 
     const enabledFieldIds = getConfiguredFieldIds(reviewFields)
-    const candidate = await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
 
-    if (!candidate) {
-      return { status: 'empty', reason: 'no_pending_candidates' }
+    // Get active exclusions
+    const allExclusions = await getExclusionsConfig(workspaceId)
+    const activeExclusions = getActiveExclusions(allExclusions)
+
+    // If no exclusions, use the simple path
+    if (activeExclusions.length === 0) {
+      const candidate = await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
+      if (!candidate) {
+        return { status: 'empty', reason: 'no_pending_candidates' }
+      }
+      return { status: 'success', candidate: mapCandidateToReview(candidate) }
     }
 
-    return { status: 'success', candidate: mapCandidateToReview(candidate) }
+    // With exclusions, we need to fetch candidates and evaluate them
+    // Keep track of excluded candidate IDs to skip them in subsequent fetches
+    const excludedIds: string[] = []
+    let attempts = 0
+
+    while (attempts < MAX_EXCLUSION_ATTEMPTS) {
+      attempts++
+
+      // Fetch next candidate, excluding ones we've already evaluated
+      const candidate = excludedIds.length === 0
+        ? await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
+        : await getNextPendingCandidateWithFieldFilterExcluding(workspaceId, enabledFieldIds, excludedIds)
+
+      if (!candidate) {
+        // No more candidates available
+        if (attempts === 1) {
+          // First attempt - no candidates at all
+          return { status: 'empty', reason: 'no_pending_candidates' }
+        }
+        // We had candidates but all were excluded
+        return { status: 'empty', reason: 'all_candidates_excluded' }
+      }
+
+      // Get the dynamic field ID and content
+      const dynamicFieldId = (candidate as any).dynamic_field_id || ''
+      const fieldContent = (candidate as any).field_content || ''
+
+      // Evaluate exclusions for this candidate
+      const { excluded } = shouldExcludeCandidate(activeExclusions, dynamicFieldId, fieldContent)
+
+      if (!excluded) {
+        // Candidate passes all exclusion checks
+        return { status: 'success', candidate: mapCandidateToReview(candidate) }
+      }
+
+      // Candidate was excluded, add to skip list and continue
+      excludedIds.push(candidate.id)
+    }
+
+    // Exhausted max attempts - all evaluated candidates were excluded
+    return { status: 'empty', reason: 'all_candidates_excluded' }
   } catch (error) {
     console.error('Failed to load next candidate', error)
     return {

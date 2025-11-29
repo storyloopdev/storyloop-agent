@@ -6,6 +6,7 @@ import { X, Search, Loader2 } from 'lucide-react'
 import type { AdoConfiguration } from '@/lib/db/types/settings.types'
 import type { ReviewFieldConfig, ADOFieldSearchResult } from '@shared/review-fields'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
+import type { ExclusionConfig } from '@shared/exclusions'
 import { validateMetadataFields } from '@shared/metadata-fields'
 
 import { Button } from '@/components/button'
@@ -13,10 +14,12 @@ import { Card, CardContent, CardFooter } from '@/components/card'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
 import { Label } from '@/components/label'
+import { ExclusionsConfig } from '@/components/exclusions-config'
 import { MetadataFieldsConfig } from '@/components/metadata-fields-config'
 import { RetryableError } from '@/components/retryable-error'
 import { RevealableInput } from '@/components/revealable-input'
 import { SavingIndicator } from '@/components/saving-indicator'
+import { ScopeConfig } from '@/components/scope-config'
 import { StepHeader } from '@/components/step-header'
 import { Text } from '@/components/typography/text'
 import {
@@ -30,6 +33,7 @@ import {
   testConnection,
   updateReviewFieldsAction,
   updateMetadataFieldsAction,
+  updateExclusionsAction,
   searchAdoFieldsAction,
 } from '../actions'
 
@@ -40,8 +44,10 @@ const MAX_SEARCH_LENGTH = 50
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
+  initialScopePath: string | null
   initialReviewFields: ReviewFieldConfig[]
   initialMetadataFields: MetadataFieldConfig[]
+  initialExclusions: ExclusionConfig[]
 }
 
 /**
@@ -53,12 +59,15 @@ interface ADOConfigTabProps {
  * - Uses useEffect for debounced search
  * - Uses useCallback for memoized handlers
  */
-export default function ADOConfigTab({ config, initialReviewFields, initialMetadataFields }: ADOConfigTabProps) {
+export default function ADOConfigTab({ config, initialScopePath, initialReviewFields, initialMetadataFields, initialExclusions }: ADOConfigTabProps) {
   // Connection state
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
+
+  // Scope state
+  const [scopePath, setScopePath] = useState<string | null>(initialScopePath)
 
   // Review fields state
   const [reviewFields, setReviewFields] = useState<ReviewFieldConfig[]>(initialReviewFields)
@@ -70,6 +79,10 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
   // Metadata state (now using JSONB structure)
   const [metadataFields, setMetadataFields] = useState<MetadataFieldConfig[]>(initialMetadataFields)
   const [metadataError, setMetadataError] = useState<string | null>(null)
+
+  // Exclusions state
+  const [exclusions, setExclusions] = useState<ExclusionConfig[]>(initialExclusions)
+  const [exclusionsError, setExclusionsError] = useState<string | null>(null)
 
   const organizationChanged = config ? organization !== config.organization : organization.length > 0
   const projectChanged = config ? project !== config.project : project.length > 0
@@ -121,6 +134,15 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
     },
   })
 
+  const { execute: executeUpdateExclusions, status: exclusionsStatus } = useAction(updateExclusionsAction, {
+    onSuccess: () => {
+      setExclusionsError(null)
+    },
+    onError: ({ error }) => {
+      setExclusionsError(error.serverError || 'Failed to save exclusions.')
+    },
+  })
+
   // Handle metadata fields change (from MetadataFieldsConfig component)
   const handleMetadataFieldsChange = useCallback(
     (fields: MetadataFieldConfig[]) => {
@@ -130,6 +152,17 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
       executeUpdateMetadataFields({ metadataFields: fields })
     },
     [executeUpdateMetadataFields]
+  )
+
+  // Handle exclusions change (from ExclusionsConfig component)
+  const handleExclusionsChange = useCallback(
+    (newExclusions: ExclusionConfig[]) => {
+      setExclusions(newExclusions)
+      setExclusionsError(null)
+      // Auto-save
+      executeUpdateExclusions({ exclusions: newExclusions })
+    },
+    [executeUpdateExclusions]
   )
 
   const { execute: searchFields, status: searchStatus } = useAction(searchAdoFieldsAction, {
@@ -240,6 +273,7 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
   const isConnectionSaving = status === 'executing'
   const isReviewFieldsSaving = reviewFieldsStatus === 'executing'
   const isMetadataSaving = metadataFieldsStatus === 'executing'
+  const isExclusionsSaving = exclusionsStatus === 'executing'
   const isTesting = testStatus === 'executing'
 
   // Retry handlers for failed saves
@@ -362,12 +396,31 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
         </CardFooter>
       </Card>
 
-      {/* Step 2: Review Fields */}
+      {/* Step 2: Scope */}
+      <Card>
+        <CardContent className="pt-6 space-y-4">
+          <StepHeader
+            step={2}
+            title="Scope"
+            description="Select the area path to filter work items. Items under this path and its children will be fetched."
+          />
+
+          <div className="space-y-4 pl-9">
+            <ScopeConfig
+              selectedPath={scopePath}
+              isAdoConnected={isAdoConnected}
+              disabled={false}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Step 3: Review Fields */}
       <Card>
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isReviewFieldsSaving} position="card" />
           <StepHeader
-            step={2}
+            step={3}
             title="Review Fields"
             description={`Choose up to ${MAX_REVIEW_FIELDS} fields for reviewers.`}
           />
@@ -491,12 +544,12 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
         </CardContent>
       </Card>
 
-      {/* Step 3: Metadata Fields */}
+      {/* Step 4: Metadata Fields */}
       <Card>
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isMetadataSaving} position="card" />
           <StepHeader
-            step={3}
+            step={4}
             title="Metadata Fields"
             description="Choose up to 5 Azure DevOps fields to display as context during review."
           />
@@ -509,6 +562,30 @@ export default function ADOConfigTab({ config, initialReviewFields, initialMetad
               disabled={false}
               isSaving={isMetadataSaving}
               error={metadataError}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Step 5: Exclusions */}
+      <Card>
+        <CardContent className="relative pt-6 space-y-4">
+          <SavingIndicator isSaving={isExclusionsSaving} position="card" />
+          <StepHeader
+            step={5}
+            title="Exclusions"
+            description="Skip candidates that don't meet quality criteria during review."
+          />
+
+          <div className="space-y-4 pl-9">
+            <ExclusionsConfig
+              reviewFields={reviewFields}
+              exclusions={exclusions}
+              onExclusionsChange={handleExclusionsChange}
+              isAdoConnected={isAdoConnected}
+              disabled={false}
+              isSaving={isExclusionsSaving}
+              error={exclusionsError}
             />
           </div>
         </CardContent>

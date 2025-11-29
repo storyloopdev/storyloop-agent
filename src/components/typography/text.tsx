@@ -7,6 +7,8 @@ const textVariants = cva('', {
   variants: {
     variant: {
       body: 'text-base text-foreground',
+      /** Small text with medium weight - used for labels, titles in lists */
+      strong: 'text-sm font-medium text-foreground',
       secondary: 'text-sm text-muted-foreground',
       muted: 'text-sm text-muted-foreground',
       help: 'text-xs text-muted-foreground',

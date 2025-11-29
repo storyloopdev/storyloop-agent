@@ -215,34 +215,58 @@ export async function checkStaleAgents(): Promise<string[]> {
 }
 
 /**
- * Get agent logs with search
- * Filters by category='log' to only show application logs (not events)
+ * Signal type facet for chip generation
+ */
+export interface SignalTypeFacet {
+  type: string
+  count: number
+}
+
+/**
+ * Search agent signals across message, signal_type, and payload
+ * Returns signal type facets for Gmail-style chip refinement
  */
 export async function searchAgentLogs(
   workspaceId: string,
   searchQuery: string,
   options?: {
+    category?: SignalCategory
     severity?: SignalSeverity
+    signalType?: string  // Filter to specific signal type (from chip click)
     limit?: number
     offset?: number
   }
-): Promise<{ logs: AgentSignal[]; total: number }> {
+): Promise<{ logs: AgentSignal[]; total: number; signalTypeFacets: SignalTypeFacet[] }> {
   const supabase = await createSupabaseAdminClient()
 
   let query = supabase
     .from('agent_signals' as any)
     .select('*', { count: 'exact' })
     .eq('workspace_id', workspaceId)
-    .eq('category', 'log')  // Only application logs, not events
     .order('received_at', { ascending: false })
 
-  // Search in message field
-  if (searchQuery) {
-    query = query.ilike('message', `%${searchQuery}%`)
+  // SegmentedControl filters
+  if (options?.category) {
+    query = query.eq('category', options.category)
   }
 
   if (options?.severity) {
     query = query.eq('severity', options.severity)
+  }
+
+  // Chip filter (clicked signal type)
+  if (options?.signalType) {
+    query = query.eq('signal_type', options.signalType)
+  }
+
+  // Multi-field free text search (message, signal_type)
+  // Note: payload::text cast not supported in PostgREST filters, would need RPC for JSONB search
+  if (searchQuery) {
+    const escaped = searchQuery.replace(/[%_]/g, '\\$&')
+    const pattern = `%${escaped}%`
+    query = query.or(
+      `message.ilike.${pattern},signal_type.ilike.${pattern}`
+    )
   }
 
   if (options?.limit) {
@@ -259,10 +283,83 @@ export async function searchAgentLogs(
     throw new Error(`Failed to search agent logs: ${error.message}`)
   }
 
+  // Get signal type facets for chip generation (only when searching)
+  const facets = searchQuery
+    ? await getSignalTypeFacets(workspaceId, searchQuery, {
+        category: options?.category,
+        severity: options?.severity,
+      })
+    : []
+
   return {
     logs: data || [],
     total: count || 0,
+    signalTypeFacets: facets,
   }
+}
+
+/**
+ * Get signal type counts for chip generation
+ * Applies same base filters (search, category, severity) but groups by signal_type
+ */
+async function getSignalTypeFacets(
+  workspaceId: string,
+  searchQuery: string,
+  options?: {
+    category?: SignalCategory
+    severity?: SignalSeverity
+  }
+): Promise<SignalTypeFacet[]> {
+  const supabase = await createSupabaseAdminClient()
+
+  // Build a query to get distinct signal types with counts
+  // We need to use raw SQL via rpc or filter client-side
+  // For simplicity, fetch matching signals and aggregate client-side
+  // (acceptable for paginated results, could optimize with SQL later)
+
+  let query = supabase
+    .from('agent_signals' as any)
+    .select('signal_type')
+    .eq('workspace_id', workspaceId)
+
+  if (options?.category) {
+    query = query.eq('category', options.category)
+  }
+
+  if (options?.severity) {
+    query = query.eq('severity', options.severity)
+  }
+
+  // Apply same multi-field search
+  if (searchQuery) {
+    const escaped = searchQuery.replace(/[%_]/g, '\\$&')
+    const pattern = `%${escaped}%`
+    query = query.or(
+      `message.ilike.${pattern},signal_type.ilike.${pattern}`
+    )
+  }
+
+  // Limit to reasonable amount for facet aggregation
+  query = query.limit(1000)
+
+  const { data, error } = await query
+
+  if (error) {
+    console.error('Failed to get signal type facets:', error.message)
+    return []
+  }
+
+  // Aggregate counts by signal_type
+  const counts = new Map<string, number>()
+  for (const row of data || []) {
+    const type = row.signal_type as string
+    counts.set(type, (counts.get(type) || 0) + 1)
+  }
+
+  // Convert to array and sort by count descending
+  return Array.from(counts.entries())
+    .map(([type, count]) => ({ type, count }))
+    .sort((a, b) => b.count - a.count)
 }
 
 /**
