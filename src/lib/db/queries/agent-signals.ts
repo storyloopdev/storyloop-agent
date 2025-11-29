@@ -307,3 +307,55 @@ export async function cleanupOldSignals(retentionDays: number = 30): Promise<num
 
   return data?.length || 0
 }
+
+/**
+ * Activity point for visualization
+ */
+export interface ActivityPoint {
+  time: Date
+  type: 'heartbeat' | 'task' | 'error'
+}
+
+/**
+ * Get activity data for visualization (ActivityLine component)
+ * Returns simplified signal data over a time range
+ */
+export async function getActivityLineData(
+  workspaceId: string,
+  hours: number = 24
+): Promise<ActivityPoint[]> {
+  const supabase = await createSupabaseAdminClient()
+
+  const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
+
+  const { data, error } = await supabase
+    .from('agent_signals' as any)
+    .select('signal_type, received_at')
+    .eq('workspace_id', workspaceId)
+    .gte('received_at', since)
+    .order('received_at', { ascending: true })
+
+  if (error) {
+    console.error(`Failed to get activity line data: ${error.message}`)
+    return []
+  }
+
+  // Map signal types to activity types
+  return (data || []).map((signal: { signal_type: string; received_at: string }) => {
+    let type: 'heartbeat' | 'task' | 'error' = 'heartbeat'
+
+    if (signal.signal_type === 'error' || signal.signal_type === 'task_failed') {
+      type = 'error'
+    } else if (
+      signal.signal_type === 'task_started' ||
+      signal.signal_type === 'task_completed'
+    ) {
+      type = 'task'
+    }
+
+    return {
+      time: new Date(signal.received_at),
+      type,
+    }
+  })
+}

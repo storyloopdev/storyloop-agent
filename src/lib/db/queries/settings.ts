@@ -17,21 +17,9 @@ type WorkspaceRowWithSync = WorkspaceRow & {
   ado_review_fields?: unknown[] | null
 }
 
-export interface AdoConfiguration {
-  id?: string
-  organization: string
-  project: string
-  team: string
-  patToken: string
-  lastSync?: string
-  itemCount?: number
-  suggestion_endpoint?: string | null
-  suggestion_deployment?: string | null
-  suggestion_api_key_encrypted?: string | null
-  suggestion_vote_points?: number
-  metadata_fields?: string[]
-  pat_token_encrypted?: string
-}
+import type { AdoConfiguration } from '@/lib/db/types/settings.types'
+
+export type { AdoConfiguration }
 
 /**
  * get workspace settings by workspace ID

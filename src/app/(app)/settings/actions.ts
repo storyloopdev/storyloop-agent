@@ -7,7 +7,7 @@ import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
 import { syncService } from '@shared/services/sync.service'
-import { getAdoConfiguration, updateReviewFieldsConfig } from '@/lib/db/queries/settings'
+import { getAdoConfiguration, updateReviewFieldsConfig, setAdoConfiguration } from '@/lib/db/queries/settings'
 import {
   SetupConnectionSchema,
   transformSetupConnectionInput,
@@ -455,3 +455,26 @@ export const updateReviewFieldsAction = adminAction
       success: true,
     }
   })
+
+// ========== METADATA FIELDS CONFIGURATION ACTIONS ==========
+
+/**
+ * Updates metadata field configuration for a workspace
+ * Admin-only action
+ */
+export const updateMetadataFieldsAction = adminAction
+  .schema(
+    z.object({
+      metadataFields: z.array(z.string()).min(1, 'Select at least one metadata field'),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    await setAdoConfiguration(ctx.workspaceId, {
+      metadata_fields: data.metadataFields,
+    })
+
+    return {
+      success: true,
+    }
+  })
+

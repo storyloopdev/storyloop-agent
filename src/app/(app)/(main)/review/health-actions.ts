@@ -6,6 +6,7 @@ import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
 import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
+import { countCandidatesByStatus } from '@/lib/db/queries/candidates'
 
 export type HealthCheckResult = {
   success: boolean
@@ -203,6 +204,45 @@ export const checkReviewFieldsConfig = authActionWithWorkspace.action(
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to check review fields configuration',
+      }
+    }
+  }
+)
+
+export type DataCheckResult = {
+  hasPendingItems: boolean
+  pendingCount: number
+  message: string
+}
+
+/**
+ * Checks if there are pending candidates to review
+ * This determines if we're truly "all caught up" vs having a sync issue
+ */
+export const checkPendingData = authActionWithWorkspace.action(
+  async ({ ctx }): Promise<DataCheckResult> => {
+    try {
+      const pendingCount = await countCandidatesByStatus('PENDING', ctx.workspaceId)
+
+      if (pendingCount === 0) {
+        return {
+          hasPendingItems: false,
+          pendingCount: 0,
+          message: 'All caught up! No items pending review.',
+        }
+      }
+
+      return {
+        hasPendingItems: true,
+        pendingCount,
+        message: `${pendingCount} item${pendingCount > 1 ? 's' : ''} pending review`,
+      }
+    } catch (error) {
+      // If we can't check, assume there might be data
+      return {
+        hasPendingItems: false,
+        pendingCount: 0,
+        message: error instanceof Error ? error.message : 'Failed to check pending items',
       }
     }
   }

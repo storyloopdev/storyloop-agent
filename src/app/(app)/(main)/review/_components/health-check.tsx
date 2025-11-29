@@ -2,18 +2,16 @@
 
 import { useEffect, useRef } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import { Database, Cloud, Bot, FileText } from 'lucide-react'
+import { Database, Cloud, Bot, FileText, FolderOpen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/card'
-import { Inline } from '@/components/layout'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
 import {
@@ -21,9 +19,10 @@ import {
   checkAdoConnection,
   checkOpenAIConnection,
   checkReviewFieldsConfig,
+  checkPendingData,
 } from '../health-actions'
 
-type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'skipped'
+type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'warning' | 'skipped'
 
 // Status configuration (like status-header.tsx pattern)
 const checkStatusConfig = {
@@ -50,6 +49,12 @@ const checkStatusConfig = {
     textColor: 'text-red-600',
     bgColor: 'bg-red-50/50 dark:bg-red-950/20',
     label: 'Failed',
+  },
+  warning: {
+    dotColor: 'bg-amber-500',
+    textColor: 'text-amber-600',
+    bgColor: 'bg-amber-50/50 dark:bg-amber-950/20',
+    label: 'Unavailable',
   },
   skipped: {
     dotColor: 'bg-neutral-300',
@@ -84,6 +89,8 @@ interface HealthCheckRowProps {
     serverError?: string
   }
   onRetry: () => void
+  /** Optional services show warning instead of error - they don't block the user */
+  isOptional?: boolean
 }
 
 function HealthCheckRow({
@@ -93,8 +100,11 @@ function HealthCheckRow({
   status,
   result,
   onRetry,
+  isOptional = false,
 }: HealthCheckRowProps) {
-  const checkState = getCheckState(status, result)
+  const rawCheckState = getCheckState(status, result)
+  // Optional services show warning instead of error (they don't block reviewing)
+  const checkState = isOptional && rawCheckState === 'error' ? 'warning' : rawCheckState
   const config = checkStatusConfig[checkState]
   const isChecking = status === 'executing'
   const errorMessage = result?.serverError || result?.data?.message
@@ -103,10 +113,10 @@ function HealthCheckRow({
   const hadPreviousError = result?.data?.success === false || Boolean(result?.serverError)
 
   // Show retry button ONLY if:
-  // 1. Currently in error state (show "Retry")
+  // 1. Currently in error or warning state (show "Retry")
   // 2. Currently retrying after an error (show "Retrying...")
   // NOT during initial check when result is undefined
-  const showRetryButton = checkState === 'error' || (isChecking && hadPreviousError)
+  const showRetryButton = checkState === 'error' || checkState === 'warning' || (isChecking && hadPreviousError)
 
   return (
     <div
@@ -146,14 +156,21 @@ function HealthCheckRow({
         </div>
       </div>
 
-      {/* Error detail row (like WorkerCard settings row) */}
-      {checkState === 'error' && errorMessage && (
+      {/* Error/Warning detail row (like WorkerCard settings row) */}
+      {(checkState === 'error' || checkState === 'warning') && errorMessage && (
         <div
           className="border-t px-4 pb-3 pt-2"
           role="alert"
-          aria-live="assertive"
+          aria-live={checkState === 'error' ? 'assertive' : 'polite'}
         >
-          <p className="text-xs text-red-600 dark:text-red-400">{errorMessage}</p>
+          <p className={cn(
+            'text-xs',
+            checkState === 'error'
+              ? 'text-red-600 dark:text-red-400'
+              : 'text-amber-600 dark:text-amber-400'
+          )}>
+            {errorMessage}
+          </p>
         </div>
       )}
     </div>
@@ -189,42 +206,62 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
     result: reviewFieldsResult,
   } = useAction(checkReviewFieldsConfig)
 
+  const {
+    execute: executeDataCheck,
+    status: dataCheckStatus,
+    result: dataCheckResult,
+  } = useAction(checkPendingData)
+
   // Track if initial checks have run (prevents re-running when execute functions change)
   const hasRunInitialChecks = useRef(false)
 
-  // Run checks once on mount
+  // Run required checks on mount
   useEffect(() => {
     if (hasRunInitialChecks.current) return
     hasRunInitialChecks.current = true
     executeDbCheck()
     executeAdoCheck()
-    executeOpenAICheck()
     executeReviewFieldsCheck()
-  }, [executeDbCheck, executeAdoCheck, executeOpenAICheck, executeReviewFieldsCheck])
+  }, [executeDbCheck, executeAdoCheck, executeReviewFieldsCheck])
 
   const dbState = getCheckState(dbStatus, dbResult)
   const adoState = getCheckState(adoStatus, adoResult)
-  const openAIState = getCheckState(openAIStatus, openAIResult)
   const reviewFieldsState = getCheckState(reviewFieldsStatus, reviewFieldsResult)
 
-  // Compute overall status for summary
-  const allComplete =
-    dbStatus !== 'executing' &&
-    adoStatus !== 'executing' &&
-    openAIStatus !== 'executing' &&
-    reviewFieldsStatus !== 'executing' &&
-    dbStatus !== 'idle' &&
-    adoStatus !== 'idle' &&
-    openAIStatus !== 'idle' &&
-    reviewFieldsStatus !== 'idle'
+  // Check if required services have completed
+  const requiredChecksComplete =
+    dbStatus !== 'executing' && dbStatus !== 'idle' &&
+    adoStatus !== 'executing' && adoStatus !== 'idle' &&
+    reviewFieldsStatus !== 'executing' && reviewFieldsStatus !== 'idle'
 
-  const hasErrors =
-    dbState === 'error' || adoState === 'error' || openAIState === 'error' || reviewFieldsState === 'error'
-  const allPassed =
+  // Check if any required service has an error
+  const hasRequiredError =
+    dbState === 'error' || adoState === 'error' || reviewFieldsState === 'error'
+
+  const allRequiredPassed =
     dbState === 'success' &&
     adoState === 'success' &&
-    reviewFieldsState === 'success' &&
-    (openAIState === 'success' || openAIState === 'skipped')
+    reviewFieldsState === 'success'
+
+  // Run data check when required services pass
+  const hasRunDataCheck = useRef(false)
+  useEffect(() => {
+    if (!requiredChecksComplete || !allRequiredPassed || hasRunDataCheck.current) return
+    hasRunDataCheck.current = true
+    executeDataCheck()
+  }, [requiredChecksComplete, allRequiredPassed, executeDataCheck])
+
+  // Only check optional services if required services have problems
+  const hasRunOptionalChecks = useRef(false)
+  useEffect(() => {
+    if (!requiredChecksComplete || !hasRequiredError || hasRunOptionalChecks.current) return
+    hasRunOptionalChecks.current = true
+    executeOpenAICheck()
+  }, [requiredChecksComplete, hasRequiredError, executeOpenAICheck])
+
+  // Build data check result for display
+  const dataCheckMessage = dataCheckResult?.data?.message ?? ''
+  const pendingCount = dataCheckResult?.data?.pendingCount ?? 0
 
   return (
     <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-neutral-900/90">
@@ -238,7 +275,7 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
       </CardHeader>
 
       <CardContent className="space-y-3">
-        {/* Check Rows - Card-based like WorkerCard */}
+        {/* Required services - these block the user if not connected */}
         <HealthCheckRow
           icon={Database}
           label="Database"
@@ -258,15 +295,6 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
         />
 
         <HealthCheckRow
-          icon={Bot}
-          label="Azure OpenAI"
-          description="Service connection"
-          status={openAIStatus}
-          result={openAIResult}
-          onRetry={executeOpenAICheck}
-        />
-
-        <HealthCheckRow
           icon={FileText}
           label="Review Fields"
           description="Field configuration"
@@ -274,16 +302,33 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
           result={reviewFieldsResult}
           onRetry={executeReviewFieldsCheck}
         />
-      </CardContent>
 
-      {/* Footer - only show Continue when all pass */}
-      {allPassed && (
-        <CardFooter className="border-t pt-4">
-          <Inline justify="end" className="w-full">
-            <Button onClick={onRetry}>Continue</Button>
-          </Inline>
-        </CardFooter>
-      )}
+        {/* Optional services - only checked if required services have problems */}
+        <HealthCheckRow
+          icon={Bot}
+          label="Azure OpenAI"
+          description="Service connection"
+          status={openAIStatus}
+          result={openAIResult}
+          onRetry={executeOpenAICheck}
+          isOptional
+        />
+
+        {/* Data check - shows pending items count, allows refresh */}
+        <HealthCheckRow
+          icon={FolderOpen}
+          label="Pending Items"
+          description={pendingCount > 0 ? `${pendingCount} item${pendingCount > 1 ? 's' : ''} in queue` : 'Items awaiting review'}
+          status={dataCheckStatus}
+          result={{
+            data: {
+              success: dataCheckResult?.data?.hasPendingItems === false,
+              message: dataCheckMessage,
+            },
+          }}
+          onRetry={onRetry}
+        />
+      </CardContent>
     </Card>
   )
 }

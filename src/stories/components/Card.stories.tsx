@@ -112,3 +112,64 @@ export const FullExample: Story = {
     </Card>
   ),
 }
+
+/**
+ * Settings Form Pattern - The recommended pattern for settings/configuration forms.
+ *
+ * Key characteristics:
+ * - Title and description in CardContent (not CardHeader) for reduced height
+ * - CardFooter with border-t provides visual separation for action buttons
+ * - Buttons are right-aligned automatically by CardFooter
+ * - Use size="sm" for buttons in settings context
+ * - Input widths constrained with max-w-xs, max-w-sm, max-w-md
+ */
+export const SettingsFormPattern: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The standard pattern for settings forms. Uses CardContent for a compact header, and CardFooter for right-aligned action buttons with a separator border.',
+      },
+    },
+  },
+  render: () => (
+    <Card className="max-w-lg">
+      <CardContent className="pt-6 space-y-4">
+        {/* Compact header in content area */}
+        <div className="space-y-1.5">
+          <CardTitle>Azure OpenAI connection</CardTitle>
+          <CardDescription>Connection details and credentials for AI-powered features.</CardDescription>
+        </div>
+
+        {/* Form fields with constrained widths */}
+        <Stack gap={2}>
+          <Label htmlFor="endpoint">
+            Endpoint URL <span className="text-red-500">*</span>
+          </Label>
+          <Input
+            id="endpoint"
+            placeholder="https://your-resource.openai.azure.com/"
+            className="max-w-md"
+          />
+          <Text variant="help">Your Azure OpenAI resource endpoint</Text>
+        </Stack>
+
+        <Stack gap={2}>
+          <Label htmlFor="deployment">
+            Deployment name <span className="text-red-500">*</span>
+          </Label>
+          <Input
+            id="deployment"
+            placeholder="gpt-4o-mini"
+            className="max-w-xs"
+          />
+          <Text variant="help">The name of your deployed model</Text>
+        </Stack>
+      </CardContent>
+      <CardFooter>
+        <Button variant="outline" size="sm">Test connection</Button>
+        <Button size="sm">Save</Button>
+      </CardFooter>
+    </Card>
+  ),
+}

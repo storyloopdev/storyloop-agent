@@ -96,3 +96,26 @@ export const AllSizes: Story = {
     </div>
   ),
 }
+
+/**
+ * Input with maxLength constraint.
+ * Characters beyond the limit are prevented from being entered.
+ */
+export const WithMaxLength: Story = {
+  args: {
+    placeholder: 'Max 50 characters',
+    maxLength: 50,
+  },
+}
+
+/**
+ * Search input with autocomplete disabled.
+ * Use autoComplete="off" to prevent browser suggestions.
+ */
+export const SearchWithNoAutocomplete: Story = {
+  args: {
+    type: 'search',
+    placeholder: 'Search...',
+    autoComplete: 'off',
+  },
+}

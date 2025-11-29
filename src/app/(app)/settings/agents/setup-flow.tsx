@@ -11,6 +11,7 @@ import { ChevronDown, ChevronUp, Download, Key } from 'lucide-react'
 import { CodeBlock } from '@/components/code-block'
 import { InfoBox } from '@/components/info-box'
 import { ApiKeyGenerator } from '@/components/api-key-generator'
+import { StepHeader } from '@/components/step-header'
 
 interface SetupFlowProps {
   apiUrl: string
@@ -67,19 +68,13 @@ Start-Service -Name "AdnoAgent"`
       <Card>
         <CardContent className="pt-6">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium text-neutral-600">
-                1
-              </div>
-              <div>
-                <h3 className="font-medium text-neutral-900">Generate an API Key</h3>
-                <p className="text-sm text-neutral-600 mt-1">
-                  {existingKeyPrefix
-                    ? `You have an existing key (${existingKeyPrefix}...). Generate a new one if needed.`
-                    : 'Create a key to authenticate the agent with your workspace.'}
-                </p>
-              </div>
-            </div>
+            <StepHeader
+              step={1}
+              title="Generate an API Key"
+              description={existingKeyPrefix
+                ? `You have an existing key (${existingKeyPrefix}...). Generate a new one if needed.`
+                : 'Create a key to authenticate the agent with your workspace.'}
+            />
             <ApiKeyGenerator
               workspaceId={workspaceId}
               variant="dialog"
@@ -95,17 +90,11 @@ Start-Service -Name "AdnoAgent"`
       {/* Step 2: Install Agent */}
       <Card>
         <CardContent className="pt-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium text-neutral-600">
-              2
-            </div>
-            <div>
-              <h3 className="font-medium text-neutral-900">Run the install command</h3>
-              <p className="text-sm text-neutral-600 mt-1">
-                Run this command in PowerShell (as Administrator) on your server:
-              </p>
-            </div>
-          </div>
+          <StepHeader
+            step={2}
+            title="Run the install command"
+            description="Run this command in PowerShell (as Administrator) on your server:"
+          />
 
           {hasApiKey && (
             <InfoBox variant="success" showIcon>
@@ -180,17 +169,11 @@ Start-Service -Name "AdnoAgent"`
       {/* Step 3: Verify */}
       <Card>
         <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium text-neutral-600">
-              3
-            </div>
-            <div>
-              <h3 className="font-medium text-neutral-900">Verify connection</h3>
-              <p className="text-sm text-neutral-600 mt-1">
-                Return to the Agents page. Once the agent starts, it will appear automatically within 30 seconds.
-              </p>
-            </div>
-          </div>
+          <StepHeader
+            step={3}
+            title="Verify connection"
+            description="Return to the Agents page. Once the agent starts, it will appear automatically within 30 seconds."
+          />
         </CardContent>
       </Card>
     </div>

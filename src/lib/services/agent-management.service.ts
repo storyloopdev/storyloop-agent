@@ -19,6 +19,8 @@ import {
   checkStaleAgents,
   searchAgentLogs,
   getAgentActivitySummary,
+  getActivityLineData,
+  type ActivityPoint,
 } from '@/lib/db/queries/agent-signals'
 
 import { getWorkspaceAgentStatus } from '@/lib/db/queries/workspaces'
@@ -160,6 +162,7 @@ export class AgentManagementService {
       errors: number
       last_activity: string | null
     }
+    activityData: ActivityPoint[]
     recentTasks: any[]
     versionInfo: {
       currentVersion: string | null
@@ -171,6 +174,7 @@ export class AgentManagementService {
       config,
       taskStats,
       activitySummary,
+      activityData,
       recentTasks,
       recommendedVersion,
       latestHeartbeat,
@@ -179,6 +183,7 @@ export class AgentManagementService {
       getAgentConfig(workspaceId),
       getTaskStatistics(workspaceId),
       getAgentActivitySummary(workspaceId, 24),
+      getActivityLineData(workspaceId, 24),
       getRecentTasks(workspaceId, 10),
       getRecommendedVersion(),
       getLatestHeartbeat(workspaceId),
@@ -205,6 +210,7 @@ export class AgentManagementService {
       workerSettings,
       taskStats,
       activitySummary,
+      activityData,
       recentTasks,
       versionInfo: {
         currentVersion,

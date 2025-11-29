@@ -91,6 +91,8 @@ export function WorkspaceSettings({
                 required
                 minLength={2}
                 maxLength={100}
+                autoComplete="off"
+                className="max-w-sm"
                 aria-required="true"
                 aria-invalid={!!error}
               />

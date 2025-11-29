@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import { PageHeader } from '@/components/page-header'
-import { EmptyState } from '@/components/empty-state'
 import { InfoBox } from '@/components/info-box'
 import { Button } from '@/components/button'
-import { Activity, RefreshCw } from 'lucide-react'
+import { MetricCard } from '@/components/metric-card'
+import { ActivityLine, type ActivityPoint } from '@/components/activity-line'
+import { RefreshCw } from 'lucide-react'
 import type { AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
 
 // Import tabs
@@ -41,6 +42,7 @@ interface AgentDashboardProps {
       errors: number
       last_activity: string | null
     }
+    activityData: ActivityPoint[]
     recentTasks: any[]
     versionInfo: {
       currentVersion: string | null
@@ -76,26 +78,49 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
     return () => clearInterval(poll)
   }, [initialData.status, checkStatus])
 
-  // State: not_configured - No API key exists, show setup CTA
+  // Helper to format relative time - returns null if no heartbeat (let visual tell the story)
+  const formatRelativeTime = (dateStr: string | null) => {
+    if (!dateStr) return null
+    const date = new Date(dateStr)
+    const now = new Date()
+    const diff = now.getTime() - date.getTime()
+    const minutes = Math.floor(diff / 60000)
+    const hours = Math.floor(minutes / 60)
+    const days = Math.floor(hours / 24)
+    if (days > 0) return `${days}d ago`
+    if (hours > 0) return `${hours}h ago`
+    if (minutes > 0) return `${minutes}m ago`
+    return 'Just now'
+  }
+
+  // Status color mapping
+  const statusConfig: Record<AgentStatus, { dot: string; label: string }> = {
+    online: { dot: 'bg-green-500', label: 'Online' },
+    offline: { dot: 'bg-red-500', label: 'Offline' },
+    awaiting_connection: { dot: 'bg-amber-500', label: 'Awaiting connection' },
+    not_configured: { dot: 'bg-neutral-400', label: 'Not configured' },
+  }
+
+  // State: not_configured - No API key exists, show subtle setup prompt
   if (initialData.status === 'not_configured') {
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <PageHeader
           title="Agents"
           description="Background workers for sync and analysis."
         />
 
-        <div className="border border-dashed rounded-lg">
-          <EmptyState
-            icon={<Activity />}
-            title="No agent configured"
-            description="Generate an API key and install the agent to enable background sync and AI suggestions."
-            primaryAction={{
-              label: 'View Installation Guide',
-              href: '/settings/agents/install',
-            }}
-          />
-        </div>
+        <InfoBox variant="muted">
+          <p className="text-sm">
+            Generate an API key to enable background sync and AI suggestions.{' '}
+            <Link
+              href="/settings/agents/install"
+              className="font-medium hover:underline underline-offset-4"
+            >
+              View setup guide
+            </Link>
+          </p>
+        </InfoBox>
       </div>
     )
   }
@@ -105,53 +130,54 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
     const keyPrefix = initialData.agent.key_prefix || 'agnt_****'
 
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <PageHeader
           title="Agents"
           description="Background workers for sync and analysis."
         />
 
-        <InfoBox variant="warning" showIcon>
-          <div className="flex items-center justify-between">
-            <span>
-              Waiting for agent to connect...
-              <span className="text-xs ml-2 opacity-75">
-                Using key {keyPrefix}...
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-2 text-xs">
-              <span className={`h-1.5 w-1.5 rounded-full ${isChecking ? 'bg-amber-600 animate-pulse' : 'bg-amber-400'}`} />
+        <div className="border rounded-lg overflow-hidden">
+          {/* Status Section */}
+          <div className="px-4 py-3" role="status" aria-live="polite">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                <div>
+                  <span className="text-sm font-medium">Awaiting connection</span>
+                  <span className="text-xs text-muted-foreground ml-3">
+                    Key: {keyPrefix}...
+                  </span>
+                </div>
+              </div>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={checkStatus}
                 disabled={isChecking}
-                className="h-6 px-2 text-xs"
+                className="h-7 px-2 text-xs"
               >
-                <RefreshCw className={`h-3 w-3 mr-1 ${isChecking ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-3 w-3 mr-1.5 ${isChecking ? 'animate-spin' : ''}`} />
                 Check
               </Button>
-            </span>
+            </div>
+            <div className="mt-3">
+              <Link
+                href="/settings/agents/install"
+                className="text-sm text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+              >
+                Installation guide
+              </Link>
+            </div>
           </div>
-        </InfoBox>
-
-        <div className="border border-dashed rounded-lg">
-          <EmptyState
-            icon={<Activity />}
-            title="Agent not connected"
-            description="Install and start the agent using your API key. The agent will automatically connect once running."
-            primaryAction={{
-              label: 'View Installation Guide',
-              href: '/settings/agents/install',
-            }}
-          />
         </div>
       </div>
     )
   }
 
+  const config = statusConfig[initialData.status]
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         title="Agents"
         description="Background workers for sync and analysis."
@@ -160,72 +186,69 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
       {/* Status & Metrics Card */}
       <div className="border rounded-lg overflow-hidden">
         {/* Status Section */}
-        <div className="px-4 py-3 border-b">
-          {/* Header */}
-          <div className="text-xs font-medium text-muted-foreground mb-2">Status</div>
-
+        <div className="px-4 py-3 border-b" role="status" aria-live="polite">
           {/* Status Line */}
-          <div className="flex items-center justify-between">
-            <span className={`text-sm font-medium ${
-              initialData.status === 'online' ? 'text-foreground' :
-              initialData.status === 'offline' ? 'text-red-600/60' :
-              initialData.status === 'awaiting_connection' ? 'text-amber-600' :
-              'text-muted-foreground'
-            }`}>
-              {initialData.status === 'online' ? 'Agent online' :
-               initialData.status === 'offline' ? 'Agent offline' :
-               initialData.status === 'awaiting_connection' ? 'Awaiting connection' :
-               'No agent'}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {initialData.lastHeartbeat ?
-                (() => {
-                  const date = new Date(initialData.lastHeartbeat)
-                  const now = new Date()
-                  const diff = now.getTime() - date.getTime()
-                  const minutes = Math.floor(diff / 60000)
-                  const hours = Math.floor(minutes / 60)
-                  const days = Math.floor(hours / 24)
-                  if (days > 0) return `${days}d ago`
-                  if (hours > 0) return `${hours}h ago`
-                  if (minutes > 0) return `${minutes}m ago`
-                  return 'Just now'
-                })() :
-                'No heartbeat'}
-            </span>
+          <div className="flex items-center gap-3">
+            <span className={`h-2.5 w-2.5 rounded-full ${config.dot}`} />
+            <div>
+              <span className="text-sm font-medium">{config.label}</span>
+              {formatRelativeTime(initialData.lastHeartbeat) && (
+                <span className="text-xs text-muted-foreground ml-3">
+                  {formatRelativeTime(initialData.lastHeartbeat)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Activity Line */}
+          <div className="mt-3">
+            <ActivityLine
+              data={initialData.activityData}
+              range="24h"
+              height={24}
+              buckets={48}
+            />
           </div>
 
           {/* Setup guide - visible when offline */}
           {initialData.status === 'offline' && (
-            <div className="mt-2 pt-2 border-t">
+            <div className="mt-3">
               <Link
                 href="/settings/agents/install"
-                className="text-sm text-blue-600 hover:text-blue-700 hover:underline font-medium"
+                className="text-sm text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
               >
-                Setup guide
+                Installation guide
               </Link>
             </div>
           )}
         </div>
 
         {/* Metrics Section */}
-        <div className="grid grid-cols-4 divide-x">
-          <div className="px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">Pending</p>
-            <p className="text-2xl font-semibold mt-1">{initialData.taskStats.pending}</p>
-          </div>
-          <div className="px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">Running</p>
-            <p className="text-2xl font-semibold mt-1">{initialData.taskStats.running}</p>
-          </div>
-          <div className="px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">Completed</p>
-            <p className="text-2xl font-semibold mt-1">{initialData.taskStats.completed}</p>
-          </div>
-          <div className="px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">Failed</p>
-            <p className="text-2xl font-semibold mt-1">{initialData.taskStats.failed}</p>
-          </div>
+        <div
+          className="grid grid-cols-4 gap-3 p-4"
+          role="group"
+          aria-label="Task statistics"
+        >
+          <MetricCard
+            value={initialData.taskStats.pending}
+            label="Pending"
+            variant="neutral"
+          />
+          <MetricCard
+            value={initialData.taskStats.running}
+            label="Running"
+            variant="neutral"
+          />
+          <MetricCard
+            value={initialData.taskStats.completed}
+            label="Completed"
+            variant="success"
+          />
+          <MetricCard
+            value={initialData.taskStats.failed}
+            label="Failed"
+            variant={initialData.taskStats.failed > 0 ? 'error' : 'neutral'}
+          />
         </div>
       </div>
 

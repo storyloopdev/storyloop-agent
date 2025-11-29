@@ -1,54 +1,61 @@
-﻿'use client'
+'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect, useCallback } from 'react'
 import { useAction } from 'next-safe-action/hooks'
-import type { AdoConfiguration } from '@/lib/db/queries/settings'
-import type { ReviewFieldConfig } from '@shared/review-fields'
+import { X, Search, Loader2 } from 'lucide-react'
+import type { AdoConfiguration } from '@/lib/db/types/settings.types'
+import type { ReviewFieldConfig, ADOFieldSearchResult } from '@shared/review-fields'
 
-import { FormSection } from '@/components/form-section'
-import { FieldBlock } from '@/components/field-block'
-import { FormError } from '@/components/form-error'
-import { InfoBox } from '@/components/info-box'
-import { RevealableInput } from '@/components/revealable-input'
-import { ReviewFieldsConfig } from '@/components/review-fields-config'
-import { ToggleTile } from '@/components/toggle-tile'
 import { Button } from '@/components/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/card'
+import { Card, CardContent, CardFooter } from '@/components/card'
 import { Input } from '@/components/input'
-import { Stack, Inline, Grid } from '@/components/layout'
+import { InfoBox } from '@/components/info-box'
+import { Label } from '@/components/label'
+import { RetryableError } from '@/components/retryable-error'
+import { RevealableInput } from '@/components/revealable-input'
+import { SavingIndicator } from '@/components/saving-indicator'
+import { StepHeader } from '@/components/step-header'
+import { Text } from '@/components/typography/text'
+import { ToggleTile } from '@/components/toggle-tile'
+import {
+  MAX_REVIEW_FIELDS,
+  MIN_SEARCH_CHARS,
+  SEARCH_DEBOUNCE_MS,
+  generateFieldId,
+} from '@shared/review-fields'
 import {
   DEFAULT_METADATA_FIELDS,
   METADATA_FIELDS,
   type MetadataFieldId,
   isMetadataFieldId,
 } from '@shared/metadata'
+import {
+  updateConnection,
+  testConnection,
+  updateReviewFieldsAction,
+  updateMetadataFieldsAction,
+  searchAdoFieldsAction,
+} from '../actions'
 
-import { updateConnection, testConnection, updateReviewFieldsAction } from '../actions'
+// Azure DevOps field limits
+const MAX_ORG_LENGTH = 50
+const MAX_PROJECT_LENGTH = 64
+const MAX_SEARCH_LENGTH = 50
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
   initialReviewFields: ReviewFieldConfig[]
 }
 
-function arraysEqual(a: MetadataFieldId[], b: MetadataFieldId[]): boolean {
-  if (a.length !== b.length) return false
-  const aSorted = [...a].sort()
-  const bSorted = [...b].sort()
-  return aSorted.every((value, index) => value === bSorted[index])
-}
-
-function reviewFieldsEqual(a: ReviewFieldConfig[], b: ReviewFieldConfig[]): boolean {
-  if (a.length !== b.length) return false
-  return a.every((field, index) => {
-    const other = b[index]
-    return (
-      field.id === other?.id &&
-      field.adoReferenceName === other?.adoReferenceName &&
-      field.priority === other?.priority
-    )
-  })
-}
-
+/**
+ * ADOConfigTab - Azure DevOps Configuration Client Component
+ *
+ * Must be client because:
+ * - Uses useState for form inputs and UI state
+ * - Uses useAction for server action invocation with loading states
+ * - Uses useEffect for debounced search
+ * - Uses useCallback for memoized handlers
+ */
 export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigTabProps) {
   const initialMetadata = useMemo<MetadataFieldId[]>(() => {
     const configured = config?.metadata_fields?.filter(isMetadataFieldId)
@@ -58,18 +65,28 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
     return DEFAULT_METADATA_FIELDS
   }, [config?.metadata_fields])
 
+  // Connection state
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
-  const [metadataFields, setMetadataFields] = useState<MetadataFieldId[]>(initialMetadata)
-  const [reviewFields, setReviewFields] = useState<ReviewFieldConfig[]>(initialReviewFields)
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
-  const [metadataError, setMetadataError] = useState<string | null>(null)
+
+  // Review fields state
+  const [reviewFields, setReviewFields] = useState<ReviewFieldConfig[]>(initialReviewFields)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<ADOFieldSearchResult[]>([])
+  const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [reviewFieldsError, setReviewFieldsError] = useState<string | null>(null)
+
+  // Metadata state
+  const [metadataFields, setMetadataFields] = useState<MetadataFieldId[]>(initialMetadata)
+  const [metadataError, setMetadataError] = useState<string | null>(null)
 
   const organizationChanged = config ? organization !== config.organization : organization.length > 0
   const projectChanged = config ? project !== config.project : project.length > 0
+  const isAdoConnected = !!config
 
+  // Actions
   const { execute, status, result } = useAction(updateConnection, {
     onSuccess: ({ data }) => {
       if (data?.success) {
@@ -102,15 +119,109 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
       setReviewFieldsError(null)
     },
     onError: ({ error }) => {
-      setReviewFieldsError(error.serverError || 'Failed to update review fields.')
+      setReviewFieldsError(error.serverError || 'Failed to save review fields.')
     },
   })
 
-  const toggleMetadataField = (id: MetadataFieldId) => {
-    setMetadataFields((current) =>
-      current.includes(id) ? current.filter((field) => field !== id) : [...current, id],
-    )
-  }
+  const { execute: executeUpdateMetadataFields, status: metadataFieldsStatus } = useAction(updateMetadataFieldsAction, {
+    onSuccess: () => {
+      setMetadataError(null)
+    },
+    onError: ({ error }) => {
+      setMetadataError(error.serverError || 'Failed to save metadata fields.')
+    },
+  })
+
+  const { execute: searchFields, status: searchStatus } = useAction(searchAdoFieldsAction, {
+    onSuccess: ({ data }) => {
+      if (data) {
+        setSearchResults(data)
+      }
+    },
+    onError: () => {
+      setSearchResults([])
+    },
+  })
+
+  const isSearching = searchStatus === 'executing'
+
+  // Debounced search effect
+  useEffect(() => {
+    if (!isAdoConnected || searchQuery.length < MIN_SEARCH_CHARS) {
+      return
+    }
+
+    const timer = setTimeout(() => {
+      searchFields({ query: searchQuery })
+    }, SEARCH_DEBOUNCE_MS)
+
+    return () => clearTimeout(timer)
+  }, [searchQuery, isAdoConnected, searchFields])
+
+  // Clear results when query becomes too short (derived from state)
+  const effectiveSearchResults = searchQuery.length >= MIN_SEARCH_CHARS ? searchResults : []
+
+  const handleAddField = useCallback(
+    (result: ADOFieldSearchResult) => {
+      if (reviewFields.length >= MAX_REVIEW_FIELDS) return
+
+      const fieldId = generateFieldId(result.referenceName)
+      if (reviewFields.some((f) => f.id === fieldId)) return
+
+      const newField: ReviewFieldConfig = {
+        id: fieldId,
+        adoReferenceName: result.referenceName,
+        label: result.name,
+        type: result.type.toLowerCase() as 'string' | 'html' | 'plainText',
+        priority: reviewFields.length + 1,
+      }
+
+      const updatedFields = [...reviewFields, newField]
+      setReviewFields(updatedFields)
+      setSearchQuery('')
+      setSearchResults([])
+
+      // Auto-save
+      executeUpdateReviewFields({ reviewFields: updatedFields })
+    },
+    [reviewFields, executeUpdateReviewFields]
+  )
+
+  const handleRemoveField = useCallback(
+    (fieldId: string) => {
+      const updated = reviewFields.filter((f) => f.id !== fieldId)
+      const recalculated = updated.map((field, index) => ({
+        ...field,
+        priority: index + 1,
+      }))
+      setReviewFields(recalculated)
+
+      // Auto-save
+      executeUpdateReviewFields({ reviewFields: recalculated })
+    },
+    [reviewFields, executeUpdateReviewFields]
+  )
+
+  const toggleMetadataField = useCallback(
+    (id: MetadataFieldId) => {
+      const updated = metadataFields.includes(id)
+        ? metadataFields.filter((field) => field !== id)
+        : [...metadataFields, id]
+
+      // Prevent saving empty array
+      if (updated.length === 0) {
+        setMetadataError('Select at least one metadata field.')
+        return
+      }
+
+      setMetadataFields(updated)
+      setMetadataError(null)
+
+      // Auto-save
+      executeUpdateMetadataFields({ metadataFields: updated })
+    },
+    [metadataFields, executeUpdateMetadataFields]
+  )
 
   const handleTest = () => {
     setTestResult(null)
@@ -121,168 +232,313 @@ export default function ADOConfigTab({ config, initialReviewFields }: ADOConfigT
     })
   }
 
-  const handleSave = async () => {
-    setMetadataError(null)
-    setReviewFieldsError(null)
-
-    if (metadataFields.length === 0) {
-      setMetadataError('Select at least one metadata field to display.')
-      return
-    }
-
+  const handleSaveConnection = () => {
     if (!config && !patToken) {
-      setMetadataError('Enter your PAT token to configure Azure DevOps.')
+      setTestResult({
+        success: false,
+        message: 'Enter your PAT token to configure Azure DevOps.',
+      })
       return
     }
 
     if ((organizationChanged || projectChanged) && !patToken) {
-      setMetadataError('Enter a new PAT token when changing Azure DevOps organization or project.')
+      setTestResult({
+        success: false,
+        message: 'Enter a new PAT token when changing organization or project.',
+      })
       return
     }
 
-    // Save connection settings
     execute({
       organization,
       project,
       patToken: patToken || undefined,
-      metadataFields,
+      metadataFields: initialMetadata, // Keep existing metadata
     })
-
-    // Save review fields if they changed
-    const reviewFieldsChanged = !reviewFieldsEqual(reviewFields, initialReviewFields)
-    if (reviewFieldsChanged) {
-      executeUpdateReviewFields({ reviewFields })
-    }
   }
 
-  const isLoading = status === 'executing' || reviewFieldsStatus === 'executing'
+  const isConnectionSaving = status === 'executing'
+  const isReviewFieldsSaving = reviewFieldsStatus === 'executing'
+  const isMetadataSaving = metadataFieldsStatus === 'executing'
   const isTesting = testStatus === 'executing'
 
-  const hasChanges =
+  // Retry handlers for failed saves
+  const handleRetryReviewFields = useCallback(() => {
+    setReviewFieldsError(null)
+    executeUpdateReviewFields({ reviewFields })
+  }, [reviewFields, executeUpdateReviewFields])
+
+  const handleRetryMetadataFields = useCallback(() => {
+    setMetadataError(null)
+    executeUpdateMetadataFields({ metadataFields })
+  }, [metadataFields, executeUpdateMetadataFields])
+
+  const hasConnectionChanges =
     organization !== (config?.organization || '') ||
     project !== (config?.project || '') ||
-    patToken !== '' ||
-    !arraysEqual(metadataFields, initialMetadata) ||
-    !reviewFieldsEqual(reviewFields, initialReviewFields)
+    patToken !== ''
+
+  const canAddMoreFields = reviewFields.length < MAX_REVIEW_FIELDS
+  const showSearchResults = isSearchFocused && effectiveSearchResults.length > 0
 
   return (
-    <Stack gap={8}>
+    <div className="space-y-6">
+      {/* Step 1: Connection */}
       <Card>
-        <CardHeader>
-          <CardTitle>Azure DevOps connection</CardTitle>
-          <CardDescription>Azure DevOps connection details and credentials used for syncing.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Stack gap={6}>
-            <FormSection title="Azure DevOps details">
-              <FieldBlock
+        <CardContent className="pt-6 space-y-4">
+          <StepHeader
+            step={1}
+            title="Connect to Azure DevOps"
+            description="Configure your organization, project, and authentication."
+          />
+
+          <div className="space-y-4 pl-9">
+            {/* Organization - sized for typical org names (~15-25 chars) */}
+            <div className="space-y-2">
+              <Label htmlFor="organization">
+                Organization <span className="text-red-500">*</span>
+              </Label>
+              <Input
                 id="organization"
-                label="Organization"
-                required
-                helpText={
-                  <span>
-                    From https://dev.azure.com/<span className="font-medium">your-organization</span>
-                  </span>
-                }
-              >
-                <Input
-                  id="organization"
-                  value={organization}
-                  onChange={(e) => setOrganization(e.target.value)}
-                  placeholder="your-organization"
-                  disabled={isLoading}
-                />
-              </FieldBlock>
+                value={organization}
+                onChange={(e) => setOrganization(e.target.value)}
+                placeholder="your-organization"
+                disabled={isConnectionSaving}
+                className="max-w-xs"
+                maxLength={MAX_ORG_LENGTH}
+                autoComplete="off"
+              />
+              <Text variant="help">
+                From https://dev.azure.com/<span className="font-medium">your-org</span>
+              </Text>
+            </div>
 
-              <FieldBlock id="project" label="Project" required>
-                <Input
-                  id="project"
-                  value={project}
-                  onChange={(e) => setProject(e.target.value)}
-                  placeholder="RegOps Systems"
-                  disabled={isLoading}
-                />
-              </FieldBlock>
+            {/* Project - sized for typical project names (~15-25 chars) */}
+            <div className="space-y-2">
+              <Label htmlFor="project">
+                Project <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="project"
+                value={project}
+                onChange={(e) => setProject(e.target.value)}
+                placeholder="MyProject"
+                disabled={isConnectionSaving}
+                className="max-w-xs"
+                maxLength={MAX_PROJECT_LENGTH}
+                autoComplete="off"
+              />
+            </div>
 
+            {/* PAT Token - wider for long tokens, but masked so visual cue less critical */}
+            <div className="max-w-sm">
               <RevealableInput
                 id="patToken"
                 label="Personal access token"
                 value={patToken}
                 onChange={(event) => setPatToken(event.target.value)}
                 placeholder="••••••••••"
-                helpText={`Work Items (Read) scope. Stored securely.${config ? ' Leave blank to keep the saved token.' : ''}`}
-                disabled={isLoading}
+                helpText={`Work Items (Read) scope.${config ? ' Leave blank to keep saved token.' : ''}`}
+                disabled={isConnectionSaving}
+                required
                 isConfigured={!!config?.pat_token_encrypted}
               />
-            </FormSection>
+            </div>
 
             {testResult && (
-              <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon>
+              <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon className="max-w-sm">
                 {testResult.message}
               </InfoBox>
             )}
 
             {result.serverError && (
-              <InfoBox variant="error" showIcon>
+              <InfoBox variant="error" showIcon className="max-w-sm">
                 {result.serverError}
               </InfoBox>
             )}
-          </Stack>
+          </div>
         </CardContent>
         <CardFooter>
-          <Inline justify="end" gap={3}>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleTest}
-              disabled={
-                isTesting ||
-                isLoading ||
-                !organization ||
-                !project ||
-                (!patToken && !config)
-              }
-            >
-              {isTesting ? 'Testing…' : 'Test connection'}
-            </Button>
-            <Button type="button" onClick={handleSave} disabled={isLoading || !organization || !project || !hasChanges}>
-              {isLoading ? 'Saving…' : 'Save changes'}
-            </Button>
-          </Inline>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleTest}
+            disabled={isTesting || isConnectionSaving || !organization || !project || (!patToken && !config)}
+          >
+            {isTesting ? 'Testing…' : 'Test connection'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSaveConnection}
+            disabled={isConnectionSaving || isTesting || !organization || !project || !hasConnectionChanges}
+          >
+            {isConnectionSaving ? 'Saving…' : 'Save'}
+          </Button>
         </CardFooter>
       </Card>
 
+      {/* Step 2: Review Fields */}
       <Card>
-        <CardHeader>
-          <CardTitle>Metadata shown in review</CardTitle>
-          <CardDescription>Choose the Azure DevOps fields reviewers see alongside each work item.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Stack gap={4}>
-            <Grid cols={2} gap={2}>
-              {METADATA_FIELDS.map((field) => (
-                <ToggleTile
-                  key={field.id}
-                  checked={metadataFields.includes(field.id)}
-                  title={field.label}
-                  description={field.description}
-                  onClick={() => toggleMetadataField(field.id)}
-                  disabled={isLoading}
-                />
-              ))}
-            </Grid>
-            <FormError error={metadataError} />
-          </Stack>
+        <CardContent className="relative pt-6 space-y-4">
+          <SavingIndicator isSaving={isReviewFieldsSaving} position="card" />
+          <StepHeader
+            step={2}
+            title="Review Fields"
+            description={`Choose up to ${MAX_REVIEW_FIELDS} fields for reviewers.`}
+          />
+
+          <div className="space-y-4 pl-9">
+            {!isAdoConnected && (
+              <InfoBox variant="warning" showIcon>
+                Connect to Azure DevOps above to configure review fields.
+              </InfoBox>
+            )}
+
+            {/* Search input - shown first so selected fields appear below */}
+            {canAddMoreFields && isAdoConnected && (
+              <div className="relative max-w-md">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="field-search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setIsSearchFocused(true)}
+                    onBlur={() => {
+                      setTimeout(() => setIsSearchFocused(false), 200)
+                    }}
+                    placeholder="Search Azure DevOps fields..."
+                    className="pl-10"
+                    disabled={isReviewFieldsSaving}
+                    autoComplete="off"
+                    maxLength={MAX_SEARCH_LENGTH}
+                  />
+                  {isSearching && (
+                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+                  )}
+                </div>
+                {searchQuery.length > 0 && searchQuery.length < MIN_SEARCH_CHARS && (
+                  <Text variant="help" className="mt-1">
+                    Type at least {MIN_SEARCH_CHARS} characters to search
+                  </Text>
+                )}
+
+                {/* Search results dropdown */}
+                {showSearchResults && (
+                  <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-64 overflow-auto rounded-md border bg-popover shadow-md">
+                    <ul className="py-1" role="listbox">
+                      {effectiveSearchResults.map((result) => {
+                        const isSelected = reviewFields.some(
+                          (f) => f.id === generateFieldId(result.referenceName)
+                        )
+
+                        return (
+                          <li key={result.referenceName}>
+                            <button
+                              type="button"
+                              className={`w-full px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed ${
+                                isSelected ? 'opacity-50' : ''
+                              }`}
+                              onClick={() => !isSelected && handleAddField(result)}
+                              disabled={isSelected || isReviewFieldsSaving}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="font-medium truncate">{result.name}</div>
+                                  <div className="text-xs text-muted-foreground truncate">{result.referenceName}</div>
+                                </div>
+                                <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
+                                  {result.type}
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Selected fields list - shown below search */}
+            {reviewFields.length > 0 && (
+              <div className="space-y-2">
+                {reviewFields.map((field) => (
+                  <div
+                    key={field.id}
+                    className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-xs font-medium text-primary">
+                        {field.priority}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium truncate">{field.label}</div>
+                        <div className="text-xs text-muted-foreground truncate">{field.adoReferenceName}</div>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemoveField(field.id)}
+                      disabled={isReviewFieldsSaving}
+                      aria-label={`Remove ${field.label}`}
+                      className="shrink-0 ml-2"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {reviewFieldsError && (
+              <RetryableError
+                message={reviewFieldsError}
+                onRetry={handleRetryReviewFields}
+                isRetrying={isReviewFieldsSaving}
+                className="max-w-md"
+              />
+            )}
+          </div>
         </CardContent>
       </Card>
 
-      <ReviewFieldsConfig
-        selectedFields={reviewFields}
-        onFieldsChange={setReviewFields}
-        isAdoConnected={!!config}
-        disabled={isLoading}
-        error={reviewFieldsError}
-      />
-    </Stack>
+      {/* Step 3: Metadata Fields */}
+      <Card>
+        <CardContent className="relative pt-6 space-y-4">
+          <SavingIndicator isSaving={isMetadataSaving} position="card" />
+          <StepHeader
+            step={3}
+            title="Metadata Fields"
+            description="Choose the fields reviewers see alongside each work item."
+          />
+
+          <div className="space-y-2 pl-9 max-w-md">
+            {METADATA_FIELDS.map((field) => (
+              <ToggleTile
+                key={field.id}
+                checked={metadataFields.includes(field.id)}
+                title={field.label}
+                onClick={() => toggleMetadataField(field.id)}
+                disabled={isMetadataSaving}
+                className="py-2.5 px-3"
+              />
+            ))}
+            {metadataError && (
+              <RetryableError
+                message={metadataError}
+                onRetry={handleRetryMetadataFields}
+                isRetrying={isMetadataSaving}
+              />
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }

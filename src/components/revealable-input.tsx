@@ -35,7 +35,7 @@ export function RevealableInput({
     <div className={cn('space-y-1.5', className)}>
       {label && (
         <div className="flex items-center justify-between">
-          <label htmlFor={id} className="text-sm text-neutral-500">
+          <label htmlFor={id} className="text-sm font-medium leading-none">
             {label}
             {required && (
               <span className="text-red-500 ml-0.5" aria-label="required">
