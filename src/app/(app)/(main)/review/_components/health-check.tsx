@@ -278,19 +278,7 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
             Application
           </h3>
 
-          {/* Review Fields - configuration state, not a service */}
-          <HealthCheckRow
-            icon={FileText}
-            label="Review Fields"
-            description="Field configuration"
-            status={reviewFieldsStatus}
-            result={reviewFieldsResult}
-            onRetry={executeReviewFieldsCheck}
-            category="service"
-            isOptional
-          />
-
-          {/* Data check - purely informational, shows pending items count */}
+          {/* Pending Items - purely informational, shows queue count */}
           <HealthCheckRow
             icon={FolderOpen}
             label="Pending Items"
@@ -305,6 +293,18 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
             }}
             onRetry={onRetry}
             category="data"
+          />
+
+          {/* Review Fields - configuration state, shows warning not error */}
+          <HealthCheckRow
+            icon={FileText}
+            label="Review Fields"
+            description="Field configuration"
+            status={reviewFieldsStatus}
+            result={reviewFieldsResult}
+            onRetry={executeReviewFieldsCheck}
+            category="service"
+            isOptional
           />
         </div>
 

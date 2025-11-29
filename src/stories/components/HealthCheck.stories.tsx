@@ -177,7 +177,7 @@ function HealthCheckDisplay({
           System Status
         </CardTitle>
         <CardDescription>
-          Checking service connections
+          Verifying application and service status
         </CardDescription>
       </CardHeader>
 
@@ -188,6 +188,16 @@ function HealthCheckDisplay({
             Application
           </h3>
 
+          {/* Pending Items - purely informational, shows queue count */}
+          <StaticCheckRow
+            icon={FolderOpen}
+            label="Pending Items"
+            description={pendingCount > 0 ? `${pendingCount.toLocaleString()} item${pendingCount > 1 ? 's' : ''} in queue` : 'No items in queue'}
+            state={dataState}
+            message={dataMessage}
+            category="data"
+          />
+
           {/* Review Fields - configuration state, shows warning not error */}
           <StaticCheckRow
             icon={FileText}
@@ -197,15 +207,6 @@ function HealthCheckDisplay({
             message={reviewFieldsMessage}
             category="service"
             isOptional
-          />
-
-          <StaticCheckRow
-            icon={FolderOpen}
-            label="Pending Items"
-            description={pendingCount > 0 ? `${pendingCount.toLocaleString()} item${pendingCount > 1 ? 's' : ''} in queue` : 'No items in queue'}
-            state={dataState}
-            message={dataMessage}
-            category="data"
           />
         </div>
 
