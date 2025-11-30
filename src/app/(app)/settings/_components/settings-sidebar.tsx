@@ -1,3 +1,10 @@
+/**
+ * SettingsSidebar - Settings navigation with collapsible sections
+ *
+ * Must be client because:
+ * - Uses usePathname hook for active state detection
+ * - Uses Collapsible component with interactive expand/collapse
+ */
 'use client'
 
 import Link from 'next/link'
@@ -59,12 +66,14 @@ export function SettingsSidebar({ groups }: SettingsSidebarProps) {
     isActive(item.href) || (item.children?.some((child) => isActive(child.href)) ?? false)
 
   return (
-    <Sidebar collapsible="none" className="shrink-0 border-r">
-      <SidebarContent>
+    <Sidebar>
+      <SidebarContent className="p-4">
         {groups.map((group) => (
-          <SidebarGroup key={group.title}>
-            <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
-            <SidebarMenu>
+          <SidebarGroup key={group.title} className="p-0">
+            <SidebarGroupLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-0 mb-2">
+              {group.title}
+            </SidebarGroupLabel>
+            <SidebarMenu className="gap-1">
               {group.items
                 .filter((item) => item.showInNav !== false)
                 .map((item) => (
@@ -100,9 +109,13 @@ function NavMenuItem({
   if (!hasChildren) {
     return (
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={isActive(item.href)}>
+        <SidebarMenuButton
+          asChild
+          isActive={isActive(item.href)}
+          className="text-sm font-medium text-foreground hover:bg-muted/50 data-[active=true]:bg-muted data-[active=true]:text-foreground"
+        >
           <Link href={item.href}>
-            {Icon && <Icon />}
+            {Icon && <Icon className="size-4 text-muted-foreground" />}
             <span>{item.label}</span>
           </Link>
         </SidebarMenuButton>
@@ -117,17 +130,24 @@ function NavMenuItem({
     >
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton isActive={isParentActive(item)}>
-            {Icon && <Icon />}
+          <SidebarMenuButton
+            isActive={isParentActive(item)}
+            className="text-sm font-medium text-foreground hover:bg-muted/50 data-[active=true]:bg-muted data-[active=true]:text-foreground"
+          >
+            {Icon && <Icon className="size-4 text-muted-foreground" />}
             <span>{item.label}</span>
-            <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+            <ChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-data-[state=open]/collapsible:rotate-90" />
           </SidebarMenuButton>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <SidebarMenuSub>
+          <SidebarMenuSub className="border-l border-border ml-4 pl-3">
             {visibleChildren.map((child) => (
               <SidebarMenuSubItem key={child.href}>
-                <SidebarMenuSubButton asChild isActive={isActive(child.href)}>
+                <SidebarMenuSubButton
+                  asChild
+                  isActive={isActive(child.href)}
+                  className="text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 data-[active=true]:text-foreground data-[active=true]:bg-muted/50"
+                >
                   <Link href={child.href}>{child.label}</Link>
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>

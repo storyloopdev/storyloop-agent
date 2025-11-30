@@ -63,7 +63,7 @@ interface SiteFooterProps {
 
 export function SiteFooter({ className }: SiteFooterProps) {
   return (
-    <footer className={cn('border-t bg-muted/30', className)}>
+    <footer className={cn('relative z-20 border-t bg-background', className)}>
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {sections.map((section) => (

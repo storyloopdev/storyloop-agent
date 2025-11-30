@@ -1,5 +1,7 @@
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
+import { PageShell } from '@/components/layout'
 import { SettingsSidebar } from './_components/settings-sidebar'
+import { MobileSettingsHeader } from './_components/mobile-settings-header'
 import { adminNavConfig, memberNavConfig } from './_config/nav-config'
 import { requireAuth } from '@/lib/auth/guards'
 import { WorkspacePermissions } from '@/lib/permissions'
@@ -15,14 +17,13 @@ export default async function SettingsLayout({
   const navGroups = userIsWorkspaceAdmin ? adminNavConfig : memberNavConfig
 
   return (
-    <SidebarProvider
-      className="mx-auto h-[calc(100vh-3.5rem)] min-h-0 max-w-7xl overflow-hidden px-4 sm:px-6 lg:px-8"
-    >
-      {/* Sidebar: shrink-0 prevents shrinking, fills container height */}
+    <SidebarProvider className="flex">
       <SettingsSidebar groups={navGroups} />
-      {/* Content: overflow-y-auto allows only this area to scroll */}
-      <SidebarInset className="min-w-0 flex-1 overflow-y-auto">
-        <main className="py-8">{children}</main>
+      <SidebarInset>
+        <MobileSettingsHeader />
+        <PageShell as="main" maxWidth="narrow" className="mx-0">
+          {children}
+        </PageShell>
       </SidebarInset>
     </SidebarProvider>
   )

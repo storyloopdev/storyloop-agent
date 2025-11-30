@@ -308,7 +308,7 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
   return (
     <div className="space-y-6">
       {/* Step 1: Connection */}
-      <Card id="connection">
+      <Card id="connection" className="scroll-mt-20">
         <CardContent className="pt-6 space-y-4">
           <StepHeader
             step={1}
@@ -404,7 +404,7 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
       </Card>
 
       {/* Step 2: Scope (Work Item Types + Area Paths) */}
-      <Card id="scope">
+      <Card id="scope" className="scroll-mt-20">
         <CardContent className="pt-6 space-y-6">
           <StepHeader
             step={2}
@@ -437,7 +437,7 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
       </Card>
 
       {/* Step 3: Exclusions */}
-      <Card id="exclusions">
+      <Card id="exclusions" className="scroll-mt-20">
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isExclusionsSaving} position="card" />
           <StepHeader
@@ -461,7 +461,7 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
       </Card>
 
       {/* Step 4: Review Fields */}
-      <Card id="review-fields">
+      <Card id="review-fields" className="scroll-mt-20">
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isReviewFieldsSaving} position="card" />
           <StepHeader
@@ -590,7 +590,7 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
       </Card>
 
       {/* Step 5: Metadata Fields */}
-      <Card id="metadata-fields">
+      <Card id="metadata-fields" className="scroll-mt-20">
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isMetadataSaving} position="card" />
           <StepHeader
