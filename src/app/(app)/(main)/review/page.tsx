@@ -42,7 +42,7 @@ export default async function ReviewPage() {
   const workspaceName = workspace?.name
 
   return (
-    <Inline align="start" className="w-full lg:flex-row">
+    <Inline align="start" className="flex-1 w-full lg:flex-row">
       <Suspense fallback={<ReviewLoading />}>
         {/* Scenario 1 & 2: Config incomplete or error → Show diagnostic health check */}
         {(result.status === 'error' ||

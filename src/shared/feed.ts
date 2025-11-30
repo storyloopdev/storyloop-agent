@@ -7,6 +7,7 @@ import {
 import { getReviewFieldsConfig, getExclusionsConfig } from '@/lib/db/queries/settings'
 import { getConfiguredFieldIds } from '@shared/review-fields'
 import { shouldExcludeCandidate, getActiveExclusions } from '@shared/exclusions'
+import { enrichCandidateWithAdoData } from '@shared/services/candidate-enrichment.service'
 import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@shared/types'
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
@@ -121,7 +122,13 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
       if (!candidate) {
         return { status: 'empty', reason: 'no_pending_candidates' }
       }
-      return { status: 'success', candidate: mapCandidateToReview(candidate) }
+      const mappedCandidate = mapCandidateToReview(candidate)
+      // Enrich with live data from Azure DevOps
+      const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
+      if (!enrichResult.success) {
+        console.error('Failed to enrich candidate:', enrichResult.error)
+      }
+      return { status: 'success', candidate: enrichResult.candidate }
     }
 
     // With exclusions, we need to fetch candidates and evaluate them
@@ -157,7 +164,13 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 
       if (!excluded) {
         // Candidate passes all exclusion checks
-        return { status: 'success', candidate: mapCandidateToReview(candidate) }
+        const mappedCandidate = mapCandidateToReview(candidate)
+        // Enrich with live data from Azure DevOps
+        const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
+        if (!enrichResult.success) {
+          console.error('Failed to enrich candidate:', enrichResult.error)
+        }
+        return { status: 'success', candidate: enrichResult.candidate }
       }
 
       // Candidate was excluded, add to skip list and continue
@@ -181,7 +194,16 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 export async function getCandidateById(id: string, workspaceId: string): Promise<ReviewCandidate | null> {
   try {
     const candidate = await findCandidateById(id, workspaceId)
-    return candidate ? mapCandidateToReview(candidate) : null
+    if (!candidate) {
+      return null
+    }
+    const mappedCandidate = mapCandidateToReview(candidate)
+    // Enrich with live data from Azure DevOps
+    const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
+    if (!enrichResult.success) {
+      console.error('Failed to enrich candidate:', enrichResult.error)
+    }
+    return enrichResult.candidate
   } catch (error) {
     console.error('Failed to load candidate by id', error)
     throw error
