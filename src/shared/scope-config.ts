@@ -146,22 +146,28 @@ export function hasScopeConfigured(rules: unknown): boolean {
 
 /**
  * Gets the display name (last segment) from a full path
- * e.g., "Project\\Team\\SubTeam" -> "SubTeam"
+ * Uses cleaned path to exclude "Area" classification node
+ * e.g., "\\Project\\Area\\Team\\SubTeam" -> "SubTeam"
+ * e.g., "\\Project\\Area" -> "Project" (not "Area")
  */
 export function getPathDisplayName(path: string): string {
-  const segments = path.split('\\')
-  return segments[segments.length - 1] || path
+  const cleaned = cleanAreaPath(path)
+  const segments = cleaned.split('\\')
+  return segments[segments.length - 1] || cleaned
 }
 
 /**
  * Gets the parent path from a full path
- * e.g., "Project\\Team\\SubTeam" -> "Project\\Team"
+ * Uses cleaned path (excludes project name and "Area")
+ * Uses DevOps style separator (/) without spaces
+ * e.g., "\\Project\\Area\\Team\\SubTeam" -> "Team"
  * Returns null for root-level paths
  */
 export function getParentPath(path: string): string | null {
-  const segments = path.split('\\')
+  const cleaned = cleanAreaPath(path)
+  const segments = cleaned.split('\\')
   if (segments.length <= 1) return null
-  return segments.slice(0, -1).join('\\')
+  return segments.slice(0, -1).join('/')
 }
 
 /**
@@ -173,11 +179,34 @@ export function getPathDepth(path: string): number {
 }
 
 /**
+ * Cleans a path by removing leading/trailing backslashes, the "Area" classification node,
+ * and the project name (first segment) since it's redundant context.
+ * e.g., "\\Project\\Area\\Team\\SubTeam" -> "Team\\SubTeam"
+ * e.g., "\\Project\\Area\\Team" -> "Team"
+ * e.g., "\\Project\\Area" -> "Project" (keep project if nothing else)
+ */
+export function cleanAreaPath(path: string): string {
+  const segments = path
+    .replace(/^\\+/, '') // Remove leading backslashes
+    .replace(/\\+$/, '') // Remove trailing backslashes
+    .split('\\')
+    .filter((segment) => segment !== 'Area') // Remove "Area" classification node
+
+  // Remove first segment (project name) if there are more segments
+  if (segments.length > 1) {
+    return segments.slice(1).join('\\')
+  }
+  return segments.join('\\')
+}
+
+/**
  * Formats a path for display with visual hierarchy
- * e.g., "Project\\Team\\SubTeam" -> "Project / Team / SubTeam"
+ * Uses cleaned path (excludes project name and "Area")
+ * Uses DevOps style separator (/) without spaces
+ * e.g., "\\Project\\Area\\Team\\SubTeam" -> "Team/SubTeam"
  */
 export function formatPathForDisplay(path: string): string {
-  return path.split('\\').join(' / ')
+  return cleanAreaPath(path).split('\\').join('/')
 }
 
 /**

@@ -7,7 +7,7 @@ import { SegmentedControl } from '@/components/segmented-control'
 import { Search, RefreshCw } from 'lucide-react'
 import { formatLogTimestamp, formatFullDate } from '@/lib/utils/date-formatting'
 import { ChevronRight } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 import type { SignalCategory, SignalSeverity } from '@/lib/db/types/agent.types'
 
 interface AgentLogsViewerProps {

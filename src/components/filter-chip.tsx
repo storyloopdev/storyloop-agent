@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 import { X } from 'lucide-react'
 
 /**
@@ -45,7 +45,7 @@ export function FilterChip({
   variant = 'default',
   className,
 }: FilterChipProps) {
-  const handleDismiss = (e: React.MouseEvent) => {
+  const handleDismiss = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation()
     onDismiss?.()
   }
@@ -110,18 +110,11 @@ export function FilterChip({
         </span>
       )}
 
-      {/* Dismiss button */}
+      {/* Dismiss button - using button element for proper accessibility */}
       {onDismiss && (
-        <span
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={handleDismiss}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              handleDismiss(e as unknown as React.MouseEvent)
-            }
-          }}
           className={cn(
             'ml-0.5 -mr-0.5 rounded-full p-0.5',
             'hover:bg-foreground/10 transition-colors',
@@ -133,7 +126,7 @@ export function FilterChip({
             size === 'md' && 'h-3.5 w-3.5'
           )} />
           <span className="sr-only">Remove {label} filter</span>
-        </span>
+        </button>
       )}
     </button>
   )

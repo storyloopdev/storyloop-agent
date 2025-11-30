@@ -5,7 +5,7 @@ import { Switch } from '@/components/switch'
 import { SettingRow } from '@/components/setting-row'
 import { WorkerTypeBadge } from '@/components/worker-type-badge'
 import { Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 import { SegmentedControl } from '@/components/segmented-control'
 import { DEFAULT_SUGGESTION_RULES, type SuggestionRuleId } from '@shared/suggestion/rules'
 import type {

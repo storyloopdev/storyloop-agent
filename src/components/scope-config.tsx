@@ -14,8 +14,8 @@ import {
   SEARCH_DEBOUNCE_MS,
   DEFAULT_SCOPE_OPERATOR,
   SCOPE_OPERATORS,
-  formatPathForDisplay,
   getPathDisplayName,
+  getParentPath,
   getOperatorLabel,
   getOperatorDescription,
   createScopeRule,
@@ -25,7 +25,7 @@ import {
   type ScopeOperator,
 } from '@shared/scope-config'
 import { BLUR_DELAY_MS } from '@shared/utils'
-import { searchAreaPathsAction, updateScopeRulesAction } from '@/app/(app)/settings/actions'
+import { searchAreaPathsAction } from '@/app/(app)/settings/actions'
 
 // ============================================================================
 // CONSTANTS
@@ -44,10 +44,14 @@ const OPERATOR_OPTIONS = SCOPE_OPERATORS.map((op) => ({
 interface ScopeConfigProps {
   /** Currently configured scope rules */
   scopeRules: ScopeRule[]
+  /** Callback when rules change - parent handles saving */
+  onRulesChange: (rules: ScopeRule[]) => void
   /** Whether ADO connection is configured and working */
   isAdoConnected: boolean
   /** Whether the form is disabled */
   disabled?: boolean
+  /** Whether a save operation is in progress */
+  isSaving?: boolean
   /** Error message to display */
   error?: string | null
 }
@@ -66,8 +70,10 @@ interface ScopeConfigProps {
  */
 export function ScopeConfig({
   scopeRules,
+  onRulesChange,
   isAdoConnected,
   disabled = false,
+  isSaving = false,
   error: externalError,
 }: ScopeConfigProps) {
   // Search state
@@ -83,7 +89,7 @@ export function ScopeConfig({
   // Track debounce timer
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Server actions
+  // Server actions (search only - updates handled by parent)
   const { execute: executeSearch, status: searchStatus } = useAction(searchAreaPathsAction, {
     onSuccess: ({ data }) => {
       if (data) {
@@ -97,22 +103,6 @@ export function ScopeConfig({
   })
 
   const isSearching = searchStatus === 'executing'
-
-  const { execute: executeUpdate, status: updateStatus } = useAction(updateScopeRulesAction, {
-    onSuccess: () => {
-      // Reset form after successful add
-      setPendingPath(null)
-      setSearchQuery('')
-      setSearchResults([])
-      setPendingOperator(DEFAULT_SCOPE_OPERATOR)
-      setLocalError(null)
-    },
-    onError: ({ error }) => {
-      setLocalError(error.serverError || 'Failed to update scope rules')
-    },
-  })
-
-  const isSaving = updateStatus === 'executing'
   const error = externalError || localError
 
   // Handle search query change with debouncing
@@ -175,15 +165,22 @@ export function ScopeConfig({
     if (!pendingPath) return
 
     const newRule = createScopeRule(pendingPath.path, pendingOperator, scopeRules)
-    executeUpdate({ rules: [...scopeRules, newRule] })
-  }, [pendingPath, pendingOperator, scopeRules, executeUpdate])
+    onRulesChange([...scopeRules, newRule])
+
+    // Reset local state
+    setPendingPath(null)
+    setSearchQuery('')
+    setSearchResults([])
+    setPendingOperator(DEFAULT_SCOPE_OPERATOR)
+    setLocalError(null)
+  }, [pendingPath, pendingOperator, scopeRules, onRulesChange])
 
   // Remove an existing rule
   const handleRemoveRule = useCallback(
     (ruleId: string) => {
-      executeUpdate({ rules: scopeRules.filter((r) => r.id !== ruleId) })
+      onRulesChange(scopeRules.filter((r) => r.id !== ruleId))
     },
-    [scopeRules, executeUpdate]
+    [scopeRules, onRulesChange]
   )
 
   const showResults = isSearchFocused && effectiveSearchResults.length > 0 && !pendingPath
@@ -238,13 +235,15 @@ export function ScopeConfig({
                       onClick={() => handleSelectPath(result)}
                       disabled={disabled || isSaving}
                     >
-                      <div className="flex items-start gap-2">
-                        <FolderTree className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                      <div className="flex items-center gap-2">
+                        <FolderTree className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <div className="min-w-0 flex-1">
-                          <Text variant="strong" as="div">{result.name}</Text>
-                          <Text variant="help" as="div" className="truncate">
-                            {formatPathForDisplay(result.path)}
-                          </Text>
+                          <Text variant="strong" as="span">{getPathDisplayName(result.path)}</Text>
+                          {getParentPath(result.path) && (
+                            <Text variant="help" as="span" className="ml-1.5">
+                              in {getParentPath(result.path)}
+                            </Text>
+                          )}
                         </div>
                       </div>
                     </button>
@@ -314,7 +313,7 @@ function PendingRuleRow({
   disabled,
 }: PendingRuleRowProps) {
   const displayName = getPathDisplayName(path.path)
-  const formattedPath = formatPathForDisplay(path.path)
+  const parentPath = getParentPath(path.path)
 
   return (
     <div className="space-y-3 max-w-md">
@@ -322,9 +321,11 @@ function PendingRuleRow({
       <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
         <div className="flex items-center gap-3 min-w-0">
           <FolderTree className="h-4 w-4 shrink-0 text-primary" />
-          <div className="min-w-0">
-            <Text variant="strong" as="div" className="truncate">{displayName}</Text>
-            <Text variant="help" as="div" className="truncate">{formattedPath}</Text>
+          <div className="min-w-0 truncate">
+            <Text variant="strong" as="span">{displayName}</Text>
+            {parentPath && (
+              <Text variant="help" as="span" className="ml-1.5">in {parentPath}</Text>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0 ml-2">
@@ -375,7 +376,7 @@ interface ScopeRuleRowProps {
 
 function ScopeRuleRow({ rule, onRemove, disabled }: ScopeRuleRowProps) {
   const displayName = getPathDisplayName(rule.path)
-  const formattedPath = formatPathForDisplay(rule.path)
+  const parentPath = getParentPath(rule.path)
   const operatorLabel = getOperatorLabel(rule.operator)
 
   return (
@@ -384,9 +385,11 @@ function ScopeRuleRow({ rule, onRemove, disabled }: ScopeRuleRowProps) {
         <span className="flex h-5 shrink-0 items-center justify-center rounded bg-primary/10 px-1.5 text-xs font-medium text-primary">
           {operatorLabel}
         </span>
-        <div className="min-w-0">
-          <Text variant="strong" as="div" className="truncate">{displayName}</Text>
-          <Text variant="help" as="div" className="truncate">{formattedPath}</Text>
+        <div className="min-w-0 truncate">
+          <Text variant="strong" as="span">{displayName}</Text>
+          {parentPath && (
+            <Text variant="help" as="span" className="ml-1.5">in {parentPath}</Text>
+          )}
         </div>
       </div>
       <Button

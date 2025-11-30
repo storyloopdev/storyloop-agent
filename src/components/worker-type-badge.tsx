@@ -1,7 +1,7 @@
 'use client'
 
 import { Clock, Zap } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 
 export type WorkerExecutionType = 'scheduled' | 'event'
 

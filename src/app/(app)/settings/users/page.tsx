@@ -15,12 +15,15 @@ export default async function UsersPage() {
     role: m.role as WorkspaceRole,
   }))
 
+  // workspaceRole is guaranteed by requireWorkspaceAdmin, default to ADMIN for type safety
+  const currentUserRole = session.workspaceRole ?? 'ADMIN'
+
   return (
     <div className="w-full">
       <UsersTable
         initialMembers={members}
         currentUserId={session.userId}
-        currentUserRole={session.workspaceRole!}
+        currentUserRole={currentUserRole}
       />
     </div>
   )

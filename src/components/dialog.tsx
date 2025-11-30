@@ -103,7 +103,7 @@ const DialogHeader = ({
       className={cn('flex items-start gap-4 text-left', className)}
       {...props}
     >
-      <IconCircle icon={IconComponent} variant={config.iconVariant!} size="lg" />
+      <IconCircle icon={IconComponent} variant={config.iconVariant ?? 'info'} size="lg" />
       <div className="flex flex-col space-y-1.5 flex-1">
         {children}
       </div>

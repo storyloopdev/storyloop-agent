@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 import { formatLogTimestamp, formatFullDate } from '@/lib/utils/date-formatting'
 
 // Reusable log entry types (mirrors logs-tab.tsx)

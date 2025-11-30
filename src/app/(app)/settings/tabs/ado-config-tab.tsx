@@ -37,6 +37,8 @@ import {
   updateReviewFieldsAction,
   updateMetadataFieldsAction,
   updateExclusionsAction,
+  updateWorkItemTypeRulesAction,
+  updateScopeRulesAction,
   searchAdoFieldsAction,
 } from '../actions'
 
@@ -150,6 +152,28 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
     },
   })
 
+  // Work item type rules action
+  const [workItemTypeRulesError, setWorkItemTypeRulesError] = useState<string | null>(null)
+  const { execute: executeUpdateWorkItemTypeRules, status: workItemTypeRulesStatus } = useAction(updateWorkItemTypeRulesAction, {
+    onSuccess: () => {
+      setWorkItemTypeRulesError(null)
+    },
+    onError: ({ error }) => {
+      setWorkItemTypeRulesError(error.serverError || 'Failed to save work item types.')
+    },
+  })
+
+  // Scope rules action
+  const [scopeRulesError, setScopeRulesError] = useState<string | null>(null)
+  const { execute: executeUpdateScopeRules, status: scopeRulesStatus } = useAction(updateScopeRulesAction, {
+    onSuccess: () => {
+      setScopeRulesError(null)
+    },
+    onError: ({ error }) => {
+      setScopeRulesError(error.serverError || 'Failed to save scope rules.')
+    },
+  })
+
   // Handle metadata fields change (from MetadataFieldsConfig component)
   const handleMetadataFieldsChange = useCallback(
     (fields: MetadataFieldConfig[]) => {
@@ -170,6 +194,28 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
       executeUpdateExclusions({ exclusions: newExclusions })
     },
     [executeUpdateExclusions]
+  )
+
+  // Handle work item type rules change (from WorkItemTypeConfig component)
+  const handleWorkItemTypeRulesChange = useCallback(
+    (rules: WorkItemTypeRule[]) => {
+      setWorkItemTypeRules(rules)
+      setWorkItemTypeRulesError(null)
+      // Auto-save
+      executeUpdateWorkItemTypeRules({ rules })
+    },
+    [executeUpdateWorkItemTypeRules]
+  )
+
+  // Handle scope rules change (from ScopeConfig component)
+  const handleScopeRulesChange = useCallback(
+    (rules: ScopeRule[]) => {
+      setScopeRules(rules)
+      setScopeRulesError(null)
+      // Auto-save
+      executeUpdateScopeRules({ rules })
+    },
+    [executeUpdateScopeRules]
   )
 
   const { execute: searchFields, status: searchStatus } = useAction(searchAdoFieldsAction, {
@@ -281,6 +327,8 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
   const isReviewFieldsSaving = reviewFieldsStatus === 'executing'
   const isMetadataSaving = metadataFieldsStatus === 'executing'
   const isExclusionsSaving = exclusionsStatus === 'executing'
+  const isWorkItemTypeRulesSaving = workItemTypeRulesStatus === 'executing'
+  const isScopeRulesSaving = scopeRulesStatus === 'executing'
   const isTesting = testStatus === 'executing'
 
   // Retry handlers for failed saves
@@ -405,7 +453,8 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
 
       {/* Step 2: Scope (Work Item Types + Area Paths) */}
       <Card id="scope" className="scroll-mt-20">
-        <CardContent className="pt-6 space-y-6">
+        <CardContent className="relative pt-6 space-y-6">
+          <SavingIndicator isSaving={isWorkItemTypeRulesSaving || isScopeRulesSaving} position="card" />
           <StepHeader
             step={2}
             title="Scope"
@@ -418,8 +467,11 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
               <Label>Work item types</Label>
               <WorkItemTypeConfig
                 workItemTypeRules={workItemTypeRules}
+                onRulesChange={handleWorkItemTypeRulesChange}
                 isAdoConnected={isAdoConnected}
                 disabled={false}
+                isSaving={isWorkItemTypeRulesSaving}
+                error={workItemTypeRulesError}
               />
             </div>
 
@@ -428,8 +480,11 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
               <Label>Area paths</Label>
               <ScopeConfig
                 scopeRules={scopeRules}
+                onRulesChange={handleScopeRulesChange}
                 isAdoConnected={isAdoConnected}
                 disabled={false}
+                isSaving={isScopeRulesSaving}
+                error={scopeRulesError}
               />
             </div>
           </div>

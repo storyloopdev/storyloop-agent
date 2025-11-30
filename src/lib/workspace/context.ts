@@ -70,11 +70,14 @@ export async function getUserWorkspaces() {
     .select('workspace_id, role, workspaces(*)')
     .eq('user_id', user.id)
 
-  const members = (data || []) as unknown as Array<{
+  // Type the response properly - Supabase returns this shape from the join
+  type WorkspaceMemberRow = {
     workspace_id: string
     role: string
     workspaces: { name: string; slug: string } | null
-  }>
+  }
+
+  const members: WorkspaceMemberRow[] = (data as WorkspaceMemberRow[] | null) ?? []
 
   return members.map((member) => ({
     id: member.workspace_id,
@@ -131,6 +134,10 @@ export async function getUserRoleInWorkspace(
 
   if (!data) return null
 
-  const member = data as unknown as { role: string }
-  return member.role as 'OWNER' | 'ADMIN' | 'MEMBER'
+  // Type guard for workspace role
+  const role = (data as { role: string }).role
+  if (role === 'OWNER' || role === 'ADMIN' || role === 'MEMBER') {
+    return role
+  }
+  return null
 }

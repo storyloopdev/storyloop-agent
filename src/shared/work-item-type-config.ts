@@ -27,6 +27,12 @@ export const COMMON_WORK_ITEM_TYPES = [
   'Impediment',
 ] as const
 
+/** Minimum characters required to show search results */
+export const MIN_SEARCH_CHARS = 2
+
+/** Maximum search results to display */
+export const MAX_SEARCH_RESULTS = 15
+
 // ============================================================================
 // TYPES
 // ============================================================================

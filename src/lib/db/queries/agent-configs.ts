@@ -1,7 +1,6 @@
-// @ts-nocheck
-// TypeScript checking disabled: Agent tables (agent_configs, agent_tasks, etc.) are not in
-// Supabase-generated database.types.ts. Types are defined in @/lib/db/types/agent.types.ts
-// and enforced at runtime. To fix: run `npx supabase gen types typescript` after adding tables.
+// Agent tables (agent_configs, agent_tasks, etc.) are not in Supabase-generated database.types.ts
+// We use `as any` for table names but properly type all return data via AgentConfig type.
+// To fix permanently: run `npx supabase gen types typescript` after adding tables to migrations.
 // Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
 import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
@@ -48,7 +47,8 @@ export async function getAgentConfig(workspaceId: string): Promise<AgentConfig |
     throw new Error(`Failed to get agent config: ${error.message}`)
   }
 
-  return data
+  // Cast through unknown since agent_configs table isn't in Supabase generated types
+  return data as unknown as AgentConfig
 }
 
 /**
@@ -86,7 +86,8 @@ export async function upsertAgentConfig(
     throw new Error(`Failed to upsert agent config: ${error.message}`)
   }
 
-  return data
+  // Cast through unknown since agent_configs table isn't in Supabase generated types
+  return data as unknown as AgentConfig
 }
 
 /**
@@ -199,7 +200,7 @@ export async function updateWorkerSettings(
 
   await upsertAgentConfig(
     workspaceId,
-    { worker_settings: mergedSettings } as any,
+    { worker_settings: mergedSettings } as Partial<AgentConfig>,
     userId
   )
 }
@@ -251,7 +252,8 @@ export async function getAllAgentConfigs(): Promise<AgentConfig[]> {
     throw new Error(`Failed to get all agent configs: ${error.message}`)
   }
 
-  return data || []
+  // Cast through unknown since agent_configs table isn't in Supabase generated types
+  return (data ?? []) as unknown as AgentConfig[]
 }
 
 /**
@@ -352,7 +354,7 @@ export async function enableWorker(
 
   await upsertAgentConfig(
     workspaceId,
-    { worker_settings: updatedSettings } as any,
+    { worker_settings: updatedSettings } as Partial<AgentConfig>,
     userId
   )
 

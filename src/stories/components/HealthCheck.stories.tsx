@@ -12,7 +12,7 @@ import {
 import { Stack } from '@/components/layout'
 import { Button } from '@/components/button'
 import { Text } from '@/components/typography'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 
 /**
  * Static demonstration component for Storybook

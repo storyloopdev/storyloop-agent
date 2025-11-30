@@ -26,6 +26,7 @@ import {
 } from '@shared/metadata-fields'
 import {
   MIN_SEARCH_CHARS as MIN_SCOPE_SEARCH_CHARS,
+  MAX_SEARCH_RESULTS as MAX_SCOPE_SEARCH_RESULTS,
   SCOPE_OPERATORS,
   type ScopeRule,
 } from '@shared/scope-config'
@@ -563,7 +564,7 @@ export const searchAreaPathsAction = adminAction
       data.query
     )
 
-    return results
+    return results.slice(0, MAX_SCOPE_SEARCH_RESULTS)
   })
 
 /**

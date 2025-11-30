@@ -10,7 +10,7 @@ import {
   CardContent,
 } from '@/components/card'
 import { Button } from '@/components/button'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 import { useCachedAction } from '@/hooks/use-cached-action'
 import {
   checkDatabase,

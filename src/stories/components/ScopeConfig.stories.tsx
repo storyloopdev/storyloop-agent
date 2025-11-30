@@ -2,6 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ScopeConfig } from '@/components/scope-config'
 import type { ScopeRule } from '@shared/scope-config'
 
+// No-op callback for stories
+const noop = () => {}
+
 const meta = {
   title: 'Components/ScopeConfig',
   component: ScopeConfig,
@@ -20,6 +23,10 @@ const meta = {
       control: 'object',
       description: 'Currently configured scope rules',
     },
+    onRulesChange: {
+      action: 'onRulesChange',
+      description: 'Callback when rules change',
+    },
     isAdoConnected: {
       control: 'boolean',
       description: 'Whether ADO connection is configured',
@@ -28,6 +35,10 @@ const meta = {
       control: 'boolean',
       description: 'Whether the form is disabled',
     },
+    isSaving: {
+      control: 'boolean',
+      description: 'Whether a save operation is in progress',
+    },
     error: {
       control: 'text',
       description: 'Error message to display',
@@ -35,8 +46,10 @@ const meta = {
   },
   args: {
     scopeRules: [],
+    onRulesChange: noop,
     isAdoConnected: true,
     disabled: false,
+    isSaving: false,
     error: null,
   },
   decorators: [

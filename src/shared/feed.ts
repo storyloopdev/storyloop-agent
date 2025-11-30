@@ -11,6 +11,13 @@ import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@share
 
 type Candidate = Database['public']['Tables']['candidates']['Row']
 
+// Extended candidate type with dynamic field data from join queries
+type CandidateWithDynamicFields = Candidate & {
+  field_content?: string | null
+  field_label?: string | null
+  dynamic_field_id?: string | null
+}
+
 // ============================================================================
 // RESULT TYPES
 // ============================================================================
@@ -31,14 +38,14 @@ const MAX_EXCLUSION_ATTEMPTS = 50
  * Maps a database Candidate to a ReviewCandidate
  * Uses the dynamic field content stored during sync
  */
-export function mapCandidateToReview(candidate: Candidate): ReviewCandidate {
+export function mapCandidateToReview(candidate: CandidateWithDynamicFields): ReviewCandidate {
   const context = candidate.context as CandidateContext | undefined
   const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
 
   // For dynamic fields, use field_content as the active value
-  const fieldContent = (candidate as any).field_content || ''
-  const fieldLabel = (candidate as any).field_label || ''
-  const dynamicFieldId = (candidate as any).dynamic_field_id || ''
+  const fieldContent = candidate.field_content ?? ''
+  const fieldLabel = candidate.field_label ?? ''
+  const dynamicFieldId = candidate.dynamic_field_id ?? ''
 
   // Compute content hash from the field content
   const suggestionContentHash = computeSimpleHash(fieldContent)
@@ -140,9 +147,10 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
         return { status: 'empty', reason: 'all_candidates_excluded' }
       }
 
-      // Get the dynamic field ID and content
-      const dynamicFieldId = (candidate as any).dynamic_field_id || ''
-      const fieldContent = (candidate as any).field_content || ''
+      // Get the dynamic field ID and content (query returns extended type)
+      const extendedCandidate = candidate as CandidateWithDynamicFields
+      const dynamicFieldId = extendedCandidate.dynamic_field_id ?? ''
+      const fieldContent = extendedCandidate.field_content ?? ''
 
       // Evaluate exclusions for this candidate
       const { excluded } = shouldExcludeCandidate(activeExclusions, dynamicFieldId, fieldContent)

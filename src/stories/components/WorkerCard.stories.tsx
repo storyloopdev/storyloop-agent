@@ -17,7 +17,7 @@ interface WorkerCardProps {
 import { Switch } from '@/components/switch'
 import { WorkerTypeBadge } from '@/components/worker-type-badge'
 import { Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@shared/utils'
 
 function WorkerCardMock({
   name,
