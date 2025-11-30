@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/prose.css";
+@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -150,5 +151,14 @@
   /* Disabled buttons should show not-allowed */
   button:disabled {
     @apply cursor-not-allowed;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
   }
 }

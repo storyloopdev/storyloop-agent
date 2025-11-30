@@ -7,6 +7,7 @@ import { requireSetupCompletion } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getNextCandidate } from '@shared/feed'
 import { getMetadataFieldsConfig } from '@/lib/db/queries/settings'
+import { findWorkspaceById } from '@/lib/db/queries/workspaces'
 
 import { ReviewLayout } from './review-layout'
 import { VoteInteraction } from './vote-interaction'
@@ -32,10 +33,13 @@ export default async function ReviewPage() {
     throw new Error('No workspace context')
   }
 
-  const [result, metadataFields] = await Promise.all([
+  const [result, metadataFields, workspace] = await Promise.all([
     getNextCandidate(workspaceId),
     getMetadataFieldsConfig(workspaceId),
+    findWorkspaceById(workspaceId),
   ])
+
+  const workspaceName = workspace?.name
 
   return (
     <Inline align="start" className="w-full lg:flex-row">
@@ -44,7 +48,7 @@ export default async function ReviewPage() {
         {(result.status === 'error' ||
           (result.status === 'empty' && result.reason === 'no_fields_configured')) && (
           <div className="flex w-full flex-1 justify-center">
-            <ReviewDiagnostic result={result} />
+            <ReviewDiagnostic result={result} workspaceId={workspaceId} workspaceName={workspaceName} />
           </div>
         )}
 
@@ -52,7 +56,7 @@ export default async function ReviewPage() {
         {result.status === 'empty' &&
           (result.reason === 'no_pending_candidates' || result.reason === 'all_candidates_excluded') && (
             <div className="flex w-full flex-1 justify-center">
-              <ReviewAllCaughtUp />
+              <ReviewAllCaughtUp workspaceId={workspaceId} workspaceName={workspaceName} />
             </div>
           )}
 

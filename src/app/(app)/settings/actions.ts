@@ -29,12 +29,17 @@ import {
   SCOPE_OPERATORS,
   type ScopeRule,
 } from '@shared/scope-config'
-import { getScopeRulesConfig, updateScopeRulesConfig } from '@/lib/db/queries/settings'
+import { getScopeRulesConfig, updateScopeRulesConfig, updateWorkItemTypeRulesConfig } from '@/lib/db/queries/settings'
 import {
   validateExclusions,
   EXCLUSION_TYPES,
   type ExclusionConfig,
 } from '@shared/exclusions'
+import {
+  validateWorkItemTypeRules,
+  type WorkItemTypeRule,
+} from '@shared/work-item-type-config'
+import { fetchWorkItemTypesSorted } from '@shared/ado/work-item-types-api'
 
 type UserRole = 'USER' | 'ADMIN'
 
@@ -631,4 +636,60 @@ export const updateExclusionsAction = adminAction
       success: true,
     }
   })
+
+// ========== WORK ITEM TYPE CONFIGURATION ACTIONS ==========
+
+/**
+ * Fetches available work item types from Azure DevOps
+ * Admin-only action
+ */
+export const fetchWorkItemTypesAction = adminAction.action(async ({ ctx }) => {
+  const config = await getAdoConfiguration(ctx.workspaceId)
+
+  if (!config?.pat_token_encrypted) {
+    throw new Error('Azure DevOps not configured')
+  }
+
+  const results = await fetchWorkItemTypesSorted({
+    organization: config.organization,
+    project: config.project,
+    patToken: decrypt(config.pat_token_encrypted),
+  })
+
+  return results
+})
+
+/**
+ * Work item type rule schema for validation
+ */
+const WorkItemTypeRuleSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+})
+
+/**
+ * Updates work item type rules configuration for a workspace
+ * Admin-only action
+ */
+export const updateWorkItemTypeRulesAction = adminAction
+  .schema(
+    z.object({
+      rules: z.array(WorkItemTypeRuleSchema),
+    })
+  )
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Validate rules using shared validation
+    const validatedRules = validateWorkItemTypeRules(data.rules)
+
+    if (validatedRules.length !== data.rules.length) {
+      throw new Error('Invalid work item type rule configuration')
+    }
+
+    await updateWorkItemTypeRulesConfig(ctx.workspaceId, validatedRules)
+
+    return {
+      success: true,
+    }
+  })
+
 

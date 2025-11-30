@@ -13,6 +13,11 @@ import {
   validateExclusions,
   type ExclusionConfig,
 } from '@shared/exclusions'
+import {
+  validateWorkItemTypeRules,
+  hasWorkItemTypesConfigured as checkWorkItemTypesConfigured,
+  type WorkItemTypeRule,
+} from '@shared/work-item-type-config'
 
 type WorkspaceRow = Database['public']['Tables']['workspaces']['Row']
 type WorkspaceUpdate = Database['public']['Tables']['workspaces']['Update']
@@ -27,6 +32,7 @@ type WorkspaceRowWithSync = WorkspaceRow & {
   ado_review_fields?: unknown[] | null
   ado_scope_rules?: unknown[] | null
   ado_exclusions?: unknown[] | null
+  ado_work_item_type_rules?: unknown[] | null
 }
 
 import type { AdoConfiguration } from '@/lib/db/types/settings.types'
@@ -417,4 +423,51 @@ export async function updateExclusionsConfig(
 export async function hasExclusionsConfigured(workspaceId: string): Promise<boolean> {
   const exclusions = await getExclusionsConfig(workspaceId)
   return exclusions.length > 0
+}
+
+// ============================================================================
+// WORK ITEM TYPE RULES CONFIGURATION
+// ============================================================================
+
+/**
+ * Get work item type rules configuration for a workspace
+ */
+export async function getWorkItemTypeRulesConfig(workspaceId: string): Promise<WorkItemTypeRule[]> {
+  const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
+
+  if (!workspace) {
+    return []
+  }
+
+  const rawRules = workspace.ado_work_item_type_rules
+  return validateWorkItemTypeRules(rawRules ?? [])
+}
+
+/**
+ * Update work item type rules configuration for a workspace
+ */
+export async function updateWorkItemTypeRulesConfig(
+  workspaceId: string,
+  rules: WorkItemTypeRule[]
+): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('workspaces')
+    .update({
+      ado_work_item_type_rules: rules,
+    } as any)
+    .eq('id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to update work item type rules config: ${error.message}`)
+  }
+}
+
+/**
+ * Check if work item type rules are configured for a workspace
+ */
+export async function hasWorkItemTypesConfigured(workspaceId: string): Promise<boolean> {
+  const rules = await getWorkItemTypeRulesConfig(workspaceId)
+  return checkWorkItemTypesConfigured(rules)
 }

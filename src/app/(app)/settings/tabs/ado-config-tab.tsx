@@ -8,6 +8,7 @@ import type { ReviewFieldConfig, ADOFieldSearchResult } from '@shared/review-fie
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 import type { ExclusionConfig } from '@shared/exclusions'
 import type { ScopeRule } from '@shared/scope-config'
+import type { WorkItemTypeRule } from '@shared/work-item-type-config'
 import { validateMetadataFields } from '@shared/metadata-fields'
 
 import { Button } from '@/components/button'
@@ -22,6 +23,7 @@ import { RevealableInput } from '@/components/revealable-input'
 import { SavingIndicator } from '@/components/saving-indicator'
 import { ScopeConfig } from '@/components/scope-config'
 import { StepHeader } from '@/components/step-header'
+import { WorkItemTypeConfig } from '@/components/work-item-type-config'
 import { Text } from '@/components/typography/text'
 import {
   MAX_REVIEW_FIELDS,
@@ -45,6 +47,7 @@ const MAX_SEARCH_LENGTH = 50
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
+  initialWorkItemTypeRules: WorkItemTypeRule[]
   initialScopeRules: ScopeRule[]
   initialReviewFields: ReviewFieldConfig[]
   initialMetadataFields: MetadataFieldConfig[]
@@ -60,12 +63,15 @@ interface ADOConfigTabProps {
  * - Uses useEffect for debounced search
  * - Uses useCallback for memoized handlers
  */
-export default function ADOConfigTab({ config, initialScopeRules, initialReviewFields, initialMetadataFields, initialExclusions }: ADOConfigTabProps) {
+export default function ADOConfigTab({ config, initialWorkItemTypeRules, initialScopeRules, initialReviewFields, initialMetadataFields, initialExclusions }: ADOConfigTabProps) {
   // Connection state
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
+
+  // Work item type rules state
+  const [workItemTypeRules, setWorkItemTypeRules] = useState<WorkItemTypeRule[]>(initialWorkItemTypeRules)
 
   // Scope state - now using scope rules
   const [scopeRules, setScopeRules] = useState<ScopeRule[]>(initialScopeRules)
@@ -302,7 +308,7 @@ export default function ADOConfigTab({ config, initialScopeRules, initialReviewF
   return (
     <div className="space-y-6">
       {/* Step 1: Connection */}
-      <Card>
+      <Card id="connection">
         <CardContent className="pt-6 space-y-4">
           <StepHeader
             step={1}
@@ -397,31 +403,69 @@ export default function ADOConfigTab({ config, initialScopeRules, initialReviewF
         </CardFooter>
       </Card>
 
-      {/* Step 2: Scope */}
-      <Card>
-        <CardContent className="pt-6 space-y-4">
+      {/* Step 2: Scope (Work Item Types + Area Paths) */}
+      <Card id="scope">
+        <CardContent className="pt-6 space-y-6">
           <StepHeader
             step={2}
             title="Scope"
-            description="Add area paths to filter work items. Use 'equals' for exact match or 'under' to include child paths."
+            description="Define which work items to include in reviews by type and area path."
+          />
+
+          <div className="space-y-6 pl-9">
+            {/* Work Item Types */}
+            <div className="space-y-3">
+              <Label>Work item types</Label>
+              <WorkItemTypeConfig
+                workItemTypeRules={workItemTypeRules}
+                isAdoConnected={isAdoConnected}
+                disabled={false}
+              />
+            </div>
+
+            {/* Area Paths */}
+            <div className="space-y-3">
+              <Label>Area paths</Label>
+              <ScopeConfig
+                scopeRules={scopeRules}
+                isAdoConnected={isAdoConnected}
+                disabled={false}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Step 3: Exclusions */}
+      <Card id="exclusions">
+        <CardContent className="relative pt-6 space-y-4">
+          <SavingIndicator isSaving={isExclusionsSaving} position="card" />
+          <StepHeader
+            step={3}
+            title="Exclusions"
+            description="Skip candidates that don't meet quality criteria during review."
           />
 
           <div className="space-y-4 pl-9">
-            <ScopeConfig
-              scopeRules={scopeRules}
+            <ExclusionsConfig
+              reviewFields={reviewFields}
+              exclusions={exclusions}
+              onExclusionsChange={handleExclusionsChange}
               isAdoConnected={isAdoConnected}
               disabled={false}
+              isSaving={isExclusionsSaving}
+              error={exclusionsError}
             />
           </div>
         </CardContent>
       </Card>
 
-      {/* Step 3: Review Fields */}
-      <Card>
+      {/* Step 4: Review Fields */}
+      <Card id="review-fields">
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isReviewFieldsSaving} position="card" />
           <StepHeader
-            step={3}
+            step={4}
             title="Review Fields"
             description={`Choose up to ${MAX_REVIEW_FIELDS} fields for reviewers.`}
           />
@@ -545,12 +589,12 @@ export default function ADOConfigTab({ config, initialScopeRules, initialReviewF
         </CardContent>
       </Card>
 
-      {/* Step 4: Metadata Fields */}
-      <Card>
+      {/* Step 5: Metadata Fields */}
+      <Card id="metadata-fields">
         <CardContent className="relative pt-6 space-y-4">
           <SavingIndicator isSaving={isMetadataSaving} position="card" />
           <StepHeader
-            step={4}
+            step={5}
             title="Metadata Fields"
             description="Choose up to 5 Azure DevOps fields to display as context during review."
           />
@@ -563,30 +607,6 @@ export default function ADOConfigTab({ config, initialScopeRules, initialReviewF
               disabled={false}
               isSaving={isMetadataSaving}
               error={metadataError}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Step 5: Exclusions */}
-      <Card>
-        <CardContent className="relative pt-6 space-y-4">
-          <SavingIndicator isSaving={isExclusionsSaving} position="card" />
-          <StepHeader
-            step={5}
-            title="Exclusions"
-            description="Skip candidates that don't meet quality criteria during review."
-          />
-
-          <div className="space-y-4 pl-9">
-            <ExclusionsConfig
-              reviewFields={reviewFields}
-              exclusions={exclusions}
-              onExclusionsChange={handleExclusionsChange}
-              isAdoConnected={isAdoConnected}
-              disabled={false}
-              isSaving={isExclusionsSaving}
-              error={exclusionsError}
             />
           </div>
         </CardContent>

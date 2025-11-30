@@ -23,7 +23,7 @@ const sections: FooterSectionData[] = [
   {
     title: 'Support',
     links: [
-      { label: 'Status', href: '/review' },
+      { label: 'Status', href: '/status' },
     ],
   },
   {

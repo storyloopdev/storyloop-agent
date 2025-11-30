@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import { Database, Cloud, Bot, FileText, FolderOpen, FolderTree } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -8,12 +8,10 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/card'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
+import { useCachedAction } from '@/hooks/use-cached-action'
 import {
   checkDatabase,
   checkAdoConnection,
@@ -21,41 +19,52 @@ import {
   checkScopeConfig,
   checkReviewFieldsConfig,
   checkPendingData,
+  type HealthCheckResult,
+  type DataCheckResult,
 } from '../health-actions'
 
 type CheckState = 'idle' | 'checking' | 'success' | 'error' | 'warning' | 'skipped' | 'info'
-type CheckCategory = 'service' | 'data'
+type CheckCategory = 'service' | 'config' | 'data'
 
-// Base status styling (colors, backgrounds)
-const statusStyles = {
-  idle: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-600', bgColor: '' },
-  checking: { dotColor: 'bg-blue-500', textColor: 'text-blue-600', bgColor: '' },
-  success: { dotColor: 'bg-green-500', textColor: 'text-green-600', bgColor: 'bg-green-50/50 dark:bg-green-950/20' },
-  error: { dotColor: 'bg-red-500', textColor: 'text-red-600', bgColor: 'bg-red-50/50 dark:bg-red-950/20' },
-  warning: { dotColor: 'bg-amber-500', textColor: 'text-amber-600', bgColor: 'bg-amber-50/50 dark:bg-amber-950/20' },
-  skipped: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-500', bgColor: '' },
-  info: { dotColor: 'bg-blue-500', textColor: 'text-blue-600', bgColor: '' },
+// Status dot colors only - no backgrounds
+const statusStyles: Record<CheckState, { dotColor: string; textColor: string }> = {
+  idle: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-500' },
+  checking: { dotColor: 'bg-blue-500 animate-pulse', textColor: 'text-blue-600' },
+  success: { dotColor: 'bg-green-500', textColor: 'text-green-600' },
+  error: { dotColor: 'bg-red-500', textColor: 'text-red-600' },
+  warning: { dotColor: 'bg-amber-500', textColor: 'text-amber-600' },
+  skipped: { dotColor: 'bg-neutral-300', textColor: 'text-neutral-500' },
+  info: { dotColor: 'bg-blue-500', textColor: 'text-blue-600' },
 }
 
 // Labels differ by category
 const statusLabels: Record<CheckCategory, Record<CheckState, string>> = {
   service: {
-    idle: 'Not checked',
+    idle: '',
     checking: 'Checking...',
     success: 'Connected',
     error: 'Failed',
     warning: 'Unavailable',
-    skipped: 'Not configured',
-    info: 'Info',
+    skipped: 'Skipped',
+    info: '',
+  },
+  config: {
+    idle: '',
+    checking: 'Checking...',
+    success: 'Configured',
+    error: 'Needs setup',  // Yellow warning, not red error
+    warning: 'Needs setup',
+    skipped: 'Skipped',
+    info: '',
   },
   data: {
-    idle: 'Not checked',
+    idle: '',
     checking: 'Checking...',
-    success: 'Empty',
-    error: 'Failed',
-    warning: 'Issue',
-    skipped: 'Skipped',
-    info: '', // No label needed - description shows the count
+    success: '',
+    error: '',
+    warning: '',
+    skipped: '',
+    info: '',
   },
 }
 
@@ -74,7 +83,6 @@ function getCheckState(
   if (status === 'executing') return 'checking'
   if (status === 'idle') return 'idle'
   if (result?.data?.skipped) return 'skipped'
-  // Info state for purely informational indicators (e.g., pending items count)
   if (result?.data?.info) return 'info'
   if (result?.data?.success) return 'success'
   if (status === 'hasSucceeded' && result?.data?.success === false) return 'error'
@@ -82,7 +90,7 @@ function getCheckState(
   return 'idle'
 }
 
-// Individual check row - follows WorkerCard pattern
+// Individual check row
 interface HealthCheckRowProps {
   icon: LucideIcon
   label: string
@@ -93,10 +101,9 @@ interface HealthCheckRowProps {
     serverError?: string
   }
   onRetry: () => void
-  /** Category determines status labels (service vs data) */
   category?: CheckCategory
-  /** Optional services show warning instead of error - they don't block the user */
-  isOptional?: boolean
+  /** Config checks show warning instead of error - they're guidance, not failures */
+  isConfig?: boolean
 }
 
 function HealthCheckRow({
@@ -107,49 +114,41 @@ function HealthCheckRow({
   result,
   onRetry,
   category = 'service',
-  isOptional = false,
+  isConfig = false,
 }: HealthCheckRowProps) {
   const rawCheckState = getCheckState(status, result)
-  // Optional services show warning instead of error (they don't block reviewing)
-  const checkState = isOptional && rawCheckState === 'error' ? 'warning' : rawCheckState
+  // Config checks: show warning (yellow) instead of error (red)
+  const checkState = isConfig && rawCheckState === 'error' ? 'warning' : rawCheckState
   const config = getStatusConfig(checkState, category)
   const isChecking = status === 'executing'
   const errorMessage = result?.serverError || result?.data?.message
 
-  // Track if there was a previous error (result persists between executions)
   const hadPreviousError = result?.data?.success === false || Boolean(result?.serverError)
-
-  // Show retry button ONLY if:
-  // 1. Currently in error or warning state (show "Retry")
-  // 2. Currently retrying after an error (show "Retrying...")
-  // NOT during initial check when result is undefined
-  const showRetryButton = checkState === 'error' || checkState === 'warning' || (isChecking && hadPreviousError)
+  // Only show retry for service errors, not config warnings
+  const showRetryButton = !isConfig && (checkState === 'error' || (isChecking && hadPreviousError))
 
   return (
-    <div
-      className={cn('rounded-lg border transition-colors', config.bgColor)}
-    >
-      {/* Main row */}
+    <div className="rounded-lg border">
       <div className="flex items-center justify-between px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          {/* Status dot - consistent size, color indicates state */}
-          <span className={cn('h-2 w-2 shrink-0 rounded-full', config.dotColor)} />
-
-          {/* Icon + Label */}
-          <Icon className="h-5 w-5 shrink-0 text-neutral-500" />
+          <span
+            className={cn('h-2 w-2 shrink-0 rounded-full', config.dotColor)}
+            aria-label={config.label ? `Status: ${config.label}` : undefined}
+          />
+          <Icon className="h-5 w-5 shrink-0 text-neutral-500" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <span className="text-sm font-medium">{label}</span>
             <div className="text-xs text-neutral-500">{description}</div>
           </div>
         </div>
 
-        {/* Status + Action */}
         <div className="ml-4 flex shrink-0 items-center gap-3">
-          <span className={cn('text-xs font-medium', config.textColor)}>
-            {config.label}
-          </span>
+          {config.label && (
+            <span className={cn('text-xs font-medium', config.textColor)}>
+              {config.label}
+            </span>
+          )}
 
-          {/* Per-item retry button - show on error, with text change when retrying */}
           {showRetryButton && (
             <Button
               size="sm"
@@ -163,19 +162,19 @@ function HealthCheckRow({
         </div>
       </div>
 
-      {/* Error/Warning detail row (like WorkerCard settings row) */}
-      {(checkState === 'error' || checkState === 'warning') && errorMessage && (
-        <div
-          className="border-t px-4 pb-3 pt-2"
-          role="alert"
-          aria-live={checkState === 'error' ? 'assertive' : 'polite'}
-        >
-          <p className={cn(
-            'text-xs',
-            checkState === 'error'
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-amber-600 dark:text-amber-400'
-          )}>
+      {/* Show message for warnings (config issues) */}
+      {checkState === 'warning' && errorMessage && (
+        <div className="border-t px-4 pb-3 pt-2">
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            {errorMessage}
+          </p>
+        </div>
+      )}
+
+      {/* Show message for errors (service failures) */}
+      {checkState === 'error' && errorMessage && (
+        <div className="border-t px-4 pb-3 pt-2" role="alert" aria-live="assertive">
+          <p className="text-xs text-red-600 dark:text-red-400">
             {errorMessage}
           </p>
         </div>
@@ -184,10 +183,418 @@ function HealthCheckRow({
   )
 }
 
+// Helper to check if a state allows continuing to next check
+function canContinue(state: CheckState): boolean {
+  return state === 'success' || state === 'info'
+}
+
+// ----- Application Health Component -----
+
+interface ApplicationHealthProps {
+  workspaceId: string
+  workspaceName?: string
+}
+
+/**
+ * Application health checks: Pending Items, Scope, Review Fields
+ * Runs sequentially, stops at first non-green result.
+ * Includes nested "Check service status" trigger for ServiceHealth
+ */
+export function ApplicationHealth({ workspaceId, workspaceName }: ApplicationHealthProps) {
+  const [showServices, setShowServices] = useState(false)
+
+  const {
+    execute: executeDataCheck,
+    forceExecute: forceDataCheck,
+    status: dataCheckStatus,
+    result: dataCheckResult,
+  } = useCachedAction<DataCheckResult>(checkPendingData, {
+    cacheKey: `${workspaceId}:pendingData`,
+  })
+
+  const {
+    execute: executeScopeCheck,
+    forceExecute: forceScopeCheck,
+    status: scopeStatus,
+    result: scopeResult,
+  } = useCachedAction<HealthCheckResult>(checkScopeConfig, {
+    cacheKey: `${workspaceId}:scope`,
+  })
+
+  const {
+    execute: executeReviewFieldsCheck,
+    forceExecute: forceReviewFieldsCheck,
+    status: reviewFieldsStatus,
+    result: reviewFieldsResult,
+  } = useCachedAction<HealthCheckResult>(checkReviewFieldsConfig, {
+    cacheKey: `${workspaceId}:reviewFields`,
+  })
+
+  // Compute states for each check
+  const dataState = getCheckState(dataCheckStatus, {
+    data: { success: true, info: dataCheckResult?.data?.hasPendingItems },
+  })
+  // For scope, get raw state (before isConfig transforms error→warning)
+  const scopeRawState = getCheckState(scopeStatus, scopeResult)
+  const reviewFieldsRawState = getCheckState(reviewFieldsStatus, reviewFieldsResult)
+
+  // Determine eligibility: can only show/run if previous check passed
+  const dataCompleted = dataCheckStatus === 'hasSucceeded'
+  const scopeEligible = dataCompleted && canContinue(dataState)
+  const reviewFieldsEligible = scopeEligible && scopeStatus === 'hasSucceeded' && canContinue(scopeRawState)
+
+  // Sequential execution: start with first check
+  const hasStarted = useRef(false)
+  useEffect(() => {
+    if (hasStarted.current) return
+    hasStarted.current = true
+    executeDataCheck()
+  }, [executeDataCheck])
+
+  // Chain: after data check completes successfully, run scope check
+  useEffect(() => {
+    if (scopeEligible && scopeStatus === 'idle') {
+      executeScopeCheck()
+    }
+  }, [scopeEligible, scopeStatus, executeScopeCheck])
+
+  // Chain: after scope check completes successfully, run review fields check
+  useEffect(() => {
+    if (reviewFieldsEligible && reviewFieldsStatus === 'idle') {
+      executeReviewFieldsCheck()
+    }
+  }, [reviewFieldsEligible, reviewFieldsStatus, executeReviewFieldsCheck])
+
+  const pendingCount = dataCheckResult?.data?.pendingCount ?? 0
+
+  return (
+    <div className="space-y-4">
+      {/* Application health section */}
+      <div className="space-y-3">
+        <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+          {workspaceName ? `${workspaceName} · Application health` : 'Application health'}
+        </h3>
+
+        <HealthCheckRow
+          icon={FolderOpen}
+          label="Pending Items"
+          description={pendingCount > 0 ? `${pendingCount.toLocaleString()} item${pendingCount > 1 ? 's' : ''} in queue` : 'No items in queue'}
+          status={dataCheckStatus}
+          result={{
+            data: {
+              success: dataCheckStatus === 'hasSucceeded',
+              info: dataCheckResult?.data?.hasPendingItems === true,
+            },
+          }}
+          onRetry={forceDataCheck}
+          category="data"
+        />
+
+        <HealthCheckRow
+          icon={FolderTree}
+          label="Scope"
+          description="Area path configuration"
+          status={scopeEligible ? scopeStatus : 'idle'}
+          result={scopeEligible ? scopeResult : undefined}
+          onRetry={forceScopeCheck}
+          category="config"
+          isConfig
+        />
+
+        <HealthCheckRow
+          icon={FileText}
+          label="Review Fields"
+          description="Field configuration"
+          status={reviewFieldsEligible ? reviewFieldsStatus : 'idle'}
+          result={reviewFieldsEligible ? reviewFieldsResult : undefined}
+          onRetry={forceReviewFieldsCheck}
+          category="config"
+          isConfig
+        />
+      </div>
+
+      {/* Divider + Service status trigger */}
+      <div className="border-t pt-4">
+        {!showServices ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowServices(true)}
+              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              aria-label="Check service status"
+              aria-expanded={showServices}
+            >
+              Check service status
+            </button>
+          </div>
+        ) : (
+          <ServiceHealth workspaceId={workspaceId} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ----- Service Health Component -----
+
+interface ServiceHealthProps {
+  workspaceId: string
+}
+
+/**
+ * Service health checks: Database, Azure DevOps, Azure OpenAI
+ * Runs sequentially, stops at first non-green result.
+ */
+export function ServiceHealth({ workspaceId }: ServiceHealthProps) {
+  const {
+    execute: executeDbCheck,
+    forceExecute: forceDbCheck,
+    status: dbStatus,
+    result: dbResult,
+  } = useCachedAction<HealthCheckResult>(checkDatabase, {
+    cacheKey: `${workspaceId}:database`,
+  })
+
+  const {
+    execute: executeAdoCheck,
+    forceExecute: forceAdoCheck,
+    status: adoStatus,
+    result: adoResult,
+  } = useCachedAction<HealthCheckResult>(checkAdoConnection, {
+    cacheKey: `${workspaceId}:ado`,
+  })
+
+  const {
+    execute: executeOpenAICheck,
+    forceExecute: forceOpenAICheck,
+    status: openAIStatus,
+    result: openAIResult,
+  } = useCachedAction<HealthCheckResult & { skipped?: boolean }>(checkOpenAIConnection, {
+    cacheKey: `${workspaceId}:openai`,
+  })
+
+  // Compute states for each check
+  const dbState = getCheckState(dbStatus, dbResult)
+  const adoState = getCheckState(adoStatus, adoResult)
+
+  // Determine eligibility: can only show/run if previous check passed
+  const dbCompleted = dbStatus === 'hasSucceeded'
+  const adoEligible = dbCompleted && canContinue(dbState)
+  const openAIEligible = adoEligible && adoStatus === 'hasSucceeded' && canContinue(adoState)
+
+  // Sequential execution: start with database check
+  const hasStarted = useRef(false)
+  useEffect(() => {
+    if (hasStarted.current) return
+    hasStarted.current = true
+    executeDbCheck()
+  }, [executeDbCheck])
+
+  // Chain: after DB check succeeds, run ADO check
+  useEffect(() => {
+    if (adoEligible && adoStatus === 'idle') {
+      executeAdoCheck()
+    }
+  }, [adoEligible, adoStatus, executeAdoCheck])
+
+  // Chain: after ADO check succeeds, run OpenAI check
+  useEffect(() => {
+    if (openAIEligible && openAIStatus === 'idle') {
+      executeOpenAICheck()
+    }
+  }, [openAIEligible, openAIStatus, executeOpenAICheck])
+
+  return (
+    <div className="space-y-3">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+        Service health
+      </h3>
+
+      <HealthCheckRow
+        icon={Database}
+        label="Database"
+        description="Supabase connection"
+        status={dbStatus}
+        result={dbResult}
+        onRetry={forceDbCheck}
+        category="service"
+      />
+
+      <HealthCheckRow
+        icon={Cloud}
+        label="Azure DevOps"
+        description="Service connection"
+        status={adoEligible ? adoStatus : 'idle'}
+        result={adoEligible ? adoResult : undefined}
+        onRetry={forceAdoCheck}
+        category="service"
+      />
+
+      <HealthCheckRow
+        icon={Bot}
+        label="Azure OpenAI"
+        description="Service connection"
+        status={openAIEligible ? openAIStatus : 'idle'}
+        result={openAIEligible ? openAIResult : undefined}
+        onRetry={forceOpenAICheck}
+        category="service"
+        isConfig  // Optional service - shows warning not error
+      />
+    </div>
+  )
+}
+
+// ----- Full Health Check (for standalone status page) -----
+
+interface FullHealthCheckProps {
+  workspaceId: string
+  workspaceName?: string
+}
+
+/**
+ * Combined health check showing both Application and Service health.
+ * Used on the standalone /status page.
+ */
+export function FullHealthCheck({ workspaceId, workspaceName }: FullHealthCheckProps) {
+  return (
+    <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-neutral-900/90">
+      <CardContent className="space-y-5 pt-6">
+        {/* Application health */}
+        <ApplicationHealthSection workspaceId={workspaceId} workspaceName={workspaceName} />
+
+        {/* Divider */}
+        <div className="border-t" />
+
+        {/* Service health */}
+        <ServiceHealth workspaceId={workspaceId} />
+      </CardContent>
+    </Card>
+  )
+}
+
+/**
+ * Application health section without the service trigger.
+ * Used in FullHealthCheck where services are always shown.
+ */
+function ApplicationHealthSection({ workspaceId, workspaceName }: { workspaceId: string; workspaceName?: string }) {
+  const {
+    execute: executeDataCheck,
+    forceExecute: forceDataCheck,
+    status: dataCheckStatus,
+    result: dataCheckResult,
+  } = useCachedAction<DataCheckResult>(checkPendingData, {
+    cacheKey: `${workspaceId}:pendingData`,
+  })
+
+  const {
+    execute: executeScopeCheck,
+    forceExecute: forceScopeCheck,
+    status: scopeStatus,
+    result: scopeResult,
+  } = useCachedAction<HealthCheckResult>(checkScopeConfig, {
+    cacheKey: `${workspaceId}:scope`,
+  })
+
+  const {
+    execute: executeReviewFieldsCheck,
+    forceExecute: forceReviewFieldsCheck,
+    status: reviewFieldsStatus,
+    result: reviewFieldsResult,
+  } = useCachedAction<HealthCheckResult>(checkReviewFieldsConfig, {
+    cacheKey: `${workspaceId}:reviewFields`,
+  })
+
+  // Compute states for each check
+  const dataState = getCheckState(dataCheckStatus, {
+    data: { success: true, info: dataCheckResult?.data?.hasPendingItems },
+  })
+  const scopeRawState = getCheckState(scopeStatus, scopeResult)
+
+  // Determine eligibility: can only show/run if previous check passed
+  const dataCompleted = dataCheckStatus === 'hasSucceeded'
+  const scopeEligible = dataCompleted && canContinue(dataState)
+  const reviewFieldsEligible = scopeEligible && scopeStatus === 'hasSucceeded' && canContinue(scopeRawState)
+
+  // Sequential execution
+  const hasStarted = useRef(false)
+  useEffect(() => {
+    if (hasStarted.current) return
+    hasStarted.current = true
+    executeDataCheck()
+  }, [executeDataCheck])
+
+  useEffect(() => {
+    if (scopeEligible && scopeStatus === 'idle') {
+      executeScopeCheck()
+    }
+  }, [scopeEligible, scopeStatus, executeScopeCheck])
+
+  useEffect(() => {
+    if (reviewFieldsEligible && reviewFieldsStatus === 'idle') {
+      executeReviewFieldsCheck()
+    }
+  }, [reviewFieldsEligible, reviewFieldsStatus, executeReviewFieldsCheck])
+
+  const pendingCount = dataCheckResult?.data?.pendingCount ?? 0
+
+  return (
+    <div className="space-y-3">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+        {workspaceName ? `${workspaceName} · Application health` : 'Application health'}
+      </h3>
+
+      <HealthCheckRow
+        icon={FolderOpen}
+        label="Pending Items"
+        description={pendingCount > 0 ? `${pendingCount.toLocaleString()} item${pendingCount > 1 ? 's' : ''} in queue` : 'No items in queue'}
+        status={dataCheckStatus}
+        result={{
+          data: {
+            success: dataCheckStatus === 'hasSucceeded',
+            info: dataCheckResult?.data?.hasPendingItems === true,
+          },
+        }}
+        onRetry={forceDataCheck}
+        category="data"
+      />
+
+      <HealthCheckRow
+        icon={FolderTree}
+        label="Scope"
+        description="Area path configuration"
+        status={scopeEligible ? scopeStatus : 'idle'}
+        result={scopeEligible ? scopeResult : undefined}
+        onRetry={forceScopeCheck}
+        category="config"
+        isConfig
+      />
+
+      <HealthCheckRow
+        icon={FileText}
+        label="Review Fields"
+        description="Field configuration"
+        status={reviewFieldsEligible ? reviewFieldsStatus : 'idle'}
+        result={reviewFieldsEligible ? reviewFieldsResult : undefined}
+        onRetry={forceReviewFieldsCheck}
+        category="config"
+        isConfig
+      />
+    </div>
+  )
+}
+
+// ----- Legacy HealthCheck (for error boundary) -----
+
 interface HealthCheckProps {
   onRetry: () => void
 }
 
+/**
+ * Legacy health check component for error boundaries.
+ * Uses useAction directly without caching since error boundaries
+ * don't have access to workspaceId.
+ * Runs sequentially, stops at first non-green.
+ */
 export function HealthCheck({ onRetry }: HealthCheckProps) {
   const {
     execute: executeDbCheck,
@@ -225,68 +632,76 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
     result: dataCheckResult,
   } = useAction(checkPendingData)
 
-  // Track if initial checks have run (prevents re-running when execute functions change)
-  const hasRunInitialChecks = useRef(false)
-
-  // Run required checks on mount
-  useEffect(() => {
-    if (hasRunInitialChecks.current) return
-    hasRunInitialChecks.current = true
-    executeDbCheck()
-    executeAdoCheck()
-    executeScopeCheck()
-    executeReviewFieldsCheck()
-  }, [executeDbCheck, executeAdoCheck, executeScopeCheck, executeReviewFieldsCheck])
-
+  // Compute states for each check
+  const dataState = getCheckState(dataCheckStatus, {
+    data: { success: true, info: dataCheckResult?.data?.hasPendingItems },
+  })
+  const scopeRawState = getCheckState(scopeStatus, scopeResult)
+  const reviewFieldsRawState = getCheckState(reviewFieldsStatus, reviewFieldsResult)
   const dbState = getCheckState(dbStatus, dbResult)
   const adoState = getCheckState(adoStatus, adoResult)
 
-  // Check if required services have completed
-  const requiredChecksComplete =
-    dbStatus !== 'executing' && dbStatus !== 'idle' &&
-    adoStatus !== 'executing' && adoStatus !== 'idle'
+  // Determine eligibility for app checks
+  const dataCompleted = dataCheckStatus === 'hasSucceeded'
+  const scopeEligible = dataCompleted && canContinue(dataState)
+  const reviewFieldsEligible = scopeEligible && scopeStatus === 'hasSucceeded' && canContinue(scopeRawState)
 
-  // Check if any required service has an error (Review Fields is config, not a service)
-  const hasRequiredError = dbState === 'error' || adoState === 'error'
+  // Service checks only start after all app checks pass
+  const dbEligible = reviewFieldsEligible && reviewFieldsStatus === 'hasSucceeded' && canContinue(reviewFieldsRawState)
+  const adoEligible = dbEligible && dbStatus === 'hasSucceeded' && canContinue(dbState)
+  const openAIEligible = adoEligible && adoStatus === 'hasSucceeded' && canContinue(adoState)
 
-  // Always run data check to show pending count
-  const hasRunDataCheck = useRef(false)
+  // Sequential: start with data check
+  const hasStarted = useRef(false)
   useEffect(() => {
-    if (hasRunDataCheck.current) return
-    hasRunDataCheck.current = true
+    if (hasStarted.current) return
+    hasStarted.current = true
     executeDataCheck()
   }, [executeDataCheck])
 
-  // Only check optional services if required services have problems
-  const hasRunOptionalChecks = useRef(false)
+  // Chain application checks
   useEffect(() => {
-    if (!requiredChecksComplete || !hasRequiredError || hasRunOptionalChecks.current) return
-    hasRunOptionalChecks.current = true
-    executeOpenAICheck()
-  }, [requiredChecksComplete, hasRequiredError, executeOpenAICheck])
+    if (scopeEligible && scopeStatus === 'idle') {
+      executeScopeCheck()
+    }
+  }, [scopeEligible, scopeStatus, executeScopeCheck])
 
-  // Get pending count for display
+  useEffect(() => {
+    if (reviewFieldsEligible && reviewFieldsStatus === 'idle') {
+      executeReviewFieldsCheck()
+    }
+  }, [reviewFieldsEligible, reviewFieldsStatus, executeReviewFieldsCheck])
+
+  // Chain service checks
+  useEffect(() => {
+    if (dbEligible && dbStatus === 'idle') {
+      executeDbCheck()
+    }
+  }, [dbEligible, dbStatus, executeDbCheck])
+
+  useEffect(() => {
+    if (adoEligible && adoStatus === 'idle') {
+      executeAdoCheck()
+    }
+  }, [adoEligible, adoStatus, executeAdoCheck])
+
+  useEffect(() => {
+    if (openAIEligible && openAIStatus === 'idle') {
+      executeOpenAICheck()
+    }
+  }, [openAIEligible, openAIStatus, executeOpenAICheck])
+
   const pendingCount = dataCheckResult?.data?.pendingCount ?? 0
 
   return (
     <Card className="w-full max-w-2xl border-border/40 bg-white/95 backdrop-blur dark:bg-neutral-900/90">
-      <CardHeader className="pb-4">
-        <CardTitle className="text-base font-semibold">
-          System Status
-        </CardTitle>
-        <CardDescription>
-          Verifying application and service status
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="space-y-5">
-        {/* Application section - configuration and data state */}
+      <CardContent className="space-y-5 pt-6">
+        {/* Application section */}
         <div className="space-y-3">
           <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-            Application
+            Application health
           </h3>
 
-          {/* Pending Items - purely informational, shows queue count */}
           <HealthCheckRow
             icon={FolderOpen}
             label="Pending Items"
@@ -294,7 +709,6 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
             status={dataCheckStatus}
             result={{
               data: {
-                // info = has items (just informational), success = empty queue, error = check failed
                 success: dataCheckStatus === 'hasSucceeded',
                 info: dataCheckResult?.data?.hasPendingItems === true,
               },
@@ -303,43 +717,44 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
             category="data"
           />
 
-          {/* Scope - area path configuration, required for fetching */}
           <HealthCheckRow
             icon={FolderTree}
             label="Scope"
             description="Area path configuration"
-            status={scopeStatus}
-            result={scopeResult}
+            status={scopeEligible ? scopeStatus : 'idle'}
+            result={scopeEligible ? scopeResult : undefined}
             onRetry={executeScopeCheck}
-            category="service"
+            category="config"
+            isConfig
           />
 
-          {/* Review Fields - configuration state, shows warning not error */}
           <HealthCheckRow
             icon={FileText}
             label="Review Fields"
             description="Field configuration"
-            status={reviewFieldsStatus}
-            result={reviewFieldsResult}
+            status={reviewFieldsEligible ? reviewFieldsStatus : 'idle'}
+            result={reviewFieldsEligible ? reviewFieldsResult : undefined}
             onRetry={executeReviewFieldsCheck}
-            category="service"
-            isOptional
+            category="config"
+            isConfig
           />
         </div>
+
+        {/* Divider */}
+        <div className="border-t" />
 
         {/* Services section */}
         <div className="space-y-3">
           <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-            Services
+            Service health
           </h3>
 
-          {/* Required services - these block the user if not connected */}
           <HealthCheckRow
             icon={Database}
             label="Database"
             description="Supabase connection"
-            status={dbStatus}
-            result={dbResult}
+            status={dbEligible ? dbStatus : 'idle'}
+            result={dbEligible ? dbResult : undefined}
             onRetry={executeDbCheck}
             category="service"
           />
@@ -348,22 +763,21 @@ export function HealthCheck({ onRetry }: HealthCheckProps) {
             icon={Cloud}
             label="Azure DevOps"
             description="Service connection"
-            status={adoStatus}
-            result={adoResult}
+            status={adoEligible ? adoStatus : 'idle'}
+            result={adoEligible ? adoResult : undefined}
             onRetry={executeAdoCheck}
             category="service"
           />
 
-          {/* Optional services - only checked if required services have problems */}
           <HealthCheckRow
             icon={Bot}
             label="Azure OpenAI"
             description="Service connection"
-            status={openAIStatus}
-            result={openAIResult}
+            status={openAIEligible ? openAIStatus : 'idle'}
+            result={openAIEligible ? openAIResult : undefined}
             onRetry={executeOpenAICheck}
             category="service"
-            isOptional
+            isConfig  // Optional - shows warning not error
           />
         </div>
       </CardContent>

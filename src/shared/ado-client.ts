@@ -2,6 +2,7 @@ import TurndownService from 'turndown'
 import { HttpError } from './errors/http'
 import type { ReviewFieldConfig } from './review-fields'
 import type { ScopeRule } from './scope-config'
+import type { WorkItemTypeRule } from './work-item-type-config'
 
 export interface ADOConfig {
   organization: string
@@ -100,6 +101,33 @@ export interface FetchWorkItemsOptions {
   reviewFields?: ReviewFieldConfig[]
   /** Scope rules to filter by area path */
   scopeRules?: ScopeRule[]
+  /** Work item type rules to filter by type */
+  workItemTypeRules?: WorkItemTypeRule[]
+}
+
+/**
+ * Builds the WIQL work item type clause for filtering by type
+ * Defaults to 'User Story' for backwards compatibility
+ */
+function buildWorkItemTypeClause(workItemTypeRules?: WorkItemTypeRule[]): string {
+  // Default to User Story for backwards compatibility
+  if (!workItemTypeRules || workItemTypeRules.length === 0) {
+    return `[System.WorkItemType] = 'User Story'`
+  }
+
+  // Single type - use simple equals
+  if (workItemTypeRules.length === 1) {
+    const escapedName = workItemTypeRules[0].name.replace(/'/g, "''")
+    return `[System.WorkItemType] = '${escapedName}'`
+  }
+
+  // Multiple types - use IN clause
+  const escapedNames = workItemTypeRules.map((rule) => {
+    const escapedName = rule.name.replace(/'/g, "''")
+    return `'${escapedName}'`
+  })
+
+  return `[System.WorkItemType] IN (${escapedNames.join(', ')})`
 }
 
 /**
@@ -141,14 +169,15 @@ export async function fetchWorkItemsFromADO(
   options: FetchWorkItemsOptions = {}
 ): Promise<ADOWorkItem[]> {
   const { organization, project, patToken } = config
-  const { reviewFields, scopeRules } = options
+  const { reviewFields, scopeRules, workItemTypeRules } = options
   const auth = Buffer.from(`:${patToken}`).toString('base64')
   const fieldsToFetch = buildFieldList(reviewFields ?? [])
 
   try {
     // Step 1: Query for work items (using WIQL - Work Item Query Language)
-    // This gets active User Stories (excluding New, Closed, Removed states)
+    // Filter by configured work item types (defaults to User Story)
     // If scope rules are provided, filter by area path(s) with appropriate operator
+    const workItemTypeClause = buildWorkItemTypeClause(workItemTypeRules)
     const scopeClause = buildScopeClause(scopeRules)
 
     const queryResponse = await fetch(
@@ -166,7 +195,7 @@ export async function fetchWorkItemsFromADO(
             SELECT [System.Id]
             FROM WorkItems
             WHERE [System.TeamProject] = '${project}'
-              AND [System.WorkItemType] = 'User Story'
+              AND ${workItemTypeClause}
               AND [System.State] NOT IN ('New', 'Closed', 'Removed')
               ${scopeClause}
             ORDER BY [System.ChangedDate] DESC

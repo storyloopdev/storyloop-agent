@@ -1,30 +1,25 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { AlertCircle, Settings } from 'lucide-react'
 import Link from 'next/link'
 
 import { Stack } from '@/components/layout'
 import { Heading, Text } from '@/components/typography'
 import { Button } from '@/components/button'
-import { HealthCheck } from './health-check'
+import { FullHealthCheck } from './health-check'
 import type { GetNextCandidateResult } from '@shared/feed'
 
 interface ReviewDiagnosticProps {
   result: Exclude<GetNextCandidateResult, { status: 'success' }>
+  workspaceId: string
+  workspaceName?: string
 }
 
 /**
  * Shown when there's a configuration issue or retrieval error.
  * Displays health check prominently to help diagnose the problem.
  */
-export function ReviewDiagnostic({ result }: ReviewDiagnosticProps) {
-  const router = useRouter()
-
-  const handleRetry = () => {
-    router.refresh()
-  }
-
+export function ReviewDiagnostic({ result, workspaceId, workspaceName }: ReviewDiagnosticProps) {
   const isConfigIssue = result.status === 'empty' && result.reason === 'no_fields_configured'
   const isError = result.status === 'error'
 
@@ -58,7 +53,7 @@ export function ReviewDiagnostic({ result }: ReviewDiagnosticProps) {
         <Text variant="muted" className="mb-4 text-center text-xs uppercase tracking-wide">
           System Diagnostics
         </Text>
-        <HealthCheck onRetry={handleRetry} />
+        <FullHealthCheck workspaceId={workspaceId} workspaceName={workspaceName} />
       </div>
     </Stack>
   )

@@ -13,11 +13,13 @@ import {
   getReviewFieldsConfig,
   getMetadataFieldsConfig,
   getScopeRulesConfig,
+  getWorkItemTypeRulesConfig,
   updateLastSync,
   markSetupComplete,
   isSetupComplete,
 } from '@/lib/db/queries/settings'
 import type { ScopeRule } from '../scope-config'
+import type { WorkItemTypeRule } from '../work-item-type-config'
 import {
   startSyncRun,
   completeSyncRun,
@@ -48,10 +50,19 @@ export interface SyncResult {
 }
 
 /**
- * Builds the sync scope description including the area path rules
+ * Builds the sync scope description including work item types and area path rules
  */
-function buildScopeDescription(scopeRules: ScopeRule[]): string {
-  const base = "User Story · states ≠ New/Closed/Removed"
+function buildScopeDescription(
+  workItemTypeRules: WorkItemTypeRule[],
+  scopeRules: ScopeRule[]
+): string {
+  // Work item types - default to User Story if none configured
+  const typeNames = workItemTypeRules.length > 0
+    ? workItemTypeRules.map(r => r.name).join(', ')
+    : 'User Story'
+
+  const base = `${typeNames} · states ≠ New/Closed/Removed`
+
   if (scopeRules.length > 0) {
     const ruleDescriptions = scopeRules.map(r =>
       `${r.operator === 'EQUALS' ? '=' : '⊆'} ${r.path}`
@@ -64,7 +75,7 @@ function buildScopeDescription(scopeRules: ScopeRule[]): string {
 export class SyncService {
   async fetchFromADO(workspaceId: string): Promise<SyncResult> {
     let runId: string | null = null
-    let scopeDescription = buildScopeDescription([])
+    let scopeDescription = buildScopeDescription([], [])
 
     try {
       // Check circuit breaker state before proceeding
@@ -83,6 +94,9 @@ export class SyncService {
         return { success: false, error: 'Azure DevOps not configured' }
       }
 
+      // Get configured work item type rules (defaults to User Story if empty)
+      const workItemTypeRules = await getWorkItemTypeRulesConfig(workspaceId)
+
       // Get configured scope rules - required for sync
       const scopeRules = await getScopeRulesConfig(workspaceId)
       if (scopeRules.length === 0) {
@@ -90,7 +104,7 @@ export class SyncService {
       }
 
       // Update scope description with actual rules
-      scopeDescription = buildScopeDescription(scopeRules)
+      scopeDescription = buildScopeDescription(workItemTypeRules, scopeRules)
 
       // Get configured review fields - required for sync
       const reviewFields = await getReviewFieldsConfig(workspaceId)
@@ -103,7 +117,7 @@ export class SyncService {
       const run = await startSyncRun(workspaceId, scopeDescription)
       runId = run.id
 
-      // Fetch work items with configured review fields and scope rules
+      // Fetch work items with configured work item types, scope rules, and review fields
       const workItems = await fetchWorkItemsFromADO(
         {
           organization: config.organization,
@@ -114,6 +128,7 @@ export class SyncService {
         {
           reviewFields,
           scopeRules,
+          workItemTypeRules,
         }
       )
 
@@ -272,15 +287,16 @@ export class SyncService {
       return null
     }
 
-    const [latest, scopeRules] = await Promise.all([
+    const [latest, workItemTypeRules, scopeRules] = await Promise.all([
       getLatestSyncRun(workspaceId),
+      getWorkItemTypeRulesConfig(workspaceId),
       getScopeRulesConfig(workspaceId),
     ])
 
     return {
       lastSyncAt: latest?.finished_at ?? config.lastSync ?? null,
       lastSyncItemCount: latest?.fetched ?? config.itemCount ?? 0,
-      scope: buildScopeDescription(scopeRules),
+      scope: buildScopeDescription(workItemTypeRules, scopeRules),
       status: latest?.status ?? null,
     }
   }
@@ -291,11 +307,12 @@ export class SyncService {
       return []
     }
 
-    const [runs, scopeRules] = await Promise.all([
+    const [runs, workItemTypeRules, scopeRules] = await Promise.all([
       listRecentSyncRuns(workspaceId, limit),
+      getWorkItemTypeRulesConfig(workspaceId),
       getScopeRulesConfig(workspaceId),
     ])
-    const scopeDescription = buildScopeDescription(scopeRules)
+    const scopeDescription = buildScopeDescription(workItemTypeRules, scopeRules)
 
     return runs.map((run: { id: string; status: string; fetched: number; imported: number; updated: number; skipped: number; error: string | null; started_at: string; finished_at: string | null; duration_ms: number | null }) => ({
       id: run.id,
