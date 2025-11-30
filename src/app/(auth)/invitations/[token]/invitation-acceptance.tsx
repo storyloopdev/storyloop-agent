@@ -14,6 +14,7 @@ import { MetadataList } from '@/components/metadata-list'
 import { Heading } from '@/components/typography'
 import { Text } from '@/components/typography'
 import { formatRelativeTime, getExpiryMessage } from '@/lib/utils/date-formatting'
+import { INVITATION_REDIRECT_DELAY_MS } from '@/lib/constants'
 import { createBrowserClient } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
 import { InvitationStatus } from '@/lib/types/invitation'
@@ -111,7 +112,7 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
           setTimeout(() => {
             router.push('/review')
             router.refresh()
-          }, 2000)
+          }, INVITATION_REDIRECT_DELAY_MS)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to accept invitation')

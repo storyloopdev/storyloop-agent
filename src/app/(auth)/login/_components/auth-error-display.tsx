@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/button'
 import { cn } from '@shared/utils'
+import { AUTH_ERROR_DISPLAY_DURATION_MS } from '@/lib/constants'
 
 type ErrorConfig = {
   title: string
@@ -135,7 +136,7 @@ export function AuthErrorDisplay() {
       announcement.textContent = `Sign-in error: ${ERROR_CONFIG[errorCode].description}`
       document.body.appendChild(announcement)
 
-      setTimeout(() => announcement.remove(), 3000)
+      setTimeout(() => announcement.remove(), AUTH_ERROR_DISPLAY_DURATION_MS)
     }
   }, [errorCode])
 

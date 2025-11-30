@@ -48,6 +48,7 @@ import {
   enableApiKeyAction,
   revokeApiKeyAction,
 } from './actions'
+import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants'
 
 interface ApiKeysTableProps {
   initialKeys: AgentKey[]
@@ -226,7 +227,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
   const handleCopyFullKey = (key: string) => {
     navigator.clipboard.writeText(key)
     setCopiedFull(true)
-    setTimeout(() => setCopiedFull(false), 2000)
+    setTimeout(() => setCopiedFull(false), COPY_FEEDBACK_DURATION_MS)
   }
 
   const getKeyStatus = (key: AgentKey): { label: string; variant: 'default' | 'secondary' | 'solid' | 'outline' } | null => {

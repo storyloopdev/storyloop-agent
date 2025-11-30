@@ -3,6 +3,10 @@
 import { z } from 'zod'
 import { publicAction, authAction, authActionWithWorkspace, adminAction } from '@/lib/actions'
 import {
+  MIN_WORKSPACE_NAME_LENGTH,
+  MAX_WORKSPACE_NAME_LENGTH,
+} from '@/lib/constants'
+import {
   createWorkspace,
   listUserWorkspaces,
   updateWorkspace,
@@ -34,7 +38,9 @@ import { setCurrentWorkspaceId } from '@/lib/workspace/context'
  * Authenticated action - any user can create an workspace
  */
 const CreateWorkspaceSchema = z.object({
-  name: z.string().min(2, 'workspace name must be at least 2 characters').max(100),
+  name: z.string()
+    .min(MIN_WORKSPACE_NAME_LENGTH, `workspace name must be at least ${MIN_WORKSPACE_NAME_LENGTH} characters`)
+    .max(MAX_WORKSPACE_NAME_LENGTH),
 })
 
 export const createWorkspaceAction = authAction
@@ -125,7 +131,7 @@ export const switchWorkspace = authAction
  * Requires ADMIN or OWNER role
  */
 const updateWorkspaceSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
+  name: z.string().min(MIN_WORKSPACE_NAME_LENGTH).max(MAX_WORKSPACE_NAME_LENGTH).optional(),
 })
 
 export const updateWorkspaceAction = authActionWithWorkspace

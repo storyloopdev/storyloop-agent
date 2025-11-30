@@ -13,6 +13,12 @@ import type {
 import { DEFAULT_ACTIVE_SUGGESTION_RULE_IDS } from '@shared/suggestion/rules'
 import { WORKER_DEPENDENCIES, type WorkerType, type ServiceType } from '@shared/resilience'
 import { getAdoConfiguration, getSuggestionConfiguration } from './settings'
+import {
+  SCHEDULE_5_MINUTES_MS,
+  SCHEDULE_30_SECONDS_MS,
+  SCHEDULE_6_HOURS_MS,
+  SCHEDULE_8_HOURS_MS,
+} from '@/lib/constants'
 
 // Default max items per sync (matches agent DEFAULT_MAX_ITEMS)
 const DEFAULT_MAX_ITEMS = 500
@@ -20,11 +26,11 @@ const DEFAULT_MAX_ITEMS = 500
 // Default worker settings when none exist
 // schedule_interval_ms = how often the worker creates tasks
 const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
-  fetcher: { enabled: true, schedule_interval_ms: 28800000, max_items: DEFAULT_MAX_ITEMS },       // 8 hours
+  fetcher: { enabled: true, schedule_interval_ms: SCHEDULE_8_HOURS_MS, max_items: DEFAULT_MAX_ITEMS },
   suggestion: { enabled: true, active_rules: DEFAULT_ACTIVE_SUGGESTION_RULE_IDS },
   apply: { enabled: true },
-  logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
-  maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
+  logger: { enabled: false, log_level: 'info', schedule_interval_ms: SCHEDULE_30_SECONDS_MS },
+  maintain: { enabled: false, retention_days: 7, schedule_interval_ms: SCHEDULE_6_HOURS_MS },
 }
 
 /**
@@ -103,7 +109,7 @@ export async function getAgentConfigForApi(
     // Return default config if none exists
     return {
       heartbeat_interval_ms: 60000,
-      task_poll_interval_ms: 300000,  // 5 minutes default
+      task_poll_interval_ms: SCHEDULE_5_MINUTES_MS,
       max_concurrent_tasks: 1,
       workers: DEFAULT_WORKER_SETTINGS,
       limits: {
@@ -120,7 +126,7 @@ export async function getAgentConfigForApi(
 
   return {
     heartbeat_interval_ms: config.heartbeat_interval_ms,
-    task_poll_interval_ms: config.task_poll_interval_ms ?? 300000,
+    task_poll_interval_ms: config.task_poll_interval_ms ?? SCHEDULE_5_MINUTES_MS,
     max_concurrent_tasks: config.max_concurrent_tasks,
     workers,
     limits: {

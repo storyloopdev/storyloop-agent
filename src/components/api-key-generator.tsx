@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/dialog'
 import { createApiKeyAction } from '@/app/(app)/settings/api-keys/actions'
+import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants'
 
 interface ApiKeyGeneratorProps {
   workspaceId: string
@@ -129,7 +130,7 @@ export function ApiKeyGenerator({
     if (generatedKey) {
       navigator.clipboard.writeText(generatedKey.apiKey)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_DURATION_MS)
     }
   }
 

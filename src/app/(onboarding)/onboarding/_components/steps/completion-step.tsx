@@ -4,6 +4,7 @@ import { useEffect, useCallback, useRef } from 'react'
 import { CheckCircle2, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/button'
 import type { SetupStepProps } from '@/lib/onboarding/types'
+import { ONBOARDING_COMPLETION_DELAY_MS } from '@/lib/constants'
 
 export function CompletionStep({ onComplete }: SetupStepProps) {
   // CRITICAL FIX: Track if component is still mounted to prevent timer from firing after unmount
@@ -22,7 +23,7 @@ export function CompletionStep({ onComplete }: SetupStepProps) {
     // Reset mounted flag on mount
     isMountedRef.current = true
 
-    const timer = setTimeout(handleComplete, 5000) // Increased to 5 seconds
+    const timer = setTimeout(handleComplete, ONBOARDING_COMPLETION_DELAY_MS)
 
     return () => {
       isMountedRef.current = false // Mark as unmounted

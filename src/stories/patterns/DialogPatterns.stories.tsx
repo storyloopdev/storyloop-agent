@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/select'
 import { Copy, Check } from 'lucide-react'
+import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants'
 
 const meta = {
   title: 'Patterns/DialogPatterns',
@@ -151,7 +152,7 @@ export const ResultDialog: Story = {
     const handleCopy = () => {
       navigator.clipboard.writeText(apiKey)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_DURATION_MS)
     }
 
     return (

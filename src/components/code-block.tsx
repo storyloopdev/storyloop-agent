@@ -6,6 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { CheckCircle, Copy, Terminal } from 'lucide-react'
 
 import { cn } from '@shared/utils'
+import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants'
 import { Button } from './button'
 
 const codeBlockVariants = cva('rounded-lg overflow-hidden', {
@@ -59,7 +60,7 @@ const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
     const handleCopy = () => {
       navigator.clipboard.writeText(code)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_DURATION_MS)
     }
 
     return (

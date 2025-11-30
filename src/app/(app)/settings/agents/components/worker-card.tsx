@@ -8,6 +8,15 @@ import { Loader2 } from 'lucide-react'
 import { cn } from '@shared/utils'
 import { SegmentedControl } from '@/components/segmented-control'
 import { DEFAULT_SUGGESTION_RULES, type SuggestionRuleId } from '@shared/suggestion/rules'
+import {
+  SCHEDULE_10_SECONDS_MS,
+  SCHEDULE_30_SECONDS_MS,
+  SCHEDULE_1_MINUTE_MS,
+  SCHEDULE_1_HOUR_MS,
+  SCHEDULE_6_HOURS_MS,
+  SCHEDULE_8_HOURS_MS,
+  SCHEDULE_24_HOURS_MS,
+} from '@/lib/constants'
 import type {
   FetcherWorkerSettings,
   SuggestionWorkerSettings,
@@ -98,9 +107,9 @@ export function WorkerCard<T extends WorkerType>({
 
 // Fetcher schedule: how often to fetch from ADO
 const FETCHER_SCHEDULE_OPTIONS = [
-  { value: '3600000', label: '1h' },
-  { value: '28800000', label: '8h' },
-  { value: '86400000', label: '24h' },
+  { value: String(SCHEDULE_1_HOUR_MS), label: '1h' },
+  { value: String(SCHEDULE_8_HOURS_MS), label: '8h' },
+  { value: String(SCHEDULE_24_HOURS_MS), label: '24h' },
 ]
 
 // Fetcher max items: how many items to fetch per run
@@ -119,9 +128,9 @@ const LOG_LEVEL_OPTIONS = [
 
 // Logger schedule: how often to send logs to backend
 const LOGGER_SCHEDULE_OPTIONS = [
-  { value: '10000', label: '10s' },
-  { value: '30000', label: '30s' },
-  { value: '60000', label: '60s' },
+  { value: String(SCHEDULE_10_SECONDS_MS), label: '10s' },
+  { value: String(SCHEDULE_30_SECONDS_MS), label: '30s' },
+  { value: String(SCHEDULE_1_MINUTE_MS), label: '60s' },
 ]
 
 const RETENTION_OPTIONS = [
@@ -132,9 +141,9 @@ const RETENTION_OPTIONS = [
 
 // Maintain schedule: how often to run cleanup
 const MAINTAIN_SCHEDULE_OPTIONS = [
-  { value: '3600000', label: '1h' },
-  { value: '21600000', label: '6h' },
-  { value: '86400000', label: '24h' },
+  { value: String(SCHEDULE_1_HOUR_MS), label: '1h' },
+  { value: String(SCHEDULE_6_HOURS_MS), label: '6h' },
+  { value: String(SCHEDULE_24_HOURS_MS), label: '24h' },
 ]
 
 interface WorkerInlineSettingsProps<T extends WorkerType> {
