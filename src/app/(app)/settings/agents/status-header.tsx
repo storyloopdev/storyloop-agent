@@ -65,12 +65,12 @@ export function StatusHeader({ status, lastHeartbeat, agentVersion, recommendedV
   return (
     <div className="border rounded-md px-4 py-3 bg-white">
       {/* Header */}
-      <div className="text-xs font-medium text-neutral-600 mb-2">Status</div>
+      <div className="text-sm font-medium text-neutral-600 mb-2">Status</div>
 
       {/* Status */}
       <div className="flex items-center justify-between">
         <span className={`text-sm font-medium ${config.text}`}>{config.label}</span>
-        <span className={`text-xs ${lastHeartbeat ? 'text-neutral-500' : 'text-neutral-600 font-medium'}`}>
+        <span className={`text-sm ${lastHeartbeat ? 'text-neutral-500' : 'text-neutral-600 font-medium'}`}>
           {lastHeartbeat ? formatHeartbeat(lastHeartbeat) : 'No heartbeat'}
         </span>
       </div>

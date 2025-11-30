@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
+import { FilterChip, FilterChipGroup } from '@/components/filter-chip'
 import { SegmentedControl } from '../segmented-control'
 import { Search, RefreshCw } from 'lucide-react'
 import { formatLogTimestamp, formatFullDate } from '@/lib/utils/date-formatting'
@@ -216,10 +217,10 @@ export default function LogsTab({ workspaceId }: LogsTabProps) {
         </Button>
       </div>
 
-      {/* Result count and signal type chips - show when searching or filtering */}
-      {(searchQuery || category !== 'all' || severity !== 'all') && !isLoading && (
+      {/* Result count and signal type chips - always show when searching/filtering, stable during loading */}
+      {(searchQuery || category !== 'all' || severity !== 'all') && (
         <div className="space-y-2">
-          <div className="text-xs text-neutral-500">
+          <div className={cn('text-sm text-neutral-500', isLoading && 'opacity-50')}>
             {totalCount === 0 ? (
               'No matches'
             ) : totalCount === 1 ? (
@@ -235,31 +236,20 @@ export default function LogsTab({ workspaceId }: LogsTabProps) {
             )}
           </div>
 
-          {/* Gmail-style signal type chips - only show when searching */}
+          {/* Gmail-style signal type chips - stable during loading, disabled while fetching */}
           {searchQuery && signalTypeFacets.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <FilterChipGroup>
               {signalTypeFacets.map(({ type, count }) => (
-                <button
+                <FilterChip
                   key={type}
+                  label={formatEventType(type)}
+                  count={count}
+                  isActive={signalType === type}
                   onClick={() => handleSignalTypeToggle(type)}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs',
-                    'border transition-colors',
-                    signalType === type
-                      ? 'bg-blue-100 border-blue-300 text-blue-700'
-                      : 'bg-neutral-50 border-neutral-200 text-neutral-600 hover:bg-neutral-100'
-                  )}
-                >
-                  {formatEventType(type)}
-                  <span className={cn(
-                    'tabular-nums',
-                    signalType === type ? 'text-blue-500' : 'text-neutral-400'
-                  )}>
-                    {count}
-                  </span>
-                </button>
+                  disabled={isLoading}
+                />
               ))}
-            </div>
+            </FilterChipGroup>
           )}
         </div>
       )}
@@ -279,28 +269,32 @@ export default function LogsTab({ workspaceId }: LogsTabProps) {
         )}
       </div>
 
-      {/* Pagination */}
+      {/* Pagination - compact connected control */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-            disabled={page === 1 || isLoading}
-          >
-            Previous
-          </Button>
-          <span className="text-neutral-500">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages || isLoading}
-          >
-            Next
-          </Button>
+        <div className="flex items-center justify-center">
+          <div className="inline-flex items-center rounded-md border bg-white">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1 || isLoading}
+              className="rounded-r-none border-r h-8"
+            >
+              Previous
+            </Button>
+            <span className="px-3 text-sm text-neutral-600 tabular-nums">
+              {page} / {totalPages}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages || isLoading}
+              className="rounded-l-none border-l h-8"
+            >
+              Next
+            </Button>
+          </div>
         </div>
       )}
     </div>

@@ -13,6 +13,49 @@ import type {
 export type { AgentSignalType, SignalCategory, SignalSeverity }
 
 /**
+ * Default severity mapping for signal types
+ * Single source of truth - used for ingestion and backfill
+ *
+ * Philosophy (Elastic/Splunk pattern):
+ * - All signals get a severity, even events
+ * - Explicit severity from agent always wins
+ * - Sensible defaults inferred from signal type
+ */
+export const SIGNAL_TYPE_SEVERITY: Record<string, SignalSeverity> = {
+  // Lifecycle events
+  agent_starting: 'info',
+  agent_stopping: 'info',
+  config_updated: 'info',
+
+  // Task events
+  task_started: 'info',
+  task_completed: 'info',
+  task_failed: 'error',
+
+  // Health/diagnostic
+  heartbeat: 'debug',
+  error: 'error',
+
+  // Logs (explicit severity expected, but default to info)
+  log: 'info',
+}
+
+const DEFAULT_SEVERITY: SignalSeverity = 'info'
+
+/**
+ * Derive severity from signal type when not explicitly provided
+ * Ensures ALL signals have a severity (Elastic/Splunk pattern)
+ */
+function inferSeverity(signal: SignalRequest['signals'][0]): SignalSeverity {
+  // Explicit severity from agent always wins
+  if (signal.severity) {
+    return signal.severity
+  }
+  // Infer from signal type, default to info
+  return SIGNAL_TYPE_SEVERITY[signal.type] ?? DEFAULT_SEVERITY
+}
+
+/**
  * Derive category from signal type for backwards compatibility
  * Signals without explicit category get inferred from type
  */
@@ -41,7 +84,7 @@ export async function recordAgentSignals(
     category: inferCategory(signal),
     signal_type: signal.type,
     payload: signal.payload || null,
-    severity: signal.severity || null,
+    severity: inferSeverity(signal),
     message: signal.message || null,
     received_at: signal.timestamp || new Date().toISOString(),
   }))
@@ -264,8 +307,12 @@ export async function searchAgentLogs(
   if (searchQuery) {
     const escaped = searchQuery.replace(/[%_]/g, '\\$&')
     const pattern = `%${escaped}%`
+    // Also create snake_case version for signal_type matching
+    // "Task Started" → "task_started" for signal_type search
+    const snakeCased = searchQuery.toLowerCase().replace(/\s+/g, '_').replace(/[%_]/g, '\\$&')
+    const snakePattern = `%${snakeCased}%`
     query = query.or(
-      `message.ilike.${pattern},signal_type.ilike.${pattern}`
+      `message.ilike.${pattern},signal_type.ilike.${pattern},signal_type.ilike.${snakePattern}`
     )
   }
 
@@ -330,12 +377,14 @@ async function getSignalTypeFacets(
     query = query.eq('severity', options.severity)
   }
 
-  // Apply same multi-field search
+  // Apply same multi-field search (must match searchAgentLogs logic)
   if (searchQuery) {
     const escaped = searchQuery.replace(/[%_]/g, '\\$&')
     const pattern = `%${escaped}%`
+    const snakeCased = searchQuery.toLowerCase().replace(/\s+/g, '_').replace(/[%_]/g, '\\$&')
+    const snakePattern = `%${snakeCased}%`
     query = query.or(
-      `message.ilike.${pattern},signal_type.ilike.${pattern}`
+      `message.ilike.${pattern},signal_type.ilike.${pattern},signal_type.ilike.${snakePattern}`
     )
   }
 

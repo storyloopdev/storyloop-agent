@@ -266,7 +266,7 @@ function SuggestionInlineSettings({ settings, onChange, isLoading }: SuggestionI
   return (
     <div className="space-y-2 pt-2">
       <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">Active rules:</span>
+        <span className="text-sm text-muted-foreground">Active rules:</span>
         {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
       </div>
       <div className="grid gap-1.5">
@@ -276,13 +276,13 @@ function SuggestionInlineSettings({ settings, onChange, isLoading }: SuggestionI
             <div
               key={rule.id}
               className={cn(
-                'flex items-center justify-between gap-3 rounded-md border px-2.5 py-1.5 transition-colors',
+                'flex items-center justify-between gap-3 rounded-md border px-3 py-2 transition-colors',
                 isActive ? 'bg-muted/50 border-muted-foreground/20' : 'border-transparent'
               )}
             >
               <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium">{rule.title}</div>
-                <div className="text-xs text-muted-foreground">{rule.description}</div>
+                <div className="text-sm font-medium">{rule.title}</div>
+                <div className="text-sm text-muted-foreground">{rule.description}</div>
               </div>
               <Switch
                 checked={isActive}
