@@ -109,6 +109,7 @@ const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 )}
                 onClick={handleCopy}
+                aria-label={isCompact ? (copied ? 'Copied' : 'Copy code') : undefined}
               >
                 {copied ? (
                   <>

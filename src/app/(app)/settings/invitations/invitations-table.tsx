@@ -358,6 +358,7 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
                     size="sm"
                     onClick={() => setJustCreatedToken(null)}
                     className="flex-shrink-0 h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
+                    aria-label="Dismiss invitation link"
                   >
                     <X className="h-4 w-4" />
                   </Button>

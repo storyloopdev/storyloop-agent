@@ -177,6 +177,7 @@ export function ApiKeyGenerator({
                 size="icon"
                 onClick={handleCopy}
                 className="shrink-0"
+                aria-label={copied ? 'Copied' : 'Copy API key'}
               >
                 {copied ? (
                   <Check className="h-4 w-4 text-green-600" />
@@ -345,6 +346,7 @@ export function ApiKeyGenerator({
                   size="icon"
                   onClick={handleCopy}
                   className="shrink-0"
+                  aria-label={copied ? 'Copied' : 'Copy API key'}
                 >
                   {copied ? (
                     <Check className="h-4 w-4 text-green-600" />

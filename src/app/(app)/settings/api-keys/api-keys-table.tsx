@@ -321,8 +321,9 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                         {!key.revoked_at && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="API key actions">
                                 <MoreVertical className="h-4 w-4" />
+                                <span className="sr-only">Open menu</span>
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
@@ -426,6 +427,7 @@ export function ApiKeysTable({ initialKeys, workspaceId }: ApiKeysTableProps) {
                   size="icon"
                   onClick={() => generatedKey && handleCopyFullKey(generatedKey.apiKey)}
                   className="shrink-0"
+                  aria-label={copiedFull ? 'Copied' : 'Copy API key'}
                 >
                   {copiedFull ? (
                     <Check className="h-4 w-4 text-green-600" />
