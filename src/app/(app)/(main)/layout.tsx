@@ -6,8 +6,8 @@ export default function MainLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex-1 bg-neutral-50">
-      <PageShell as="main">
+    <div className="flex min-h-full flex-1 flex-col bg-neutral-50">
+      <PageShell as="main" className="flex flex-1 flex-col">
         {children}
       </PageShell>
     </div>
