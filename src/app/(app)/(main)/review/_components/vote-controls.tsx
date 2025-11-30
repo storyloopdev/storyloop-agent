@@ -21,49 +21,51 @@ export default function VoteControls({
   const disabled = isPending
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <div className="flex gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="default"
-          disabled={disabled}
-          onClick={() => onVote('NO')}
-          aria-label={`Mark ${fieldLabel} as unclear`}
-          className="min-w-[9rem] cursor-pointer justify-between px-4"
-        >
-          <span className="flex items-center gap-2">
-            <X className="size-4" aria-hidden />
-            <span>Unclear</span>
-          </span>
-          <Kbd aria-hidden className="hidden sm:inline-flex">
-            ←
-          </Kbd>
-        </Button>
-        <Button
-          type="button"
-          variant="default"
-          size="default"
-          disabled={disabled}
-          onClick={() => onVote('YES')}
-          aria-label={`Mark ${fieldLabel} as clear`}
-          className="min-w-[9rem] cursor-pointer justify-between px-4"
-        >
-          <span className="flex items-center gap-2">
-            <Check className="size-4" aria-hidden />
-            <span>Clear</span>
-          </span>
-          <Kbd aria-hidden className="hidden sm:inline-flex">
-            →
-          </Kbd>
-        </Button>
-      </div>
-
+    <>
+      {/* Error message on left side of footer */}
       {errorMessage && (
-        <p className="text-sm text-destructive" role="status">
+        <p className="mr-auto text-sm text-destructive" role="status">
           {errorMessage}
         </p>
       )}
-    </div>
+
+      {/* Unclear button - negative action */}
+      <Button
+        type="button"
+        variant="outline"
+        size="xl"
+        disabled={disabled}
+        onClick={() => onVote('NO')}
+        aria-label={`Mark ${fieldLabel} as unclear`}
+        className="min-w-[160px] cursor-pointer justify-between transition-all hover:border-destructive/50 hover:bg-destructive/5"
+      >
+        <span className="flex items-center gap-2">
+          <X className="size-5" aria-hidden />
+          <span>Unclear</span>
+        </span>
+        <Kbd variant="muted" aria-hidden className="hidden sm:inline-flex">
+          ←
+        </Kbd>
+      </Button>
+
+      {/* Clear button - positive action */}
+      <Button
+        type="button"
+        variant="default"
+        size="xl"
+        disabled={disabled}
+        onClick={() => onVote('YES')}
+        aria-label={`Mark ${fieldLabel} as clear`}
+        className="min-w-[160px] cursor-pointer justify-between transition-all hover:scale-[1.02] hover:shadow-lg"
+      >
+        <span className="flex items-center gap-2">
+          <Check className="size-5" aria-hidden />
+          <span>Clear</span>
+        </span>
+        <Kbd variant="muted" aria-hidden className="hidden sm:inline-flex">
+          →
+        </Kbd>
+      </Button>
+    </>
   )
 }
