@@ -22,31 +22,38 @@ COMMENT ON COLUMN candidates.last_viewed_at IS 'Timestamp of last time this cand
 -- RPC: Weighted Random Candidate Selection (Lottery Scheduling)
 -- ============================================================================
 
+-- Drop any existing versions with different signatures
+DROP FUNCTION IF EXISTS get_weighted_random_candidates(uuid, uuid[], integer, integer, integer, integer);
+DROP FUNCTION IF EXISTS get_weighted_random_candidates(uuid, text[], integer, integer, integer, integer);
+
 CREATE OR REPLACE FUNCTION get_weighted_random_candidates(
   p_workspace_id uuid,
-  p_field_ids uuid[],
+  p_field_ids text[],
   p_limit integer DEFAULT 5,
   p_base_tickets integer DEFAULT 10,
   p_suggestion_bonus integer DEFAULT 50,
   p_votes_multiplier integer DEFAULT 10
 )
 RETURNS SETOF candidates
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 AS $$
+BEGIN
+  RETURN QUERY
   SELECT *
-  FROM candidates
-  WHERE workspace_id = p_workspace_id
-    AND status = 'PENDING'
-    AND kind = 'ADO_WORK_ITEM'
-    AND dynamic_field_id = ANY(p_field_ids)
+  FROM candidates c
+  WHERE c.workspace_id = p_workspace_id
+    AND c.status = 'PENDING'::candidate_status
+    AND c.kind = 'ADO_WORK_ITEM'::candidate_kind
+    AND c.dynamic_field_id = ANY(p_field_ids)
   ORDER BY random() * (
     p_base_tickets +
-    CASE WHEN kind = 'AI_SUGGESTION' THEN p_suggestion_bonus ELSE 0 END +
-    COALESCE(vote_count, 0) * p_votes_multiplier
+    CASE WHEN c.kind = 'AI_SUGGESTION'::candidate_kind THEN p_suggestion_bonus ELSE 0 END +
+    COALESCE(c.vote_count, 0) * p_votes_multiplier
   ) DESC
   LIMIT p_limit;
+END;
 $$;
 
 COMMENT ON FUNCTION get_weighted_random_candidates IS 'Lottery scheduling: selects K candidates with probability proportional to ticket weight. Suggestions and highly-voted items have more tickets.';
@@ -55,21 +62,25 @@ COMMENT ON FUNCTION get_weighted_random_candidates IS 'Lottery scheduling: selec
 -- RPC: Increment View Count (for distribution tracking)
 -- ============================================================================
 
+DROP FUNCTION IF EXISTS increment_candidate_view_count(uuid, uuid);
+
 CREATE OR REPLACE FUNCTION increment_candidate_view_count(
   p_candidate_id uuid,
   p_workspace_id uuid
 )
 RETURNS void
-LANGUAGE sql
+LANGUAGE plpgsql
 VOLATILE
 SECURITY DEFINER
 AS $$
-  UPDATE candidates
+BEGIN
+  UPDATE candidates c
   SET
-    view_count = view_count + 1,
+    view_count = c.view_count + 1,
     last_viewed_at = now()
-  WHERE id = p_candidate_id
-    AND workspace_id = p_workspace_id;
+  WHERE c.id = p_candidate_id
+    AND c.workspace_id = p_workspace_id;
+END;
 $$;
 
 COMMENT ON FUNCTION increment_candidate_view_count IS 'Atomically increments view count for power-of-two-choices load balancing.';

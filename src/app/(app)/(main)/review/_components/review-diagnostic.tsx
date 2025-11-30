@@ -1,5 +1,3 @@
-'use client'
-
 import { AlertCircle, Settings } from 'lucide-react'
 import Link from 'next/link'
 

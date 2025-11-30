@@ -236,7 +236,6 @@ export function ApplicationHealth({ workspaceId, workspaceName }: ApplicationHea
   })
   // For scope, get raw state (before isConfig transforms error→warning)
   const scopeRawState = getCheckState(scopeStatus, scopeResult)
-  const reviewFieldsRawState = getCheckState(reviewFieldsStatus, reviewFieldsResult)
 
   // Determine eligibility: can only show/run if previous check passed
   const dataCompleted = dataCheckStatus === 'hasSucceeded'

@@ -144,6 +144,7 @@ export const updateAgentConfigAction = adminAction
       data.workspaceId,
       ctx.userId,
       {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         enabledTaskTypes: data.enabledTaskTypes as any,
         taskPollIntervalMs: data.taskPollIntervalMs,
         heartbeatIntervalMs: data.heartbeatIntervalMs,
@@ -184,6 +185,7 @@ export const updateWorkerStateAction = adminAction
       data.workspaceId,
       ctx.userId,
       {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         enabledTaskTypes: enabledWorkers as any,
       }
     )

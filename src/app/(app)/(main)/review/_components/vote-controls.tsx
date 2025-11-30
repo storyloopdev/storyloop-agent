@@ -33,14 +33,14 @@ export default function VoteControls({
       <Button
         type="button"
         variant="outline"
-        size="xl"
+        size="lg"
         disabled={disabled}
         onClick={() => onVote('NO')}
         aria-label={`Mark ${fieldLabel} as unclear`}
-        className="min-w-[160px] cursor-pointer justify-between transition-all hover:border-destructive/50 hover:bg-destructive/5"
+        className="min-w-[140px] cursor-pointer justify-between transition-all hover:border-destructive/50 hover:bg-destructive/5"
       >
         <span className="flex items-center gap-2">
-          <X className="size-5" aria-hidden />
+          <X className="size-4" aria-hidden />
           <span>Unclear</span>
         </span>
         <Kbd variant="muted" aria-hidden className="hidden sm:inline-flex">
@@ -52,14 +52,14 @@ export default function VoteControls({
       <Button
         type="button"
         variant="default"
-        size="xl"
+        size="lg"
         disabled={disabled}
         onClick={() => onVote('YES')}
         aria-label={`Mark ${fieldLabel} as clear`}
-        className="min-w-[160px] cursor-pointer justify-between transition-all hover:scale-[1.02] hover:shadow-lg"
+        className="min-w-[140px] cursor-pointer justify-between transition-all hover:scale-[1.01]"
       >
         <span className="flex items-center gap-2">
-          <Check className="size-5" aria-hidden />
+          <Check className="size-4" aria-hidden />
           <span>Clear</span>
         </span>
         <Kbd variant="muted" aria-hidden className="hidden sm:inline-flex">

@@ -30,15 +30,10 @@ export default function FieldSection({
         )}
       </div>
 
-      {/* Title as secondary context */}
-      <h1 className="break-words text-center text-base font-medium leading-relaxed text-muted-foreground">
-        {candidate.title}
-      </h1>
-
-      {/* Hero: Field content - prominent, centered */}
-      {hasFieldContent && (
-        <div className="rounded-2xl border-0 bg-muted/50 p-8 shadow-inner md:p-10">
-          <div className="prose prose-lg mx-auto max-w-none text-foreground">
+      {/* Hero: Field content - the main thing to review */}
+      {hasFieldContent ? (
+        <div className="rounded-xl border border-border bg-muted/30 p-6 md:p-8">
+          <div className="prose prose-sm mx-auto max-w-none text-foreground">
             <ReactMarkdown
               remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
               components={defaultMarkdownComponents}
@@ -46,6 +41,10 @@ export default function FieldSection({
               {candidate.activeFieldValue}
             </ReactMarkdown>
           </div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-muted/30 p-6 text-center">
+          <p className="text-muted-foreground">No content available for this field</p>
         </div>
       )}
     </section>

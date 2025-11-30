@@ -1,7 +1,5 @@
-import FieldPill from './field-pill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 import { Badge } from '@/components/badge'
-import { Separator } from '@/components/separator'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 import type { ReviewCandidate } from '@shared/types'
 
@@ -33,7 +31,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
   const hasMetadata = metadataEntries.length > 0
 
   return (
-    <Card className="border-0 bg-card/90 shadow-sm backdrop-blur">
+    <Card className="border-border/40 bg-card/90 backdrop-blur">
       <CardHeader className="space-y-3 pb-4">
         <CardTitle className="text-sm font-semibold text-muted-foreground">
           Review context
@@ -49,33 +47,24 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-6 text-sm text-muted-foreground">
-        <section className="space-y-2">
-          <FieldPill label="Title" />
-          <p className="break-words font-medium text-foreground">{candidate.title}</p>
-        </section>
-
-        {hasMetadata && (
-          <>
-            <Separator />
-            <section className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Metadata
-              </h3>
-              <dl className="space-y-2">
-                {metadataEntries.map(({ label, type, value }) => (
-                  <div key={label} className="flex items-start justify-between gap-4 text-xs">
-                    <dt className="font-medium text-muted-foreground">
-                      {label}
-                    </dt>
-                    <dd className="text-right text-foreground">
-                      {formatMetadataValue(type, value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          </>
+      <CardContent className="text-sm text-muted-foreground">
+        {hasMetadata ? (
+          <dl className="space-y-3">
+            {metadataEntries.map(({ label, type, value }) => (
+              <div key={label} className="flex items-start justify-between gap-4 text-xs">
+                <dt className="font-medium text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="text-right text-foreground">
+                  {formatMetadataValue(type, value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Configure metadata fields in Settings to see work item details.
+          </p>
         )}
       </CardContent>
     </Card>

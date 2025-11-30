@@ -31,7 +31,7 @@ export function ReviewLayout({
     <>
       {/* Main review card - hero prominence */}
       <div className="flex w-full flex-1 justify-center">
-        <Card className="w-full max-w-2xl border-0 bg-card shadow-lg">
+        <Card className="w-full max-w-2xl border-border/40 bg-card">
           <CardContent className="space-y-8 p-10">
             <FieldSection
               candidate={candidate}

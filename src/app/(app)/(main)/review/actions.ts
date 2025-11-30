@@ -15,9 +15,6 @@ import { suggestionService } from '@shared/services/suggestion.service'
 import type { SuggestionReport } from '@shared/types'
 import type { Json } from '@/lib/db/database.types'
 
-type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
-type BackgroundJobType = 'SUGGESTION' | 'FETCHER' | 'APPLY'
-
 const VoteYesSchema = VoteSchema.omit({ resolution: true })
 const VoteNoSchema = VoteSchema.omit({ resolution: true })
 const RescoreSchema = z.object({
@@ -41,6 +38,7 @@ export const voteYes = authActionWithWorkspace
     }
 
     // Access dynamic_field_id using type assertion since generated types may not include it yet
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const candidateDynamicFieldId = (candidate as any).dynamic_field_id as string | undefined
     if (candidateDynamicFieldId !== payload.dynamicFieldId) {
       throw new Error('Field mismatch for candidate')
@@ -119,6 +117,7 @@ export const voteNo = authActionWithWorkspace
     }
 
     // Access dynamic_field_id using type assertion since generated types may not include it yet
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const candidateDynamicFieldId = (candidate as any).dynamic_field_id as string | undefined
     if (candidateDynamicFieldId !== payload.dynamicFieldId) {
       throw new Error('Field mismatch for candidate')

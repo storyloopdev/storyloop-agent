@@ -186,7 +186,7 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
       <div className="max-w-md mx-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-3">
-          <Heading level="page">You've been invited!</Heading>
+          <Heading level="page">You have been invited!</Heading>
           <Text variant="secondary" className="text-lg">
             Join <span className="font-semibold text-foreground">{invitation.workspace.name}</span> workspace as{' '}
             <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
@@ -224,7 +224,7 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
 
         {/* Help Text */}
         <div className="text-center space-y-1">
-          <Text variant="muted">After signing in, you'll be automatically added to the workspace.</Text>
+          <Text variant="muted">After signing in, you will be automatically added to the workspace.</Text>
           <Text variant="help">This invitation is valid only for {invitation.email}</Text>
         </div>
       </div>
@@ -238,7 +238,7 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
       <div className="text-center space-y-3">
         <Heading level="page">Join {invitation.workspace.name} workspace</Heading>
         <Text variant="secondary" className="text-lg">
-          You've been invited as{' '}
+          You have been invited as{' '}
           <Badge variant={getRoleBadgeVariant(invitation.role)} className="ml-1">
             {invitation.role}
           </Badge>
@@ -277,7 +277,7 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
               <p className="text-sm">
                 This invitation was sent to{' '}
                 <code className="font-mono bg-destructive/10 px-1 rounded">{invitation.email}</code>, but
-                you're signed in as{' '}
+                you are signed in as{' '}
                 <code className="font-mono bg-destructive/10 px-1 rounded">{userEmail}</code>.
               </p>
             </div>
@@ -304,9 +304,9 @@ export function InvitationAcceptance({ token, user }: InvitationAcceptanceProps)
         <Alert className="border-blue-200 bg-blue-50">
           <AlertCircle className="h-4 w-4 text-blue-600" />
           <AlertDescription>
-            <p className="font-medium text-blue-900">You're already a member!</p>
+            <p className="font-medium text-blue-900">You are already a member!</p>
             <p className="text-sm text-blue-700 mt-1">
-              You're currently a <Badge variant="outline" className="mx-1">{currentRole}</Badge> in the {invitation.workspace.name} workspace.
+              You are currently a <Badge variant="outline" className="mx-1">{currentRole}</Badge> in the {invitation.workspace.name} workspace.
             </p>
           </AlertDescription>
         </Alert>

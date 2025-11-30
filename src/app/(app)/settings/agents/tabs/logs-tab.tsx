@@ -229,7 +229,7 @@ export default function LogsTab({ workspaceId }: LogsTabProps) {
               `${totalCount.toLocaleString()} results`
             )}
             {searchQuery && (
-              <span className="text-neutral-400"> for "{searchQuery}"</span>
+              <span className="text-neutral-400"> for &ldquo;{searchQuery}&rdquo;</span>
             )}
             {signalType && (
               <span className="text-neutral-400"> in {formatEventType(signalType)}</span>

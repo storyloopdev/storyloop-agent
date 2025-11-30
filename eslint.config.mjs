@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Server-first architecture rules
   serverFirstConfig,
+  // Storybook rules for story files
+  ...storybook.configs["flat/recommended"],
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -18,6 +20,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Build artifacts
+    "dist/**",
+    "storybook-static/**",
   ]),
 ]);
 

@@ -203,7 +203,7 @@ export default function AgentLogsViewer({ workspaceId }: AgentLogsViewerProps) {
             `${totalCount.toLocaleString()} results`
           )}
           {searchQuery && (
-            <span className="text-neutral-400"> for "{searchQuery}"</span>
+            <span className="text-neutral-400"> for &ldquo;{searchQuery}&rdquo;</span>
           )}
         </div>
       )}
