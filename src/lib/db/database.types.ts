@@ -981,7 +981,7 @@ export type Database = {
         | "FETCHER"
         | "APPLY"
       candidate_kind: "ADO_WORK_ITEM" | "AI_SUGGESTION" | "APPROVED_SUGGESTION"
-      candidate_status: "PENDING" | "ACCEPTED" | "NEEDS_REVISION"
+      candidate_status: "PENDING" | "ACCEPTED" | "NEEDS_REVISION" | "EXCLUDED"
       field_type: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
       invitation_status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"
       point_event_type:

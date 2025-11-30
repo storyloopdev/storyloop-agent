@@ -503,7 +503,8 @@ export async function getWeightedRandomCandidates(
 
   // Use raw SQL for weighted random selection
   // ticket_weight = BASE_TICKETS + (is_suggestion ? SUGGESTION_BONUS : 0) + (vote_count * MULTIPLIER)
-  const { data, error } = await supabase.rpc('get_weighted_random_candidates', {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.rpc as any)('get_weighted_random_candidates', {
     p_workspace_id: workspaceId,
     p_field_ids: enabledFieldIds,
     p_limit: k,
@@ -518,7 +519,7 @@ export async function getWeightedRandomCandidates(
     return getSimpleRandomCandidates(workspaceId, enabledFieldIds, k)
   }
 
-  return data || []
+  return (data as Candidate[]) || []
 }
 
 /**
@@ -572,20 +573,32 @@ export function selectLeastViewedCandidate(candidates: Candidate[]): Candidate |
 export async function incrementViewCount(candidateId: string, workspaceId: string): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
-  const { error } = await supabase.rpc('increment_candidate_view_count', {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.rpc as any)('increment_candidate_view_count', {
     p_candidate_id: candidateId,
     p_workspace_id: workspaceId,
   })
 
   if (error) {
     // Fall back to direct update if RPC doesn't exist
+    // Use raw SQL increment via Supabase's direct update
     console.warn('View count RPC failed, falling back to direct update:', error.message)
+    // Note: This fallback uses a simple increment. The RPC is preferred for atomicity.
+    const { data: current } = await supabase
+      .from('candidates')
+      .select('view_count')
+      .eq('id', candidateId)
+      .eq('workspace_id', workspaceId)
+      .single()
+
+    const currentCount = (current as { view_count?: number } | null)?.view_count ?? 0
+
     await supabase
       .from('candidates')
       .update({
-        view_count: supabase.rpc('coalesce_increment', { current: 'view_count', inc: 1 }),
+        view_count: currentCount + 1,
         last_viewed_at: new Date().toISOString(),
-      } as unknown as CandidateUpdate)
+      } as CandidateUpdate)
       .eq('id', candidateId)
       .eq('workspace_id', workspaceId)
   }
