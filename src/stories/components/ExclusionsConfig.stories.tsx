@@ -54,7 +54,7 @@ const meta: Meta<typeof ExclusionsConfig> = {
     docs: {
       description: {
         component:
-          'Exclusions configuration component. Allows users to build exclusion rules that filter candidates during review. Displays exclusions in "Field → condition" format.',
+          'Exclusions configuration component. Allows users to build exclusion rules that filter candidates during review. Displays exclusions in "Field condition" format (e.g., "Description is empty").',
       },
     },
   },
@@ -86,7 +86,7 @@ export const Empty: Story = {
 
 /**
  * With exclusions - shows multiple configured exclusions.
- * Each row displays "Field → condition" format with X button to remove.
+ * Each row displays "Field condition" format with X button to remove.
  */
 export const WithExclusions: Story = {
   render: function Render() {
@@ -185,10 +185,10 @@ export const WithError: Story = {
 
 /**
  * All exclusion types - demonstrates all available exclusion types.
- * - IS_EMPTY: "Field → is empty"
- * - IS_NOT_EMPTY: "Field → is not empty"
- * - CONTAINS: "Field → contains "text""
- * - DOES_NOT_CONTAIN: "Field → doesn't contain "text""
+ * - IS_EMPTY: "Field is empty"
+ * - IS_NOT_EMPTY: "Field is not empty"
+ * - CONTAINS: "Field contains "text""
+ * - DOES_NOT_CONTAIN: "Field doesn't contain "text""
  */
 export const AllExclusionTypes: Story = {
   render: function Render() {

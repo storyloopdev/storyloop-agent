@@ -12,7 +12,6 @@ import { ReviewLayout } from './review-layout'
 import { VoteInteraction } from './vote-interaction'
 import { ReviewDiagnostic } from './_components/review-diagnostic'
 import { ReviewAllCaughtUp } from './_components/review-all-caught-up'
-import { ReviewAllExcluded } from './_components/review-all-excluded'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
@@ -49,19 +48,13 @@ export default async function ReviewPage() {
           </div>
         )}
 
-        {/* Scenario 3: Genuinely empty → Show engaging empty state */}
-        {result.status === 'empty' && result.reason === 'no_pending_candidates' && (
-          <div className="flex w-full flex-1 justify-center">
-            <ReviewAllCaughtUp />
-          </div>
-        )}
-
-        {/* Scenario 4: All candidates excluded by rules → Guide to settings */}
-        {result.status === 'empty' && result.reason === 'all_candidates_excluded' && (
-          <div className="flex w-full flex-1 justify-center">
-            <ReviewAllExcluded />
-          </div>
-        )}
+        {/* Scenario 3: No candidates to review (empty or all excluded) */}
+        {result.status === 'empty' &&
+          (result.reason === 'no_pending_candidates' || result.reason === 'all_candidates_excluded') && (
+            <div className="flex w-full flex-1 justify-center">
+              <ReviewAllCaughtUp />
+            </div>
+          )}
 
         {/* Happy path: Show review interface */}
         {result.status === 'success' && (

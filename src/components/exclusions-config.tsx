@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, X, CaseSensitive } from 'lucide-react'
 
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
@@ -67,20 +67,6 @@ function getConditionLabel(type: ExclusionType): string {
     default:
       return type
   }
-}
-
-/**
- * Formats exclusion for display: "Field condition [text]"
- */
-function formatExclusionDisplay(exclusion: ExclusionConfig, fieldLabel: string): string {
-  const condition = getConditionLabel(exclusion.type)
-
-  if (exclusion.type === 'CONTAINS' || exclusion.type === 'DOES_NOT_CONTAIN') {
-    const params = exclusion.params as ContainsParams | DoesNotContainParams
-    return `${fieldLabel} ${condition} "${params.text}"`
-  }
-
-  return `${fieldLabel} ${condition}`
 }
 
 // ============================================================================
@@ -181,17 +167,15 @@ export function ExclusionsConfig({
       {isAdoConnected && reviewFields.length > 0 && (
         <div className="space-y-3 max-w-md">
           <div className="grid grid-cols-2 gap-3">
-            {/* Field selector - first */}
-            <div>
-              <Label htmlFor="exclusion-field" className="text-xs text-muted-foreground mb-1 block">
-                Field
-              </Label>
+            {/* Field selector */}
+            <div className="space-y-2">
+              <Label htmlFor="exclusion-field">Field</Label>
               <Select
                 value={newExclusionFieldId}
                 onValueChange={setNewExclusionFieldId}
                 disabled={disabled || isSaving}
               >
-                <SelectTrigger id="exclusion-field" className="w-full">
+                <SelectTrigger id="exclusion-field">
                   <SelectValue placeholder="Select field..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -204,17 +188,15 @@ export function ExclusionsConfig({
               </Select>
             </div>
 
-            {/* Condition selector - second */}
-            <div>
-              <Label htmlFor="exclusion-type" className="text-xs text-muted-foreground mb-1 block">
-                Condition
-              </Label>
+            {/* Condition selector */}
+            <div className="space-y-2">
+              <Label htmlFor="exclusion-type">Condition</Label>
               <Select
                 value={newExclusionType}
                 onValueChange={(v) => setNewExclusionType(v as ExclusionType)}
                 disabled={disabled || isSaving}
               >
-                <SelectTrigger id="exclusion-type" className="w-full">
+                <SelectTrigger id="exclusion-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -229,11 +211,9 @@ export function ExclusionsConfig({
 
           {/* Text input for CONTAINS/DOES_NOT_CONTAIN */}
           {isTextBasedType && (
-            <div className="space-y-2">
-              <div>
-                <Label htmlFor="contains-text" className="text-xs text-muted-foreground mb-1 block">
-                  Text to {newExclusionType === 'CONTAINS' ? 'find' : 'check for'}
-                </Label>
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="contains-text">Text</Label>
                 <Input
                   id="contains-text"
                   value={containsText}
@@ -249,7 +229,7 @@ export function ExclusionsConfig({
                   onCheckedChange={setCaseSensitive}
                   disabled={disabled || isSaving}
                 />
-                <Label htmlFor="case-sensitive" className="text-xs text-muted-foreground cursor-pointer">
+                <Label htmlFor="case-sensitive" className="cursor-pointer font-normal">
                   Case sensitive
                 </Label>
               </div>
@@ -306,20 +286,31 @@ interface ExclusionRowProps {
 }
 
 function ExclusionRow({ exclusion, fieldLabel, onRemove, disabled }: ExclusionRowProps) {
-  const displayText = formatExclusionDisplay(exclusion, fieldLabel)
+  const condition = getConditionLabel(exclusion.type)
+  const isTextBased = exclusion.type === 'CONTAINS' || exclusion.type === 'DOES_NOT_CONTAIN'
+  const params = isTextBased ? (exclusion.params as ContainsParams | DoesNotContainParams) : null
+  const isCaseSensitive = params?.caseSensitive ?? false
 
   return (
     <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
-      <Text variant="strong" as="div" className="truncate">
-        {displayText}
-      </Text>
+      <div className="flex items-center gap-2 min-w-0">
+        <Text variant="strong" as="span" className="truncate">
+          {fieldLabel} {condition}
+          {params && ` "${params.text}"`}
+        </Text>
+        {isCaseSensitive && (
+          <span title="Case sensitive" className="shrink-0">
+            <CaseSensitive className="h-4 w-4 text-muted-foreground" />
+          </span>
+        )}
+      </div>
       <Button
         type="button"
         variant="ghost"
         size="sm"
         onClick={onRemove}
         disabled={disabled}
-        aria-label={`Remove exclusion: ${displayText}`}
+        aria-label={`Remove exclusion for ${fieldLabel}`}
         className="shrink-0 ml-2"
       >
         <X className="h-4 w-4" />

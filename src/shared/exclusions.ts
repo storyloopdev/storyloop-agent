@@ -349,33 +349,3 @@ export function removeExclusion(exclusionId: string, existingExclusions: Exclusi
   return existingExclusions.filter((e) => e.id !== exclusionId)
 }
 
-/**
- * Toggles an exclusion's enabled state
- */
-export function toggleExclusion(exclusionId: string, existingExclusions: ExclusionConfig[]): ExclusionConfig[] {
-  return existingExclusions.map((e) => (e.id === exclusionId ? { ...e, enabled: !e.enabled } : e))
-}
-
-/**
- * Gets a human-readable description of an exclusion
- */
-export function getExclusionDescription(exclusion: ExclusionConfig, fieldLabel: string): string {
-  switch (exclusion.type) {
-    case 'IS_EMPTY':
-      return `Exclude when "${fieldLabel}" is empty`
-    case 'IS_NOT_EMPTY':
-      return `Exclude when "${fieldLabel}" has content`
-    case 'CONTAINS': {
-      const params = exclusion.params as ContainsParams
-      const modifier = params.caseSensitive ? ' (case-sensitive)' : ''
-      return `Exclude when "${fieldLabel}" contains "${params.text}"${modifier}`
-    }
-    case 'DOES_NOT_CONTAIN': {
-      const params = exclusion.params as DoesNotContainParams
-      const modifier = params.caseSensitive ? ' (case-sensitive)' : ''
-      return `Exclude when "${fieldLabel}" doesn't contain "${params.text}"${modifier}`
-    }
-    default:
-      return 'Unknown exclusion'
-  }
-}
