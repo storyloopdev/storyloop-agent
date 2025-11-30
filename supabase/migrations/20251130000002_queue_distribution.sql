@@ -24,7 +24,7 @@ COMMENT ON COLUMN candidates.last_viewed_at IS 'Timestamp of last time this cand
 
 CREATE OR REPLACE FUNCTION get_weighted_random_candidates(
   p_workspace_id uuid,
-  p_field_ids text[],
+  p_field_ids uuid[],
   p_limit integer DEFAULT 5,
   p_base_tickets integer DEFAULT 10,
   p_suggestion_bonus integer DEFAULT 50,
