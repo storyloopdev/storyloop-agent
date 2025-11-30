@@ -5,14 +5,14 @@ import type { LucideIcon } from 'lucide-react'
 
 import { cn } from '@shared/utils'
 
-const infoBoxVariants = cva('rounded-xl border p-4 text-sm', {
+const infoBoxVariants = cva('rounded-xl border p-4 text-sm shadow-sm', {
   variants: {
     variant: {
-      info: 'border-blue-200 bg-blue-50 text-blue-900',
-      success: 'border-green-200 bg-green-50 text-green-900',
-      warning: 'border-amber-200 bg-amber-50 text-amber-900',
-      error: 'border-red-200 bg-red-50 text-red-900',
-      muted: 'border-neutral-200 bg-neutral-50 text-neutral-700',
+      info: 'border-blue-200 bg-blue-50 text-blue-800',
+      success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+      warning: 'border-amber-200 bg-amber-50 text-amber-800',
+      error: 'border-red-200 bg-red-50 text-red-800',
+      muted: 'border-neutral-200 bg-neutral-50 text-muted-foreground',
     },
   },
   defaultVariants: {

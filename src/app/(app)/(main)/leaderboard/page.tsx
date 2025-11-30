@@ -11,7 +11,7 @@ import { Heading, Text } from '@/components/typography'
 import { LeaderboardSkeleton } from './_components/leaderboard-skeleton'
 
 export const metadata = {
-  title: 'Leaderboard | adno',
+  title: 'Leaderboard | Storyloop',
   description: 'Top contributors ranked by review participation',
 }
 

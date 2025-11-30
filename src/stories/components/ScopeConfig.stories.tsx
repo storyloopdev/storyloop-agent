@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ScopeConfig } from '@/components/scope-config'
+import type { ScopeRule } from '@shared/scope-config'
 
 const meta = {
   title: 'Components/ScopeConfig',
@@ -9,15 +10,15 @@ const meta = {
     docs: {
       description: {
         component:
-          'Configuration panel for selecting an Azure DevOps area path to scope the workspace. Uses UNDER semantics to include child paths in WIQL queries. Only one path can be selected.',
+          'Configuration panel for managing Azure DevOps area path scope rules. Uses a sequential flow: search → select → confirm with operator choice. Supports multiple rules with EQUALS (exact match) or UNDER (includes children) operators.',
       },
     },
   },
   tags: ['autodocs'],
   argTypes: {
-    selectedPath: {
-      control: 'text',
-      description: 'Currently selected area path',
+    scopeRules: {
+      control: 'object',
+      description: 'Currently configured scope rules',
     },
     isAdoConnected: {
       control: 'boolean',
@@ -33,14 +34,14 @@ const meta = {
     },
   },
   args: {
-    selectedPath: null,
+    scopeRules: [],
     isAdoConnected: true,
     disabled: false,
     error: null,
   },
   decorators: [
     (Story) => (
-      <div className="w-[600px]">
+      <div className="w-[500px]">
         <Story />
       </div>
     ),
@@ -50,91 +51,107 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+const createRule = (path: string, operator: 'EQUALS' | 'UNDER', id?: string): ScopeRule => ({
+  id: id || `rule_${path.replace(/\\/g, '_').toLowerCase()}`,
+  path,
+  operator,
+})
+
 /**
  * ADO not connected - shows warning message prompting user to connect first.
  * Search is disabled until ADO connection is established.
  */
 export const NotConnected: Story = {
   args: {
-    selectedPath: null,
+    scopeRules: [],
     isAdoConnected: false,
   },
 }
 
 /**
- * Empty state - ADO connected but no path selected yet.
- * Shows search input prompting user to find an area path.
+ * Empty state - ADO connected but no rules configured yet.
+ * Shows full-width search input for finding area paths.
  */
 export const Empty: Story = {
   args: {
-    selectedPath: null,
+    scopeRules: [],
     isAdoConnected: true,
   },
 }
 
 /**
- * With selected path - shows the configured area path with remove button.
- * Search input is hidden when a path is already selected.
+ * Single rule with UNDER operator - includes all child paths.
  */
-export const WithSelectedPath: Story = {
+export const SingleRuleUnder: Story = {
   args: {
-    selectedPath: 'MyProject\\Team Alpha\\Backend',
+    scopeRules: [createRule('MyProject\\Team Alpha\\Backend', 'UNDER')],
+    isAdoConnected: true,
+  },
+}
+
+/**
+ * Single rule with EQUALS operator - exact match only.
+ */
+export const SingleRuleEquals: Story = {
+  args: {
+    scopeRules: [createRule('MyProject\\Team Alpha\\Backend', 'EQUALS')],
+    isAdoConnected: true,
+  },
+}
+
+/**
+ * Multiple rules - demonstrates multiple area paths with different operators.
+ */
+export const MultipleRules: Story = {
+  args: {
+    scopeRules: [
+      createRule('MyProject\\Team Alpha\\Backend', 'UNDER', 'rule_1'),
+      createRule('MyProject\\Team Beta\\Frontend', 'EQUALS', 'rule_2'),
+      createRule('MyProject\\Team Gamma', 'UNDER', 'rule_3'),
+    ],
     isAdoConnected: true,
   },
 }
 
 /**
  * Deep path - demonstrates display of deeply nested area paths.
- * Shows truncation behavior for long paths.
  */
 export const DeepPath: Story = {
   args: {
-    selectedPath: 'MyProject\\Engineering\\Platform\\Core Services\\Authentication\\OAuth',
+    scopeRules: [createRule('MyProject\\Engineering\\Platform\\Core Services\\Authentication\\OAuth', 'UNDER')],
     isAdoConnected: true,
   },
 }
 
 /**
  * With error message - shows error state with message.
- * Can be used when API calls fail.
  */
 export const WithError: Story = {
   args: {
-    selectedPath: null,
+    scopeRules: [],
     isAdoConnected: true,
     error: 'Failed to search area paths. Please check your connection.',
   },
 }
 
 /**
- * Error with selected path - shows error alongside existing selection.
+ * Error with existing rules - shows error alongside existing rules.
  */
-export const ErrorWithSelection: Story = {
+export const ErrorWithRules: Story = {
   args: {
-    selectedPath: 'MyProject\\Team Alpha',
+    scopeRules: [createRule('MyProject\\Team Alpha', 'UNDER')],
     isAdoConnected: true,
-    error: 'Failed to clear scope. Please try again.',
+    error: 'Failed to remove scope rule. Please try again.',
   },
 }
 
 /**
  * Disabled state - all controls are disabled.
- * Used when parent form is submitting or in read-only mode.
  */
 export const Disabled: Story = {
   args: {
-    selectedPath: 'MyProject\\Team Alpha\\Backend',
+    scopeRules: [createRule('MyProject\\Team Alpha\\Backend', 'UNDER')],
     isAdoConnected: true,
     disabled: true,
-  },
-}
-
-/**
- * Root path - shows when top-level project path is selected.
- */
-export const RootPath: Story = {
-  args: {
-    selectedPath: 'MyProject',
-    isAdoConnected: true,
   },
 }

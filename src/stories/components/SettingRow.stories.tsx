@@ -6,6 +6,12 @@ const meta: Meta<typeof SettingRow> = {
   component: SettingRow,
   parameters: {
     layout: 'padded',
+    docs: {
+      description: {
+        component:
+          'Reusable setting row for worker configurations. Uses subtle background instead of borders for a cleaner, less cluttered appearance. Designed for use inside WorkerCard settings panels.',
+      },
+    },
   },
   tags: ['autodocs'],
   argTypes: {

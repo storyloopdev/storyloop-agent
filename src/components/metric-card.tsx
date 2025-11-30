@@ -1,13 +1,13 @@
 import { cn } from '@shared/utils'
 import { cva, type VariantProps } from 'class-variance-authority'
 
-const metricCardVariants = cva('text-center p-4 rounded-lg', {
+const metricCardVariants = cva('text-center py-3 px-2', {
   variants: {
     variant: {
-      neutral: 'bg-neutral-50',
-      success: 'bg-green-50',
-      warning: 'bg-yellow-50',
-      error: 'bg-red-50',
+      neutral: '',
+      success: '',
+      warning: '',
+      error: '',
     },
   },
   defaultVariants: {
@@ -15,13 +15,14 @@ const metricCardVariants = cva('text-center p-4 rounded-lg', {
   },
 })
 
-const valueVariants = cva('text-2xl font-bold', {
+// Inline indicator dot next to label
+const indicatorVariants = cva('inline-block h-1.5 w-1.5 rounded-full mr-1.5', {
   variants: {
     variant: {
-      neutral: 'text-neutral-900',
-      success: 'text-green-600',
-      warning: 'text-yellow-600',
-      error: 'text-red-600',
+      neutral: '',
+      success: 'bg-emerald-500',
+      warning: 'bg-amber-500',
+      error: 'bg-red-500',
     },
   },
   defaultVariants: {
@@ -36,10 +37,15 @@ interface MetricCardProps extends VariantProps<typeof metricCardVariants> {
 }
 
 export function MetricCard({ value, label, variant, className }: MetricCardProps) {
+  const showIndicator = variant && variant !== 'neutral'
+
   return (
     <div className={cn(metricCardVariants({ variant }), className)}>
-      <div className={valueVariants({ variant })}>{value}</div>
-      <div className="text-xs text-muted-foreground mt-1">{label}</div>
+      <div className="text-xl font-semibold tabular-nums text-foreground">{value}</div>
+      <div className="text-xs text-muted-foreground mt-0.5">
+        {showIndicator && <span className={indicatorVariants({ variant })} />}
+        {label}
+      </div>
     </div>
   )
 }

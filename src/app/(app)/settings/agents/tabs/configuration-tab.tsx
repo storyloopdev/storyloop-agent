@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Label } from '@/components/label'
 import { Switch } from '@/components/switch'
 import { Loader2 } from 'lucide-react'
-import { SegmentedControl } from '../segmented-control'
+import { SegmentedControl } from '@/components/segmented-control'
 import { updateAgentConfigAction, toggleAgentAction } from '../actions'
 
 interface ConfigurationTabProps {

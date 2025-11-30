@@ -3,6 +3,10 @@
  *
  * Provides types, validation, and utilities for workspace-configurable
  * scope filtering by Azure DevOps Area Path.
+ *
+ * Scope rules allow filtering work items by area path with two operators:
+ * - EQUALS: Exact match only
+ * - UNDER: Hierarchical match (includes all child paths)
  */
 
 // ============================================================================
@@ -20,6 +24,14 @@ export const SEARCH_DEBOUNCE_MS = 300
 
 /** Maximum depth to fetch from ADO Classifications API */
 export const MAX_TREE_DEPTH = 10
+
+/** Allowed scope operators */
+export const SCOPE_OPERATORS = ['EQUALS', 'UNDER'] as const
+
+export type ScopeOperator = (typeof SCOPE_OPERATORS)[number]
+
+/** Default operator for new scope rules */
+export const DEFAULT_SCOPE_OPERATOR: ScopeOperator = 'UNDER'
 
 // ============================================================================
 // TYPES
@@ -54,11 +66,43 @@ export interface AreaPathSearchResult {
 }
 
 /**
- * Scope configuration stored in workspace
+ * Configuration for a single scope rule
  */
-export interface ScopeConfig {
-  /** The selected area path */
+export interface ScopeRule {
+  /** Unique identifier for this rule */
+  id: string
+  /** The area path to match */
   path: string
+  /** How to match the path */
+  operator: ScopeOperator
+}
+
+// ============================================================================
+// TYPE GUARDS
+// ============================================================================
+
+/**
+ * Type guard to check if a value is a valid scope operator
+ */
+export function isScopeOperator(value: unknown): value is ScopeOperator {
+  return typeof value === 'string' && (SCOPE_OPERATORS as readonly string[]).includes(value)
+}
+
+/**
+ * Type guard to check if a value is a valid ScopeRule
+ */
+export function isScopeRule(value: unknown): value is ScopeRule {
+  if (!value || typeof value !== 'object') return false
+
+  const obj = value as Record<string, unknown>
+
+  return (
+    typeof obj.id === 'string' &&
+    obj.id.length > 0 &&
+    typeof obj.path === 'string' &&
+    obj.path.trim().length > 0 &&
+    isScopeOperator(obj.operator)
+  )
 }
 
 // ============================================================================
@@ -77,10 +121,23 @@ export function validateScopePath(path: unknown): string | null {
 }
 
 /**
- * Checks if scope is configured
+ * Validates and normalizes an array of scope rules
+ * Returns only valid rules
  */
-export function hasScopeConfigured(path: string | null | undefined): boolean {
-  return typeof path === 'string' && path.trim().length > 0
+export function validateScopeRules(rules: unknown): ScopeRule[] {
+  if (!Array.isArray(rules)) {
+    return []
+  }
+
+  return rules.filter(isScopeRule)
+}
+
+/**
+ * Checks if any scope rules are configured
+ */
+export function hasScopeConfigured(rules: unknown): boolean {
+  const validated = validateScopeRules(rules)
+  return validated.length > 0
 }
 
 // ============================================================================
@@ -121,4 +178,77 @@ export function getPathDepth(path: string): number {
  */
 export function formatPathForDisplay(path: string): string {
   return path.split('\\').join(' / ')
+}
+
+/**
+ * Gets the display label for an operator
+ */
+export function getOperatorLabel(operator: ScopeOperator): string {
+  switch (operator) {
+    case 'EQUALS':
+      return 'equals'
+    case 'UNDER':
+      return 'under'
+    default:
+      return operator
+  }
+}
+
+/**
+ * Gets a short description for an operator (for inline display)
+ */
+export function getOperatorDescription(operator: ScopeOperator): string {
+  switch (operator) {
+    case 'EQUALS':
+      return 'Exact match only'
+    case 'UNDER':
+      return 'Includes all children'
+    default:
+      return ''
+  }
+}
+
+/**
+ * Generates a unique ID for a scope rule
+ */
+export function generateScopeRuleId(path: string, index: number): string {
+  const sanitizedPath = path.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 20)
+  return `scope_${sanitizedPath}_${index}_${Date.now()}`
+}
+
+/**
+ * Creates a new scope rule
+ */
+export function createScopeRule(
+  path: string,
+  operator: ScopeOperator,
+  existingRules: ScopeRule[]
+): ScopeRule {
+  return {
+    id: generateScopeRuleId(path, existingRules.length),
+    path: path.trim(),
+    operator,
+  }
+}
+
+/**
+ * Adds a scope rule to the configuration
+ */
+export function addScopeRule(rule: ScopeRule, existingRules: ScopeRule[]): ScopeRule[] {
+  return [...existingRules, rule]
+}
+
+/**
+ * Removes a scope rule from the configuration
+ */
+export function removeScopeRule(ruleId: string, existingRules: ScopeRule[]): ScopeRule[] {
+  return existingRules.filter((r) => r.id !== ruleId)
+}
+
+/**
+ * Checks if a path already exists in the rules (duplicate check)
+ */
+export function hasPathInRules(path: string, rules: ScopeRule[]): boolean {
+  const normalizedPath = path.trim().toLowerCase()
+  return rules.some((r) => r.path.trim().toLowerCase() === normalizedPath)
 }

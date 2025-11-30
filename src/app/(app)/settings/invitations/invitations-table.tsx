@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
@@ -246,26 +247,23 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
   return (
     <section>
       <div className="w-full space-y-6">
-        {/* Header */}
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-neutral-900">Invitations</h1>
-          <p className="text-sm text-neutral-500">
-            Invite team members to join this workspace.
-          </p>
-        </header>
+        <PageHeader
+          title="Invitations"
+          description="Invite team members to join this workspace."
+        />
 
         {/* Invitation Form */}
         <Card>
           <CardHeader className="pb-4">
             <CardTitle className="text-base font-semibold">Send invitation</CardTitle>
-            <CardDescription className="text-sm text-neutral-600">
+            <CardDescription className="text-sm text-muted-foreground">
               Enter an email address and select a role to send an invitation
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleInvite} className="space-y-5" noValidate>
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-sm font-medium text-neutral-900">
+                <Label htmlFor="email" className="text-sm font-medium text-foreground">
                   Email address <span className="text-red-500" aria-label="required">*</span>
                 </Label>
                 <Input
@@ -284,12 +282,12 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
                   aria-invalid={!!formError}
                   className="h-9"
                 />
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-muted-foreground">
                   User will receive an invitation at this email address
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="role" className="text-sm font-medium text-neutral-900">
+                <Label htmlFor="role" className="text-sm font-medium text-foreground">
                   Role <span className="text-red-500" aria-label="required">*</span>
                 </Label>
                 <Select
@@ -305,7 +303,7 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
                     <SelectItem value="ADMIN">Admin</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-muted-foreground">
                   Select the role for this team member
                 </p>
               </div>
@@ -373,7 +371,7 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
         <Card>
           <CardHeader className="pb-4">
             <CardTitle className="text-base font-semibold">Pending invitations</CardTitle>
-            <CardDescription className="text-sm text-neutral-600">
+            <CardDescription className="text-sm text-muted-foreground">
               {invitations.length === 0
                 ? 'No pending invitations'
                 : `${invitations.length} pending invitation${invitations.length === 1 ? '' : 's'}`}
@@ -382,9 +380,9 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
           <CardContent className="p-0">
             {invitations.length === 0 ? (
               <div className="text-center py-12 px-4">
-                <Mail className="mx-auto h-12 w-12 text-neutral-400 mb-4" />
-                <p className="text-sm font-medium text-neutral-900 mb-1">No pending invitations</p>
-                <p className="text-sm text-neutral-500">
+                <Mail className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-sm font-medium text-foreground mb-1">No pending invitations</p>
+                <p className="text-sm text-muted-foreground">
                   Invitations you send will appear here
                 </p>
               </div>
@@ -392,12 +390,12 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-b border-neutral-200">
-                      <TableHead className="h-11 font-semibold text-neutral-700">Email</TableHead>
-                      <TableHead className="h-11 font-semibold text-neutral-700">Role</TableHead>
-                      <TableHead className="h-11 font-semibold text-neutral-700">Status</TableHead>
-                      <TableHead className="h-11 font-semibold text-neutral-700">Expires</TableHead>
-                      <TableHead className="h-11 font-semibold text-neutral-700 text-right">Actions</TableHead>
+                    <TableRow className="border-b border-border">
+                      <TableHead className="h-11 font-semibold text-foreground">Email</TableHead>
+                      <TableHead className="h-11 font-semibold text-foreground">Role</TableHead>
+                      <TableHead className="h-11 font-semibold text-foreground">Status</TableHead>
+                      <TableHead className="h-11 font-semibold text-foreground">Expires</TableHead>
+                      <TableHead className="h-11 font-semibold text-foreground text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -405,8 +403,8 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
                       const expiryInfo = formatExpiryTime(invitation.expiresAt)
 
                       return (
-                        <TableRow key={invitation.id} className="border-b border-neutral-100 hover:bg-neutral-50/50 transition-colors">
-                          <TableCell className="py-3 font-medium text-neutral-900">{invitation.email}</TableCell>
+                        <TableRow key={invitation.id} className="border-b border-border/50 hover:bg-muted/50 transition-colors">
+                          <TableCell className="py-3 font-medium text-foreground">{invitation.email}</TableCell>
                           <TableCell className="py-3">
                             <Badge variant="outline" className="capitalize font-normal">
                               {invitation.role.toLowerCase()}
@@ -422,13 +420,13 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
                           </TableCell>
                           <TableCell className="py-3">
                             <div className="flex items-center gap-1.5">
-                              <Clock className="h-3.5 w-3.5 text-neutral-400" />
+                              <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                               <span className={`text-sm ${
                                 expiryInfo.variant === 'destructive'
                                   ? 'text-red-600 font-medium'
                                   : expiryInfo.variant === 'secondary'
                                   ? 'text-amber-600 font-medium'
-                                  : 'text-neutral-600'
+                                  : 'text-muted-foreground'
                               }`}>
                                 {expiryInfo.text}
                               </span>

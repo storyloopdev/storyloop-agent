@@ -8,8 +8,8 @@ const headingVariants = cva('font-semibold tracking-tight text-neutral-900', {
     level: {
       page: 'text-2xl',
       section: 'text-xl',
-      card: 'text-base',
-      subsection: 'text-sm',
+      card: 'text-lg',
+      subsection: 'text-base',
     },
   },
   defaultVariants: {

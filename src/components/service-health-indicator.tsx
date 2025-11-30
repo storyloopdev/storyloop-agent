@@ -7,14 +7,14 @@ import { cn } from '@shared/utils'
 import type { HealthState } from '@shared/resilience'
 
 const serviceHealthVariants = cva(
-  'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
+  'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium shadow-sm',
   {
     variants: {
       state: {
-        healthy: 'bg-green-50 text-green-700 border border-green-200',
+        healthy: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
         degraded: 'bg-amber-50 text-amber-700 border border-amber-200',
         unavailable: 'bg-red-50 text-red-700 border border-red-200',
-        unknown: 'bg-neutral-50 text-neutral-600 border border-neutral-200',
+        unknown: 'bg-neutral-50 text-muted-foreground border border-neutral-200',
       },
       size: {
         sm: 'px-2 py-1 text-xs gap-1.5',

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
+import { Card, CardContent } from '@/components/card'
 import { PageHeader } from '@/components/page-header'
 import { InfoBox } from '@/components/info-box'
 import { Button } from '@/components/button'
@@ -136,9 +137,9 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
           description="Background workers for sync and analysis."
         />
 
-        <div className="border rounded-lg overflow-hidden">
+        <Card>
           {/* Status Section */}
-          <div className="px-4 py-3" role="status" aria-live="polite">
+          <CardContent className="py-4" role="status" aria-live="polite">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
@@ -168,8 +169,8 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
                 Installation guide
               </Link>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -184,9 +185,9 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
       />
 
       {/* Status & Metrics Card */}
-      <div className="border rounded-lg overflow-hidden">
+      <Card>
         {/* Status Section */}
-        <div className="px-4 py-3 border-b" role="status" aria-live="polite">
+        <CardContent className="py-4 border-b border-border" role="status" aria-live="polite">
           {/* Status Line */}
           <div className="flex items-center gap-3">
             <span className={`h-2.5 w-2.5 rounded-full ${config.dot}`} />
@@ -221,11 +222,11 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
               </Link>
             </div>
           )}
-        </div>
+        </CardContent>
 
         {/* Metrics Section */}
-        <div
-          className="grid grid-cols-4 gap-3 p-4"
+        <CardContent
+          className="grid grid-cols-4 gap-3 py-4"
           role="group"
           aria-label="Task statistics"
         >
@@ -249,11 +250,12 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
             label="Failed"
             variant={initialData.taskStats.failed > 0 ? 'error' : 'neutral'}
           />
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Configuration Card */}
-      <div className="border rounded-lg p-4">
+      <Card>
+        <CardContent className="py-4">
         <Tabs defaultValue="workers" className="w-full">
           <TabsList className="w-full justify-start h-9 bg-muted/50 p-1">
             <TabsTrigger value="workers" className="text-sm">Workers</TabsTrigger>
@@ -289,7 +291,8 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
             </TabsContent>
           </div>
         </Tabs>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

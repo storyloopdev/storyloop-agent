@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
-import { SegmentedControl } from './segmented-control'
+import { SegmentedControl } from '@/components/segmented-control'
 import { Search, RefreshCw } from 'lucide-react'
 import { formatLogTimestamp, formatFullDate } from '@/lib/utils/date-formatting'
 import { ChevronRight } from 'lucide-react'

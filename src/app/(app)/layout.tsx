@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { requireAuth } from '@/lib/auth/guards'
 import { TopBar } from '@/components/top-bar'
+import { SiteFooter } from '@/components/site-footer'
 import { listMyWorkspaces } from '@/app/(app)/workspaces/actions'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { findWorkspaceById } from '@/lib/db/queries/workspaces'
@@ -79,7 +80,8 @@ export default async function AppLayout({
         } : undefined}
         userWorkspaceRole={session.workspaceRole}
       />
-      {children}
+      <main className="flex-1">{children}</main>
+      <SiteFooter />
     </div>
   )
 }

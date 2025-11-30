@@ -124,6 +124,29 @@ export const AllVariants: Story = {
   ),
 }
 
+/**
+ * Brand-colored buttons use our signature blue-purple accent.
+ * The default variant automatically uses brand colors.
+ * Notice the subtle shadow and smooth hover transition.
+ */
+export const BrandShowcase: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The default button variant uses our brand accent color (blue-purple). It features subtle shadows that intensify on hover for a polished, interactive feel.',
+      },
+    },
+  },
+  render: () => (
+    <Inline gap={4}>
+      <Button>Primary Action</Button>
+      <Button variant="outline">Secondary</Button>
+      <Button variant="ghost">Tertiary</Button>
+    </Inline>
+  ),
+}
+
 export const AllSizes: Story = {
   render: () => (
     <Inline gap={4} align="center">

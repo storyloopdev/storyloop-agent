@@ -59,7 +59,7 @@ export function FilterChip({
         // Base styles - flat, no shadows
         'inline-flex items-center gap-1.5 rounded-full font-medium',
         'border transition-colors duration-100',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-1',
         'disabled:opacity-50 disabled:cursor-not-allowed',
 
         // Size variants
@@ -68,26 +68,26 @@ export function FilterChip({
 
         // Active state - subtle dark background, no shadows
         isActive && variant === 'default' && [
-          'bg-neutral-800 border-neutral-800 text-white',
-          'hover:bg-neutral-700 hover:border-neutral-700',
+          'bg-foreground border-foreground text-background',
+          'hover:bg-foreground/90 hover:border-foreground/90',
         ],
 
         // Active state - muted variant
         isActive && variant === 'muted' && [
-          'bg-neutral-200 border-neutral-300 text-neutral-800',
-          'hover:bg-neutral-300',
+          'bg-muted border-border text-foreground',
+          'hover:bg-muted/80',
         ],
 
         // Inactive state - ghost-like, very subtle
         !isActive && variant === 'default' && [
-          'bg-transparent border-neutral-300 text-neutral-600',
-          'hover:bg-neutral-100 hover:border-neutral-400 hover:text-neutral-700',
+          'bg-transparent border-border text-muted-foreground',
+          'hover:bg-muted hover:border-border hover:text-foreground',
         ],
 
         // Inactive state - muted variant
         !isActive && variant === 'muted' && [
-          'bg-neutral-50 border-neutral-200 text-neutral-500',
-          'hover:bg-neutral-100 hover:text-neutral-600',
+          'bg-muted/50 border-border text-muted-foreground',
+          'hover:bg-muted hover:text-foreground',
         ],
 
         className
@@ -103,7 +103,7 @@ export function FilterChip({
             'tabular-nums font-normal',
             size === 'sm' && 'text-[10px]',
             size === 'md' && 'text-xs',
-            isActive ? 'text-neutral-400' : 'text-neutral-400'
+            isActive ? 'opacity-70' : 'text-muted-foreground'
           )}
         >
           {count.toLocaleString()}
@@ -124,8 +124,8 @@ export function FilterChip({
           }}
           className={cn(
             'ml-0.5 -mr-0.5 rounded-full p-0.5',
-            'hover:bg-black/10 transition-colors',
-            'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500'
+            'hover:bg-foreground/10 transition-colors',
+            'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-ring'
           )}
         >
           <X className={cn(
@@ -153,7 +153,7 @@ export function FilterChipGroup({ children, className, label }: FilterChipGroupP
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {label && (
-        <span className="text-xs text-neutral-500 mr-1">{label}</span>
+        <span className="text-xs text-muted-foreground mr-1">{label}</span>
       )}
       {children}
     </div>

@@ -7,6 +7,7 @@ import type { AdoConfiguration } from '@/lib/db/types/settings.types'
 import type { ReviewFieldConfig, ADOFieldSearchResult } from '@shared/review-fields'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 import type { ExclusionConfig } from '@shared/exclusions'
+import type { ScopeRule } from '@shared/scope-config'
 import { validateMetadataFields } from '@shared/metadata-fields'
 
 import { Button } from '@/components/button'
@@ -44,7 +45,7 @@ const MAX_SEARCH_LENGTH = 50
 
 interface ADOConfigTabProps {
   config: AdoConfiguration | null
-  initialScopePath: string | null
+  initialScopeRules: ScopeRule[]
   initialReviewFields: ReviewFieldConfig[]
   initialMetadataFields: MetadataFieldConfig[]
   initialExclusions: ExclusionConfig[]
@@ -59,15 +60,15 @@ interface ADOConfigTabProps {
  * - Uses useEffect for debounced search
  * - Uses useCallback for memoized handlers
  */
-export default function ADOConfigTab({ config, initialScopePath, initialReviewFields, initialMetadataFields, initialExclusions }: ADOConfigTabProps) {
+export default function ADOConfigTab({ config, initialScopeRules, initialReviewFields, initialMetadataFields, initialExclusions }: ADOConfigTabProps) {
   // Connection state
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
 
-  // Scope state
-  const [scopePath, setScopePath] = useState<string | null>(initialScopePath)
+  // Scope state - now using scope rules
+  const [scopeRules, setScopeRules] = useState<ScopeRule[]>(initialScopeRules)
 
   // Review fields state
   const [reviewFields, setReviewFields] = useState<ReviewFieldConfig[]>(initialReviewFields)
@@ -402,12 +403,12 @@ export default function ADOConfigTab({ config, initialScopePath, initialReviewFi
           <StepHeader
             step={2}
             title="Scope"
-            description="Select the area path to filter work items. Items under this path and its children will be fetched."
+            description="Add area paths to filter work items. Use 'equals' for exact match or 'under' to include child paths."
           />
 
           <div className="space-y-4 pl-9">
             <ScopeConfig
-              selectedPath={scopePath}
+              scopeRules={scopeRules}
               isAdoConnected={isAdoConnected}
               disabled={false}
             />

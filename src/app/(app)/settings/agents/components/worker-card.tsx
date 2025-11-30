@@ -6,7 +6,7 @@ import { SettingRow } from '@/components/setting-row'
 import { WorkerTypeBadge } from '@/components/worker-type-badge'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SegmentedControl } from '../segmented-control'
+import { SegmentedControl } from '@/components/segmented-control'
 import { DEFAULT_SUGGESTION_RULES, type SuggestionRuleId } from '@shared/suggestion/rules'
 import type {
   FetcherWorkerSettings,
@@ -56,22 +56,22 @@ export function WorkerCard<T extends WorkerType>({
   return (
     <div
       className={cn(
-        'border rounded-lg transition-colors',
-        isEnabled ? 'bg-muted/10' : 'bg-transparent'
+        'rounded-lg border transition-colors',
+        isEnabled ? 'bg-card border-border' : 'bg-transparent border-border/50'
       )}
     >
       {/* Header row: Name + Description + Toggle */}
-      <div className="flex items-center justify-between px-3 py-2.5">
+      <div className="flex items-center justify-between px-4 py-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">{name}</span>
+          <div className="flex items-center gap-2.5">
+            <span className="text-base font-medium">{name}</span>
             <WorkerTypeBadge type={workerType} />
           </div>
-          <div className="text-sm text-muted-foreground">{description}</div>
+          <div className="text-sm text-muted-foreground mt-0.5">{description}</div>
         </div>
         <div className="ml-4 flex items-center flex-shrink-0">
           {isLoading && (
-            <Loader2 className="h-3 w-3 animate-spin mr-2 text-muted-foreground" />
+            <Loader2 className="h-4 w-4 animate-spin mr-2 text-muted-foreground" />
           )}
           <Switch
             checked={isEnabled}
@@ -83,7 +83,7 @@ export function WorkerCard<T extends WorkerType>({
 
       {/* Settings row: Always visible when enabled */}
       {isEnabled && hasSettings && (
-        <div className="px-3 pb-3 pt-1 border-t">
+        <div className="px-4 pb-4 pt-2 border-t border-border/50">
           <WorkerInlineSettings
             type={type}
             settings={settings}
@@ -264,25 +264,25 @@ function SuggestionInlineSettings({ settings, onChange, isLoading }: SuggestionI
   const activeRules = settings.active_rules || []
 
   return (
-    <div className="space-y-2 pt-2">
+    <div className="space-y-3 pt-3">
       <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Active rules:</span>
+        <span className="text-sm font-medium">Active rules</span>
         {isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         {DEFAULT_SUGGESTION_RULES.map((rule) => {
           const isActive = activeRules.includes(rule.id)
           return (
             <div
               key={rule.id}
               className={cn(
-                'flex items-center justify-between gap-3 rounded-md border px-3 py-2 transition-colors',
-                isActive ? 'bg-muted/50 border-muted-foreground/20' : 'border-transparent'
+                'flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors',
+                isActive ? 'bg-muted/60' : 'hover:bg-muted/30'
               )}
             >
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium">{rule.title}</div>
-                <div className="text-sm text-muted-foreground">{rule.description}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">{rule.description}</div>
               </div>
               <Switch
                 checked={isActive}

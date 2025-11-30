@@ -15,7 +15,7 @@ export function WelcomeStep({ onComplete }: SetupStepProps) {
 
       <div className="text-center space-y-2">
         <h3 className="text-lg font-semibold text-neutral-900">
-          Welcome to adno
+          Welcome to Storyloop
         </h3>
         <p className="text-sm text-neutral-600">
           Let's get your workspace set up. We'll guide you through connecting Azure DevOps

@@ -1,6 +1,7 @@
 import TurndownService from 'turndown'
 import { HttpError } from './errors/http'
 import type { ReviewFieldConfig } from './review-fields'
+import type { ScopeRule } from './scope-config'
 
 export interface ADOConfig {
   organization: string
@@ -97,8 +98,36 @@ export function extractFieldValue(
 export interface FetchWorkItemsOptions {
   /** Configured review fields to fetch */
   reviewFields?: ReviewFieldConfig[]
-  /** Area path to filter by (uses UNDER semantics to include children) */
-  scopePath?: string
+  /** Scope rules to filter by area path */
+  scopeRules?: ScopeRule[]
+}
+
+/**
+ * Builds the WIQL scope clause for filtering by area paths
+ * Multiple rules are OR'd together
+ */
+function buildScopeClause(scopeRules?: ScopeRule[]): string {
+  if (!scopeRules || scopeRules.length === 0) {
+    return ''
+  }
+
+  const conditions = scopeRules.map((rule) => {
+    // Escape single quotes in path
+    const escapedPath = rule.path.replace(/'/g, "''")
+    if (rule.operator === 'EQUALS') {
+      return `[System.AreaPath] = '${escapedPath}'`
+    } else {
+      // UNDER operator
+      return `[System.AreaPath] UNDER '${escapedPath}'`
+    }
+  })
+
+  // Wrap in AND with OR for multiple conditions
+  if (conditions.length === 1) {
+    return `AND ${conditions[0]}`
+  }
+
+  return `AND (${conditions.join(' OR ')})`
 }
 
 /**
@@ -112,15 +141,15 @@ export async function fetchWorkItemsFromADO(
   options: FetchWorkItemsOptions = {}
 ): Promise<ADOWorkItem[]> {
   const { organization, project, patToken } = config
-  const { reviewFields, scopePath } = options
+  const { reviewFields, scopeRules } = options
   const auth = Buffer.from(`:${patToken}`).toString('base64')
   const fieldsToFetch = buildFieldList(reviewFields ?? [])
 
   try {
     // Step 1: Query for work items (using WIQL - Work Item Query Language)
     // This gets active User Stories (excluding New, Closed, Removed states)
-    // If scopePath is provided, filter by area path (UNDER includes children)
-    const scopeClause = scopePath ? `AND [System.AreaPath] UNDER '${scopePath}'` : ''
+    // If scope rules are provided, filter by area path(s) with appropriate operator
+    const scopeClause = buildScopeClause(scopeRules)
 
     const queryResponse = await fetch(
       `https://dev.azure.com/${organization}/${project}/_apis/wit/wiql?api-version=7.1`,

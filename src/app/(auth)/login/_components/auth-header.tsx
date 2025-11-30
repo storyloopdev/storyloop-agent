@@ -6,7 +6,7 @@ export function AuthHeader() {
   return (
     <Stack gap={2} align="center">
       <Heading level="page" className="text-5xl">
-        adno
+        Storyloop
       </Heading>
       <Text variant="secondary">
         Work item micro-validation platform

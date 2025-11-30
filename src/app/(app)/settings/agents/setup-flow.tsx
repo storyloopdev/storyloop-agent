@@ -44,23 +44,23 @@ export function SetupFlow({
 
   // Manual install command
   const manualCommand = `# Download the agent
-Invoke-WebRequest -Uri "${downloadUrl}" -OutFile "adno-agent.exe"
+Invoke-WebRequest -Uri "${downloadUrl}" -OutFile "storyloop-agent.exe"
 
 # Create .env configuration
 @"
-ADNO_API_KEY=${apiKeyForCommands}
-ADNO_API_URL=${apiUrl}
+STORYLOOP_API_KEY=${apiKeyForCommands}
+STORYLOOP_API_URL=${apiUrl}
 "@ | Out-File -FilePath .env -Encoding UTF8
 
 # Install as Windows service
-New-Service -Name "AdnoAgent" \`
-  -BinaryPathName "$PWD\\adno-agent.exe" \`
-  -DisplayName "Adno Agent" \`
-  -Description "Adno background processing agent" \`
+New-Service -Name "StoryloopAgent" \`
+  -BinaryPathName "$PWD\\storyloop-agent.exe" \`
+  -DisplayName "Storyloop Agent" \`
+  -Description "Storyloop background processing agent" \`
   -StartupType Automatic
 
 # Start the service
-Start-Service -Name "AdnoAgent"`
+Start-Service -Name "StoryloopAgent"`
 
   return (
     <div className="space-y-6">
@@ -138,7 +138,7 @@ Start-Service -Name "AdnoAgent"`
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      adno-agent.exe
+                      storyloop-agent.exe
                       <Download className="h-3.5 w-3.5" />
                     </a>
                   </p>

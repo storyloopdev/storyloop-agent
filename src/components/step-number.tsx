@@ -17,7 +17,7 @@ export function StepNumber({ number, className }: StepNumberProps) {
   return (
     <div
       className={cn(
-        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium text-neutral-600',
+        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground',
         className
       )}
     >

@@ -19,7 +19,7 @@ export function FieldBlock({ id, label, required, helpText, error, children, cla
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={id} className="text-sm text-neutral-500">
+      <label htmlFor={id} className="text-sm text-muted-foreground">
         {label}
         {required && (
           <span className="text-red-500 ml-0.5" aria-label="required">
@@ -33,7 +33,7 @@ export function FieldBlock({ id, label, required, helpText, error, children, cla
         'aria-describedby': describedBy,
       } as any)}
       {helpText && (
-        <p id={helpTextId} className="text-xs text-neutral-500">
+        <p id={helpTextId} className="text-xs text-muted-foreground">
           {helpText}
         </p>
       )}

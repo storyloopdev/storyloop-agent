@@ -12,11 +12,12 @@ import {
   getAdoConfiguration,
   getReviewFieldsConfig,
   getMetadataFieldsConfig,
-  getScopeConfig,
+  getScopeRulesConfig,
   updateLastSync,
   markSetupComplete,
   isSetupComplete,
 } from '@/lib/db/queries/settings'
+import type { ScopeRule } from '../scope-config'
 import {
   startSyncRun,
   completeSyncRun,
@@ -47,12 +48,15 @@ export interface SyncResult {
 }
 
 /**
- * Builds the sync scope description including the area path
+ * Builds the sync scope description including the area path rules
  */
-function buildScopeDescription(scopePath: string | null): string {
+function buildScopeDescription(scopeRules: ScopeRule[]): string {
   const base = "User Story · states ≠ New/Closed/Removed"
-  if (scopePath) {
-    return `${base} · area: ${scopePath}`
+  if (scopeRules.length > 0) {
+    const ruleDescriptions = scopeRules.map(r =>
+      `${r.operator === 'EQUALS' ? '=' : '⊆'} ${r.path}`
+    )
+    return `${base} · area: ${ruleDescriptions.join(' OR ')}`
   }
   return base
 }
@@ -60,7 +64,7 @@ function buildScopeDescription(scopePath: string | null): string {
 export class SyncService {
   async fetchFromADO(workspaceId: string): Promise<SyncResult> {
     let runId: string | null = null
-    let scopeDescription = buildScopeDescription(null)
+    let scopeDescription = buildScopeDescription([])
 
     try {
       // Check circuit breaker state before proceeding
@@ -79,14 +83,14 @@ export class SyncService {
         return { success: false, error: 'Azure DevOps not configured' }
       }
 
-      // Get configured scope path - required for sync
-      const scopePath = await getScopeConfig(workspaceId)
-      if (!scopePath) {
+      // Get configured scope rules - required for sync
+      const scopeRules = await getScopeRulesConfig(workspaceId)
+      if (scopeRules.length === 0) {
         return { success: false, error: 'No scope (area path) configured' }
       }
 
-      // Update scope description with actual path
-      scopeDescription = buildScopeDescription(scopePath)
+      // Update scope description with actual rules
+      scopeDescription = buildScopeDescription(scopeRules)
 
       // Get configured review fields - required for sync
       const reviewFields = await getReviewFieldsConfig(workspaceId)
@@ -99,7 +103,7 @@ export class SyncService {
       const run = await startSyncRun(workspaceId, scopeDescription)
       runId = run.id
 
-      // Fetch work items with configured review fields and scope
+      // Fetch work items with configured review fields and scope rules
       const workItems = await fetchWorkItemsFromADO(
         {
           organization: config.organization,
@@ -109,7 +113,7 @@ export class SyncService {
         },
         {
           reviewFields,
-          scopePath,
+          scopeRules,
         }
       )
 
@@ -268,15 +272,15 @@ export class SyncService {
       return null
     }
 
-    const [latest, scopePath] = await Promise.all([
+    const [latest, scopeRules] = await Promise.all([
       getLatestSyncRun(workspaceId),
-      getScopeConfig(workspaceId),
+      getScopeRulesConfig(workspaceId),
     ])
 
     return {
       lastSyncAt: latest?.finished_at ?? config.lastSync ?? null,
       lastSyncItemCount: latest?.fetched ?? config.itemCount ?? 0,
-      scope: buildScopeDescription(scopePath),
+      scope: buildScopeDescription(scopeRules),
       status: latest?.status ?? null,
     }
   }
@@ -287,13 +291,13 @@ export class SyncService {
       return []
     }
 
-    const [runs, scopePath] = await Promise.all([
+    const [runs, scopeRules] = await Promise.all([
       listRecentSyncRuns(workspaceId, limit),
-      getScopeConfig(workspaceId),
+      getScopeRulesConfig(workspaceId),
     ])
-    const scopeDescription = buildScopeDescription(scopePath)
+    const scopeDescription = buildScopeDescription(scopeRules)
 
-    return runs.map((run) => ({
+    return runs.map((run: { id: string; status: string; fetched: number; imported: number; updated: number; skipped: number; error: string | null; started_at: string; finished_at: string | null; duration_ms: number | null }) => ({
       id: run.id,
       status: run.status,
       scope: scopeDescription,

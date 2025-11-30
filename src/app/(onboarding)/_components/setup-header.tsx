@@ -42,7 +42,7 @@ export function SetupHeader() {
           href="/onboarding"
           className="flex items-center gap-2 font-semibold text-foreground hover:opacity-80 transition-opacity"
         >
-          <span className="text-lg">adno</span>
+          <span className="text-lg">Storyloop</span>
         </Link>
         {user && (
           <div className="flex items-center gap-3">

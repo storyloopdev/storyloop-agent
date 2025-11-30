@@ -6,6 +6,7 @@
  */
 
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
+import type { ScopeRule } from '@shared/scope-config'
 
 export interface AdoConfiguration {
   id?: string
@@ -24,6 +25,6 @@ export interface AdoConfiguration {
   /** Metadata field configurations (JSONB array) */
   metadata_fields_config?: MetadataFieldConfig[]
   pat_token_encrypted?: string
-  /** Azure DevOps Area Path for workspace scope */
-  scope_path?: string | null
+  /** Azure DevOps Area Path scope rules */
+  scope_rules?: ScopeRule[]
 }

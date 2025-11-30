@@ -12,7 +12,7 @@ const codeBlockVariants = cva('rounded-lg overflow-hidden', {
   variants: {
     variant: {
       dark: 'bg-neutral-900 shadow-sm',
-      light: 'bg-neutral-100 border border-neutral-200',
+      light: 'bg-muted border border-border',
     },
     size: {
       default: '',
@@ -75,14 +75,14 @@ const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
               'flex items-center justify-between px-4 py-2 border-b',
               isDark
                 ? 'bg-neutral-800 border-neutral-700'
-                : 'bg-neutral-50 border-neutral-200'
+                : 'bg-muted/50 border-border'
             )}
           >
             <div className="flex items-center gap-2">
               <Terminal
                 className={cn(
                   'h-4 w-4',
-                  isDark ? 'text-neutral-400' : 'text-neutral-500'
+                  isDark ? 'text-neutral-400' : 'text-muted-foreground'
                 )}
               />
               {title && (
@@ -90,7 +90,7 @@ const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
                   className={cn(
                     'font-medium',
                     isCompact ? 'text-xs' : 'text-sm',
-                    isDark ? 'text-neutral-300' : 'text-neutral-700'
+                    isDark ? 'text-neutral-300' : 'text-foreground'
                   )}
                 >
                   {title}
@@ -105,7 +105,7 @@ const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
                   isCompact ? 'h-7 px-2' : 'h-8 px-3',
                   isDark
                     ? 'text-neutral-400 hover:text-neutral-100 hover:bg-neutral-700'
-                    : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 )}
                 onClick={handleCopy}
               >
@@ -128,7 +128,7 @@ const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
           className={cn(
             'p-4 overflow-x-auto',
             isCompact ? 'text-xs' : 'text-sm',
-            isDark ? 'text-neutral-100' : 'text-neutral-900',
+            isDark ? 'text-neutral-100' : 'text-foreground',
             maxHeight && 'overflow-y-auto'
           )}
           style={maxHeight ? { maxHeight } : undefined}

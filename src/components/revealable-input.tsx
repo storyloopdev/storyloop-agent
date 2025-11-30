@@ -47,13 +47,13 @@ export function RevealableInput({
             <span className="inline-flex items-center gap-1.5 text-xs">
               {isConfigured ? (
                 <>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-                  <span className="text-green-700">Configured</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">Configured</span>
                 </>
               ) : (
                 <>
-                  <Circle className="h-3.5 w-3.5 text-neutral-400" />
-                  <span className="text-neutral-500">Not configured</span>
+                  <Circle className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="text-muted-foreground">Not configured</span>
                 </>
               )}
             </span>
@@ -79,13 +79,13 @@ export function RevealableInput({
           onClick={() => setIsRevealed((prev) => !prev)}
           aria-pressed={isRevealed}
           aria-label={`${isRevealed ? 'Hide' : 'Show'} ${label ? label.toLowerCase() : 'value'}`}
-          className="absolute right-1.5 top-1/2 h-7 -translate-y-1/2 px-2 text-xs text-neutral-600 hover:text-neutral-900"
+          className="absolute right-1.5 top-1/2 h-7 -translate-y-1/2 px-2 text-xs text-muted-foreground hover:text-foreground"
         >
           {isRevealed ? 'Hide' : 'Show'}
         </Button>
       </div>
       {helpText && (
-        <p id={helpTextId} className="text-xs text-neutral-500">
+        <p id={helpTextId} className="text-xs text-muted-foreground">
           {helpText}
         </p>
       )}

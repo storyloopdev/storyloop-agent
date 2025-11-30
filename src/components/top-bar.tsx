@@ -52,7 +52,7 @@ export async function TopBar({
             href="/review" 
             className="flex items-center gap-2 font-semibold text-foreground hover:opacity-80 transition-opacity"
           >
-            <span className="text-lg">adno</span>
+            <span className="text-lg">Storyloop</span>
           </Link>
           <NavLinks canViewSettings={canViewSettings} />
         </div>

@@ -5,8 +5,8 @@ import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { decrypt } from '@shared/crypto/encryption'
 import { formatNetworkError, parseAzureOpenAIError } from '@shared/errors'
 import { setupService } from '@shared/services/setup.service'
-import { getReviewFieldsConfig, getScopeConfig } from '@/lib/db/queries/settings'
-import { formatPathForDisplay } from '@shared/scope-config'
+import { getReviewFieldsConfig, getScopeRulesConfig } from '@/lib/db/queries/settings'
+import { formatPathForDisplay, getOperatorLabel } from '@shared/scope-config'
 import { countPendingCandidatesByField } from '@/lib/db/queries/candidates'
 import { getConfiguredFieldIds } from '@shared/review-fields'
 
@@ -183,24 +183,29 @@ export const checkOpenAIConnection = authActionWithWorkspace.action(
 )
 
 /**
- * Checks if scope (area path) is configured
- * Returns error if scope is not configured (blocking requirement)
+ * Checks if scope (area path) rules are configured
+ * Returns error if no scope rules are configured (blocking requirement)
  */
 export const checkScopeConfig = authActionWithWorkspace.action(
   async ({ ctx }): Promise<HealthCheckResult> => {
     try {
-      const scopePath = await getScopeConfig(ctx.workspaceId)
+      const scopeRules = await getScopeRulesConfig(ctx.workspaceId)
 
-      if (!scopePath) {
+      if (scopeRules.length === 0) {
         return {
           success: false,
-          message: 'No scope configured. Select an area path in Azure DevOps settings.',
+          message: 'No scope configured. Add area path rules in Azure DevOps settings.',
         }
       }
 
+      // Format scope rules for display
+      const rulesDisplay = scopeRules.map(r =>
+        `${getOperatorLabel(r.operator)} ${formatPathForDisplay(r.path)}`
+      ).join(', ')
+
       return {
         success: true,
-        message: `Scope: ${formatPathForDisplay(scopePath)}`,
+        message: `Scope: ${rulesDisplay}`,
       }
     } catch (error) {
       return {

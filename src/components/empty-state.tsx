@@ -71,7 +71,7 @@ export function EmptyState({
       )}
     >
       {icon && (
-        <div className="mb-4 text-neutral-400">
+        <div className="mb-4 text-muted-foreground">
           {React.isValidElement(icon)
             ? React.cloneElement(icon, {
                 className: cn('h-12 w-12', (icon.props as { className?: string }).className)
@@ -81,8 +81,8 @@ export function EmptyState({
       )}
 
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-neutral-900">{title}</h2>
-        <div className="text-sm text-neutral-500 [&_a]:font-medium [&_a]:text-primary [&_a]:underline-offset-4 [&_a]:hover:underline">
+        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+        <div className="text-sm text-muted-foreground [&_a]:font-medium [&_a]:text-brand [&_a]:underline-offset-4 [&_a]:hover:underline">
           {description}
         </div>
       </div>
@@ -94,7 +94,7 @@ export function EmptyState({
         </div>
       )}
 
-      {children && <div className="mt-6 w-full text-left text-sm text-neutral-500">{children}</div>}
+      {children && <div className="mt-6 w-full text-left text-sm text-muted-foreground">{children}</div>}
     </div>
   )
 }

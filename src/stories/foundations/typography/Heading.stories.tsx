@@ -70,10 +70,10 @@ export const Subsection: Story = {
 export const AllLevels: Story = {
   render: () => (
     <Stack gap={4}>
-      <Heading level="page">Page Heading (h1, 2xl)</Heading>
-      <Heading level="section">Section Heading (h2, xl)</Heading>
-      <Heading level="card">Card Heading (h3, base)</Heading>
-      <Heading level="subsection">Subsection Heading (h4, sm)</Heading>
+      <Heading level="page">Page Heading (h1, 2xl - 24px)</Heading>
+      <Heading level="section">Section Heading (h2, xl - 20px)</Heading>
+      <Heading level="card">Card Heading (h3, lg - 18px)</Heading>
+      <Heading level="subsection">Subsection Heading (h4, base - 16px)</Heading>
     </Stack>
   ),
 }

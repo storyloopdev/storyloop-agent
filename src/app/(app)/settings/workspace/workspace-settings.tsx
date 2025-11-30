@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
@@ -49,12 +50,10 @@ export function WorkspaceSettings({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-neutral-900">Workspace</h1>
-        <p className="text-sm text-neutral-500">
-          Manage your workspace details.
-        </p>
-      </header>
+      <PageHeader
+        title="Workspace"
+        description="Manage your workspace details."
+      />
 
       {error && (
         <Alert variant="destructive" role="alert" aria-live="polite">

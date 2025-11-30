@@ -1,30 +1,49 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { X, Search, Loader2, FolderTree } from 'lucide-react'
+import { Check, X, Search, Loader2, FolderTree } from 'lucide-react'
 import { useAction } from 'next-safe-action/hooks'
 
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
+import { SegmentedControl } from '@/components/segmented-control'
 import { Text } from '@/components/typography/text'
 import {
   MIN_SEARCH_CHARS,
   SEARCH_DEBOUNCE_MS,
+  DEFAULT_SCOPE_OPERATOR,
+  SCOPE_OPERATORS,
   formatPathForDisplay,
   getPathDisplayName,
+  getOperatorLabel,
+  getOperatorDescription,
+  createScopeRule,
+  hasPathInRules,
   type AreaPathSearchResult,
+  type ScopeRule,
+  type ScopeOperator,
 } from '@shared/scope-config'
 import { BLUR_DELAY_MS } from '@shared/utils'
-import { searchAreaPathsAction, updateScopeAction, clearScopeAction } from '@/app/(app)/settings/actions'
+import { searchAreaPathsAction, updateScopeRulesAction } from '@/app/(app)/settings/actions'
+
+// ============================================================================
+// CONSTANTS
+// ============================================================================
+
+/** Segmented control options for scope operator selection */
+const OPERATOR_OPTIONS = SCOPE_OPERATORS.map((op) => ({
+  value: op,
+  label: op === 'UNDER' ? 'Under' : 'Equals',
+}))
 
 // ============================================================================
 // TYPES
 // ============================================================================
 
 interface ScopeConfigProps {
-  /** Currently selected scope path */
-  selectedPath: string | null
+  /** Currently configured scope rules */
+  scopeRules: ScopeRule[]
   /** Whether ADO connection is configured and working */
   isAdoConnected: boolean
   /** Whether the form is disabled */
@@ -38,27 +57,28 @@ interface ScopeConfigProps {
 // ============================================================================
 
 /**
- * ScopeConfig - Area Path Selection Component
+ * ScopeConfig - Area Path Scope Rules Configuration Component
  *
- * Allows users to search and select a single Azure DevOps area path
- * to scope the workspace's work item fetching.
- *
- * Must be client because:
- * - Uses useState for search query and results
- * - Uses useEffect for debounced search
- * - Handles user interactions (input, click)
- * - Uses useAction for server actions
+ * Sequential flow:
+ * 1. Full-width search for area paths
+ * 2. Select a path → shows pending confirmation with operator choice
+ * 3. Confirm to add → appears in saved rules list
  */
 export function ScopeConfig({
-  selectedPath,
+  scopeRules,
   isAdoConnected,
   disabled = false,
   error: externalError,
 }: ScopeConfigProps) {
+  // Search state
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<AreaPathSearchResult[]>([])
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
+
+  // Pending selection state (step 2 of sequential flow)
+  const [pendingPath, setPendingPath] = useState<AreaPathSearchResult | null>(null)
+  const [pendingOperator, setPendingOperator] = useState<ScopeOperator>(DEFAULT_SCOPE_OPERATOR)
 
   // Track debounce timer
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -76,30 +96,23 @@ export function ScopeConfig({
     },
   })
 
-  // isSearching derived from action status
   const isSearching = searchStatus === 'executing'
 
-  const { execute: executeUpdate, status: updateStatus } = useAction(updateScopeAction, {
+  const { execute: executeUpdate, status: updateStatus } = useAction(updateScopeRulesAction, {
     onSuccess: () => {
+      // Reset form after successful add
+      setPendingPath(null)
       setSearchQuery('')
       setSearchResults([])
+      setPendingOperator(DEFAULT_SCOPE_OPERATOR)
       setLocalError(null)
     },
     onError: ({ error }) => {
-      setLocalError(error.serverError || 'Failed to update scope')
+      setLocalError(error.serverError || 'Failed to update scope rules')
     },
   })
 
-  const { execute: executeClear, status: clearStatus } = useAction(clearScopeAction, {
-    onSuccess: () => {
-      setLocalError(null)
-    },
-    onError: ({ error }) => {
-      setLocalError(error.serverError || 'Failed to clear scope')
-    },
-  })
-
-  const isSaving = updateStatus === 'executing' || clearStatus === 'executing'
+  const isSaving = updateStatus === 'executing'
   const error = externalError || localError
 
   // Handle search query change with debouncing
@@ -137,19 +150,44 @@ export function ScopeConfig({
   const effectiveSearchResults =
     isAdoConnected && searchQuery.length >= MIN_SEARCH_CHARS ? searchResults : []
 
-  const handleSelectPath = useCallback(
-    (result: AreaPathSearchResult) => {
-      executeUpdate({ path: result.path })
+  // Step 1 → Step 2: User selects a path from search
+  const handleSelectPath = useCallback((result: AreaPathSearchResult) => {
+    // Check for duplicates immediately
+    if (hasPathInRules(result.path, scopeRules)) {
+      setLocalError('This area path is already added')
+      return
+    }
+    setPendingPath(result)
+    setSearchQuery('')
+    setSearchResults([])
+    setIsSearchFocused(false)
+    setLocalError(null)
+  }, [scopeRules])
+
+  // Step 2: User cancels pending selection
+  const handleCancelPending = useCallback(() => {
+    setPendingPath(null)
+    setPendingOperator(DEFAULT_SCOPE_OPERATOR)
+  }, [])
+
+  // Step 2 → Complete: User confirms adding the rule
+  const handleConfirmAdd = useCallback(() => {
+    if (!pendingPath) return
+
+    const newRule = createScopeRule(pendingPath.path, pendingOperator, scopeRules)
+    executeUpdate({ rules: [...scopeRules, newRule] })
+  }, [pendingPath, pendingOperator, scopeRules, executeUpdate])
+
+  // Remove an existing rule
+  const handleRemoveRule = useCallback(
+    (ruleId: string) => {
+      executeUpdate({ rules: scopeRules.filter((r) => r.id !== ruleId) })
     },
-    [executeUpdate]
+    [scopeRules, executeUpdate]
   )
 
-  const handleClearPath = useCallback(() => {
-    executeClear()
-  }, [executeClear])
-
-  const showResults = isSearchFocused && effectiveSearchResults.length > 0
-  const hasSelectedPath = !!selectedPath
+  const showResults = isSearchFocused && effectiveSearchResults.length > 0 && !pendingPath
+  const showSearch = isAdoConnected && !pendingPath
 
   return (
     <div className="space-y-4">
@@ -160,17 +198,8 @@ export function ScopeConfig({
         </InfoBox>
       )}
 
-      {/* Selected path display */}
-      {hasSelectedPath && (
-        <SelectedScopeRow
-          path={selectedPath}
-          onRemove={handleClearPath}
-          disabled={disabled || isSaving}
-        />
-      )}
-
-      {/* Search input - only show when no path selected and ADO connected */}
-      {!hasSelectedPath && isAdoConnected && (
+      {/* Step 1: Search input - full width, shown when no pending selection */}
+      {showSearch && (
         <div className="relative max-w-md">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -180,7 +209,6 @@ export function ScopeConfig({
               onChange={(e) => handleSearchQueryChange(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
               onBlur={() => {
-                // Delay to allow click on results
                 setTimeout(() => setIsSearchFocused(false), BLUR_DELAY_MS)
               }}
               placeholder="Search area paths..."
@@ -228,6 +256,32 @@ export function ScopeConfig({
         </div>
       )}
 
+      {/* Step 2: Pending confirmation row */}
+      {pendingPath && (
+        <PendingRuleRow
+          path={pendingPath}
+          operator={pendingOperator}
+          onOperatorChange={setPendingOperator}
+          onConfirm={handleConfirmAdd}
+          onCancel={handleCancelPending}
+          disabled={disabled || isSaving}
+        />
+      )}
+
+      {/* Saved scope rules list */}
+      {scopeRules.length > 0 && (
+        <div className="space-y-2">
+          {scopeRules.map((rule) => (
+            <ScopeRuleRow
+              key={rule.id}
+              rule={rule}
+              onRemove={() => handleRemoveRule(rule.id)}
+              disabled={disabled || isSaving}
+            />
+          ))}
+        </div>
+      )}
+
       {/* Error display */}
       {error && (
         <InfoBox variant="error" showIcon>
@@ -242,20 +296,94 @@ export function ScopeConfig({
 // SUB-COMPONENTS
 // ============================================================================
 
-interface SelectedScopeRowProps {
-  path: string
+interface PendingRuleRowProps {
+  path: AreaPathSearchResult
+  operator: ScopeOperator
+  onOperatorChange: (op: ScopeOperator) => void
+  onConfirm: () => void
+  onCancel: () => void
+  disabled?: boolean
+}
+
+function PendingRuleRow({
+  path,
+  operator,
+  onOperatorChange,
+  onConfirm,
+  onCancel,
+  disabled,
+}: PendingRuleRowProps) {
+  const displayName = getPathDisplayName(path.path)
+  const formattedPath = formatPathForDisplay(path.path)
+
+  return (
+    <div className="space-y-3 max-w-md">
+      {/* Main row - matches saved row styling */}
+      <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <FolderTree className="h-4 w-4 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <Text variant="strong" as="div" className="truncate">{displayName}</Text>
+            <Text variant="help" as="div" className="truncate">{formattedPath}</Text>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0 ml-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onCancel}
+            disabled={disabled}
+            aria-label="Cancel"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onConfirm}
+            disabled={disabled}
+            aria-label="Add scope rule"
+          >
+            <Check className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Operator selection - pl-7 aligns with content after icon */}
+      <div className="flex items-center gap-3 pl-7">
+        <SegmentedControl
+          options={OPERATOR_OPTIONS}
+          value={operator}
+          onChange={(value) => onOperatorChange(value as ScopeOperator)}
+          disabled={disabled}
+        />
+        <Text variant="secondary" as="span">
+          {getOperatorDescription(operator)}
+        </Text>
+      </div>
+    </div>
+  )
+}
+
+interface ScopeRuleRowProps {
+  rule: ScopeRule
   onRemove: () => void
   disabled?: boolean
 }
 
-function SelectedScopeRow({ path, onRemove, disabled }: SelectedScopeRowProps) {
-  const displayName = getPathDisplayName(path)
-  const formattedPath = formatPathForDisplay(path)
+function ScopeRuleRow({ rule, onRemove, disabled }: ScopeRuleRowProps) {
+  const displayName = getPathDisplayName(rule.path)
+  const formattedPath = formatPathForDisplay(rule.path)
+  const operatorLabel = getOperatorLabel(rule.operator)
 
   return (
     <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
       <div className="flex items-center gap-3 min-w-0">
-        <FolderTree className="h-4 w-4 shrink-0 text-primary" />
+        <span className="flex h-5 shrink-0 items-center justify-center rounded bg-primary/10 px-1.5 text-xs font-medium text-primary">
+          {operatorLabel}
+        </span>
         <div className="min-w-0">
           <Text variant="strong" as="div" className="truncate">{displayName}</Text>
           <Text variant="help" as="div" className="truncate">{formattedPath}</Text>
@@ -267,7 +395,7 @@ function SelectedScopeRow({ path, onRemove, disabled }: SelectedScopeRowProps) {
         size="sm"
         onClick={onRemove}
         disabled={disabled}
-        aria-label={`Remove ${displayName}`}
+        aria-label={`Remove scope rule for ${displayName}`}
         className="shrink-0 ml-2"
       >
         <X className="h-4 w-4" />

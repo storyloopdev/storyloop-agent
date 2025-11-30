@@ -1,6 +1,6 @@
 import { requireWorkspaceAdmin } from '@/lib/auth/guards'
 import { setupService } from '@shared/services/setup.service'
-import { getReviewFieldsConfig, getMetadataFieldsConfig, getScopeConfig, getExclusionsConfig } from '@/lib/db/queries/settings'
+import { getReviewFieldsConfig, getMetadataFieldsConfig, getScopeRulesConfig, getExclusionsConfig } from '@/lib/db/queries/settings'
 import { PageHeader } from '@/components/page-header'
 import { InfoBox } from '@/components/info-box'
 import { Stack } from '@/components/layout'
@@ -11,9 +11,9 @@ export const dynamic = 'force-dynamic'
 export default async function ADOSettingsPage() {
   const session = await requireWorkspaceAdmin()
 
-  const [config, scopePath, reviewFields, metadataFields, exclusions] = await Promise.all([
+  const [config, scopeRules, reviewFields, metadataFields, exclusions] = await Promise.all([
     setupService.getConfiguration(session.workspaceId),
-    getScopeConfig(session.workspaceId),
+    getScopeRulesConfig(session.workspaceId),
     getReviewFieldsConfig(session.workspaceId),
     getMetadataFieldsConfig(session.workspaceId),
     getExclusionsConfig(session.workspaceId),
@@ -35,7 +35,7 @@ export default async function ADOSettingsPage() {
 
       <ADOConfigTab
         config={config}
-        initialScopePath={scopePath}
+        initialScopeRules={scopeRules}
         initialReviewFields={reviewFields}
         initialMetadataFields={metadataFields}
         initialExclusions={exclusions}

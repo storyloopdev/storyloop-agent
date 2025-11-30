@@ -26,8 +26,10 @@ import {
 } from '@shared/metadata-fields'
 import {
   MIN_SEARCH_CHARS as MIN_SCOPE_SEARCH_CHARS,
+  SCOPE_OPERATORS,
+  type ScopeRule,
 } from '@shared/scope-config'
-import { updateScopeConfig, clearScopeConfig } from '@/lib/db/queries/settings'
+import { getScopeRulesConfig, updateScopeRulesConfig } from '@/lib/db/queries/settings'
 import {
   validateExclusions,
   EXCLUSION_TYPES,
@@ -560,34 +562,31 @@ export const searchAreaPathsAction = adminAction
   })
 
 /**
- * Updates scope (area path) configuration for a workspace
+ * Scope rule schema for validation
+ */
+const ScopeRuleSchema = z.object({
+  id: z.string().min(1),
+  path: z.string().min(1),
+  operator: z.enum(SCOPE_OPERATORS),
+})
+
+/**
+ * Updates scope rules configuration for a workspace
  * Admin-only action
  */
-export const updateScopeAction = adminAction
+export const updateScopeRulesAction = adminAction
   .schema(
     z.object({
-      path: z.string().min(1, 'Area path is required'),
+      rules: z.array(ScopeRuleSchema),
     })
   )
   .action(async ({ parsedInput: data, ctx }) => {
-    await updateScopeConfig(ctx.workspaceId, data.path)
+    await updateScopeRulesConfig(ctx.workspaceId, data.rules)
 
     return {
       success: true,
     }
   })
-
-/**
- * Clears scope (area path) configuration for a workspace
- * Admin-only action
- */
-export const clearScopeAction = adminAction.action(async ({ ctx }) => {
-  await clearScopeConfig(ctx.workspaceId)
-
-  return {
-    success: true,
-  }
-})
 
 // ========== EXCLUSIONS CONFIGURATION ACTIONS ==========
 

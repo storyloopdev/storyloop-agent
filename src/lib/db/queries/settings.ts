@@ -8,7 +8,7 @@ import {
   validateMetadataFields,
   type MetadataFieldConfig,
 } from '@shared/metadata-fields'
-import { validateScopePath, hasScopeConfigured as checkScopeConfigured } from '@shared/scope-config'
+import { validateScopeRules, hasScopeConfigured as checkScopeConfigured, type ScopeRule } from '@shared/scope-config'
 import {
   validateExclusions,
   type ExclusionConfig,
@@ -25,7 +25,7 @@ type WorkspaceRowWithSync = WorkspaceRow & {
   /** @deprecated - now uses JSONB structure */
   ado_metadata_fields?: unknown[] | null
   ado_review_fields?: unknown[] | null
-  ado_scope_path?: string | null
+  ado_scope_rules?: unknown[] | null
   ado_exclusions?: unknown[] | null
 }
 
@@ -81,7 +81,7 @@ export async function getAdoConfiguration(workspaceId: string): Promise<AdoConfi
     suggestion_api_key_encrypted: workspace.suggestion_api_key_encrypted,
     suggestion_vote_points: workspace.suggestion_vote_points || 1,
     metadata_fields: workspace.ado_metadata_fields || [],
-    scope_path: workspace.ado_scope_path || null,
+    scope_rules: validateScopeRules(workspace.ado_scope_rules ?? []),
   }
 }
 
@@ -330,65 +330,46 @@ export async function getSuggestionConfiguration(workspaceId: string): Promise<S
 // ============================================================================
 
 /**
- * Get scope (area path) configuration for a workspace
+ * Get scope rules configuration for a workspace
  */
-export async function getScopeConfig(workspaceId: string): Promise<string | null> {
+export async function getScopeRulesConfig(workspaceId: string): Promise<ScopeRule[]> {
   const workspace = await getworkspacesettings(workspaceId) as WorkspaceRowWithSync | null
 
   if (!workspace) {
-    return null
+    return []
   }
 
-  return validateScopePath(workspace.ado_scope_path)
+  const rawRules = workspace.ado_scope_rules
+  return validateScopeRules(rawRules ?? [])
 }
 
 /**
- * Update scope (area path) configuration for a workspace
+ * Update scope rules configuration for a workspace
  */
-export async function updateScopeConfig(workspaceId: string, path: string): Promise<void> {
-  const supabase = createSupabaseAdminClient()
-
-  const validatedPath = validateScopePath(path)
-  if (!validatedPath) {
-    throw new Error('Invalid scope path')
-  }
-
-  const { error } = await supabase
-    .from('workspaces')
-    .update({
-      ado_scope_path: validatedPath,
-    } as any)
-    .eq('id', workspaceId)
-
-  if (error) {
-    throw new Error(`Failed to update scope config: ${error.message}`)
-  }
-}
-
-/**
- * Clear scope configuration for a workspace
- */
-export async function clearScopeConfig(workspaceId: string): Promise<void> {
+export async function updateScopeRulesConfig(
+  workspaceId: string,
+  rules: ScopeRule[]
+): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
   const { error } = await supabase
     .from('workspaces')
     .update({
-      ado_scope_path: null,
+      ado_scope_rules: rules,
     } as any)
     .eq('id', workspaceId)
 
   if (error) {
-    throw new Error(`Failed to clear scope config: ${error.message}`)
+    throw new Error(`Failed to update scope rules config: ${error.message}`)
   }
 }
 
 /**
- * Check if scope is configured for a workspace
+ * Check if scope rules are configured for a workspace
  */
 export async function hasScopeConfigured(workspaceId: string): Promise<boolean> {
-  const scopePath = await getScopeConfig(workspaceId)
-  return checkScopeConfigured(scopePath)
+  const rules = await getScopeRulesConfig(workspaceId)
+  return checkScopeConfigured(rules)
 }
 
 // ============================================================================
