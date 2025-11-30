@@ -25,7 +25,7 @@ export default function InvitationError({ error, reset }: InvitationErrorProps) 
           Try again
         </Button>
         <Link href="/login">
-          <Button>Back to Login</Button>
+          <Button>Sign In</Button>
         </Link>
       </div>
     </div>

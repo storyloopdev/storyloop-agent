@@ -3,9 +3,6 @@ import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { agentManagementService } from '@/lib/services/agent-management.service'
 import { Stack } from '@/components/layout'
 import { PageHeader } from '@/components/page-header'
-import { Button } from '@/components/button'
-import { ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
 import { SetupFlow } from '../setup-flow'
 
 export const dynamic = 'force-dynamic'
@@ -33,13 +30,6 @@ export default async function AgentInstallPage() {
 
   return (
     <Stack gap={6}>
-      <Button variant="ghost" size="sm" asChild className="self-start">
-        <Link href="/settings/agents">
-          <ArrowLeft />
-          Back to Dashboard
-        </Link>
-      </Button>
-
       <PageHeader
         level="page"
         title="Agent Installation"

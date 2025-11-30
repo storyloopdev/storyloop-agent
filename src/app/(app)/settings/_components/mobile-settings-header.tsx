@@ -1,6 +1,6 @@
 'use client'
 
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/sidebar'
 import { Text } from '@/components/typography/text'
 
 export function MobileSettingsHeader() {

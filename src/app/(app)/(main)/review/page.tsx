@@ -16,7 +16,7 @@ import { ReviewAllCaughtUp } from './_components/review-all-caught-up'
 import ReviewLoading from './loading'
 
 export const metadata: Metadata = {
-  title: 'Storyloop · Review',
+  title: 'Storyloop | Review',
   description: 'Review and validate Azure DevOps work items',
 }
 

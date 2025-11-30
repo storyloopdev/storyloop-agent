@@ -32,16 +32,13 @@ export default function SettingsError({ error, reset }: SettingsErrorProps) {
             </Text>
           </div>
 
-          <div className="flex flex-col gap-3 w-full">
-            <Button onClick={reset} className="w-full">
+          <div className="flex gap-3 w-full">
+            <Button onClick={reset} className="flex-1">
               Try again
             </Button>
-            <a
-              href="/review"
-              className="text-sm text-muted-foreground hover:text-foreground"
-            >
-              Back to Review
-            </a>
+            <Button variant="outline" asChild className="flex-1">
+              <a href="/review">Review</a>
+            </Button>
           </div>
         </div>
       </div>

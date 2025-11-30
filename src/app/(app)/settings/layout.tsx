@@ -1,4 +1,4 @@
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
+import { SidebarProvider, SidebarInset } from '@/components/sidebar'
 import { PageShell } from '@/components/layout'
 import { SettingsSidebar } from './_components/settings-sidebar'
 import { MobileSettingsHeader } from './_components/mobile-settings-header'

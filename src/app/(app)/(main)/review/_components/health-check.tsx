@@ -272,7 +272,7 @@ export function ApplicationHealth({ workspaceId, workspaceName }: ApplicationHea
       {/* Application health section */}
       <div className="space-y-3">
         <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-          {workspaceName ? `${workspaceName} · Application health` : 'Application health'}
+          {workspaceName ? `${workspaceName} | Application health` : 'Application health'}
         </h3>
 
         <HealthCheckRow
@@ -540,7 +540,7 @@ function ApplicationHealthSection({ workspaceId, workspaceName }: { workspaceId:
   return (
     <div className="space-y-3">
       <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-        {workspaceName ? `${workspaceName} · Application health` : 'Application health'}
+        {workspaceName ? `${workspaceName} | Application health` : 'Application health'}
       </h3>
 
       <HealthCheckRow

@@ -31,7 +31,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
   SidebarMenuSubButton,
-} from '@/components/ui/sidebar'
+} from '@/components/sidebar'
 import {
   Collapsible,
   CollapsibleContent,

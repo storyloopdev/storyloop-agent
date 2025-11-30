@@ -42,16 +42,6 @@ export function getExpiryMessage(expiresAt: string): {
 }
 
 /**
- * Get number of days until a date
- */
-export function getDaysUntilExpiry(dateString: string): number {
-  const date = new Date(dateString)
-  const now = new Date()
-  const diffMs = date.getTime() - now.getTime()
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-}
-
-/**
  * Format date for full display (e.g., "January 15, 2025 at 3:30 PM")
  */
 export function formatFullDate(dateString: string): string {
