@@ -482,6 +482,8 @@ export type Database = {
           status: Database["public"]["Enums"]["candidate_status"]
           title: string | null
           updated_at: string
+          view_count: number
+          last_viewed_at: string | null
           workspace_id: string
         }
         Insert: {
@@ -506,6 +508,8 @@ export type Database = {
           status?: Database["public"]["Enums"]["candidate_status"]
           title?: string | null
           updated_at?: string
+          view_count?: number
+          last_viewed_at?: string | null
           workspace_id: string
         }
         Update: {
@@ -530,6 +534,8 @@ export type Database = {
           status?: Database["public"]["Enums"]["candidate_status"]
           title?: string | null
           updated_at?: string
+          view_count?: number
+          last_viewed_at?: string | null
           workspace_id?: string
         }
         Relationships: [
