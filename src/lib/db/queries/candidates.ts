@@ -5,7 +5,7 @@ type Candidate = Database['public']['Tables']['candidates']['Row']
 type CandidateInsert = Database['public']['Tables']['candidates']['Insert']
 type CandidateUpdate = Database['public']['Tables']['candidates']['Update']
 
-export type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION'
+export type CandidateStatus = 'PENDING' | 'ACCEPTED' | 'NEEDS_REVISION' | 'EXCLUDED'
 export type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
 
 /**
