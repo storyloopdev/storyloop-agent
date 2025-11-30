@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 
 import { Suspense } from 'react'
 
+import { Inline } from '@/components/layout'
 import { requireSetupCompletion } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getNextCandidate } from '@shared/feed'
@@ -41,7 +42,7 @@ export default async function ReviewPage() {
   const workspaceName = workspace?.name
 
   return (
-    <div className="flex w-full flex-1">
+    <Inline align="start" className="flex-1 w-full lg:flex-row gap-6">
       <Suspense fallback={<ReviewLoading />}>
         {/* Scenario 1 & 2: Config incomplete or error → Show diagnostic health check */}
         {(result.status === 'error' ||
@@ -73,7 +74,7 @@ export default async function ReviewPage() {
           </ReviewLayout>
         )}
       </Suspense>
-    </div>
+    </Inline>
   )
 }
 

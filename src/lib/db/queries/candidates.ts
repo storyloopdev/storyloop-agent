@@ -468,3 +468,155 @@ export async function countPendingCandidatesByField(
   return count || 0
 }
 
+// ============================================================================
+// QUEUE DISTRIBUTION QUERIES (Weighted Lottery + Power of Two Choices)
+// ============================================================================
+
+/**
+ * Queue selection weights for lottery scheduling
+ */
+const QUEUE_WEIGHTS = {
+  BASE_TICKETS: 10,
+  SUGGESTION_BONUS: 50,
+  VOTES_MULTIPLIER: 10,
+} as const
+
+/**
+ * Get K weighted random candidates for queue selection
+ * Uses lottery scheduling where probability is proportional to ticket count
+ *
+ * Algorithm:
+ * 1. Calculate tickets for each candidate based on kind and vote_count
+ * 2. Use ORDER BY random() * ticket_weight DESC to do weighted random selection
+ * 3. Return top K candidates for power-of-two-choices selection
+ */
+export async function getWeightedRandomCandidates(
+  workspaceId: string,
+  enabledFieldIds: string[],
+  k: number = 5
+): Promise<Candidate[]> {
+  const supabase = await createServerSupabaseClient()
+
+  if (enabledFieldIds.length === 0) {
+    return []
+  }
+
+  // Use raw SQL for weighted random selection
+  // ticket_weight = BASE_TICKETS + (is_suggestion ? SUGGESTION_BONUS : 0) + (vote_count * MULTIPLIER)
+  const { data, error } = await supabase.rpc('get_weighted_random_candidates', {
+    p_workspace_id: workspaceId,
+    p_field_ids: enabledFieldIds,
+    p_limit: k,
+    p_base_tickets: QUEUE_WEIGHTS.BASE_TICKETS,
+    p_suggestion_bonus: QUEUE_WEIGHTS.SUGGESTION_BONUS,
+    p_votes_multiplier: QUEUE_WEIGHTS.VOTES_MULTIPLIER,
+  })
+
+  if (error) {
+    // Fall back to simple random if RPC doesn't exist yet
+    console.warn('Weighted random RPC failed, falling back to simple random:', error.message)
+    return getSimpleRandomCandidates(workspaceId, enabledFieldIds, k)
+  }
+
+  return data || []
+}
+
+/**
+ * Fallback: Simple random selection when weighted RPC is not available
+ */
+async function getSimpleRandomCandidates(
+  workspaceId: string,
+  enabledFieldIds: string[],
+  k: number
+): Promise<Candidate[]> {
+  const supabase = await createServerSupabaseClient()
+
+  // Get more candidates than needed, then take random K from them
+  const { data, error } = await supabase
+    .from('candidates')
+    .select('*')
+    .eq('status', 'PENDING')
+    .eq('kind', 'ADO_WORK_ITEM')
+    .eq('workspace_id', workspaceId)
+    .in('dynamic_field_id', enabledFieldIds)
+    .limit(k * 3) // Get more to randomize from
+
+  if (error) {
+    throw new Error(`Failed to get random candidates: ${error.message}`)
+  }
+
+  if (!data || data.length === 0) return []
+
+  // Shuffle and take K
+  const shuffled = data.sort(() => Math.random() - 0.5)
+  return shuffled.slice(0, k)
+}
+
+/**
+ * Select the candidate with the lowest view count from a list
+ * Implements the "power of two choices" load balancing strategy
+ */
+export function selectLeastViewedCandidate(candidates: Candidate[]): Candidate | null {
+  if (candidates.length === 0) return null
+
+  return candidates.reduce((min, current) => {
+    const minViews = (min as Candidate & { view_count?: number }).view_count ?? 0
+    const currentViews = (current as Candidate & { view_count?: number }).view_count ?? 0
+    return currentViews < minViews ? current : min
+  })
+}
+
+/**
+ * Increment view count for a candidate (tracks distribution)
+ */
+export async function incrementViewCount(candidateId: string, workspaceId: string): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase.rpc('increment_candidate_view_count', {
+    p_candidate_id: candidateId,
+    p_workspace_id: workspaceId,
+  })
+
+  if (error) {
+    // Fall back to direct update if RPC doesn't exist
+    console.warn('View count RPC failed, falling back to direct update:', error.message)
+    await supabase
+      .from('candidates')
+      .update({
+        view_count: supabase.rpc('coalesce_increment', { current: 'view_count', inc: 1 }),
+        last_viewed_at: new Date().toISOString(),
+      } as unknown as CandidateUpdate)
+      .eq('id', candidateId)
+      .eq('workspace_id', workspaceId)
+  }
+}
+
+/**
+ * Mark a candidate as excluded (removes from review queue)
+ */
+export async function markCandidateAsExcluded(
+  candidateId: string,
+  workspaceId: string,
+  reason?: string
+): Promise<void> {
+  const supabase = createSupabaseAdminClient()
+
+  const { error } = await supabase
+    .from('candidates')
+    .update({
+      status: 'EXCLUDED' as CandidateStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', candidateId)
+    .eq('workspace_id', workspaceId)
+
+  if (error) {
+    throw new Error(`Failed to mark candidate as excluded: ${error.message}`)
+  }
+
+  // Log the exclusion for debugging
+  if (reason) {
+    console.log(`Candidate ${candidateId} excluded: ${reason}`)
+  }
+}
+
