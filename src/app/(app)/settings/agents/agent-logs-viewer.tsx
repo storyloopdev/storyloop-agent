@@ -322,9 +322,8 @@ function LogEntryRow({ log }: { log: LogEntry }) {
   const [isExpanded, setIsExpanded] = useState(false)
   const severityStyles = getSeverityStyles(log.severity)
   const payloadPairs = log.payload ? flattenPayload(log.payload) : []
-  const hasExpandableContent =
-    (log.message && log.message.length > 80) ||
-    (log.payload && JSON.stringify(log.payload).length > 200)
+  // Make expandable if there's any payload or message - consistent UX
+  const hasExpandableContent = payloadPairs.length > 0 || (log.message && log.message.length > 0)
 
   return (
     <div
