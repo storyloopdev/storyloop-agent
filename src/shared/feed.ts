@@ -1,8 +1,10 @@
 import type { Database } from '@/lib/db/database.types'
 import {
   findCandidateById,
-  getNextPendingCandidateWithFieldFilter,
-  getNextPendingCandidateWithFieldFilterExcluding,
+  getWeightedRandomCandidates,
+  selectLeastViewedCandidate,
+  incrementViewCount,
+  markCandidateAsExcluded,
 } from '@/lib/db/queries/candidates'
 import { getReviewFieldsConfig, getExclusionsConfig } from '@/lib/db/queries/settings'
 import { getConfiguredFieldIds } from '@shared/review-fields'
@@ -34,6 +36,9 @@ export type GetNextCandidateResult =
 
 /** Maximum candidates to evaluate before giving up (prevents infinite loops) */
 const MAX_EXCLUSION_ATTEMPTS = 50
+
+/** Number of candidates to sample for power-of-two-choices selection */
+const QUEUE_SAMPLE_SIZE = 5
 
 /**
  * Maps a database Candidate to a ReviewCandidate

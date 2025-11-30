@@ -19,25 +19,26 @@ export default function FieldSection({
   const hasFieldContent = Boolean(candidate.activeFieldValue)
 
   return (
-    <section className={cn('space-y-6 transition-opacity', isLoadingNext && 'opacity-60')}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <FieldPill label={candidate.fieldLabel || 'Review'} />
-          {candidate.kind === 'AI_SUGGESTION' && (
-            <Badge variant="outline" className="text-[10px] uppercase tracking-[0.3em] text-neutral-500">
-              Suggestion
-            </Badge>
-          )}
-        </div>
+    <section className={cn('space-y-8 transition-opacity', isLoadingNext && 'opacity-60')}>
+      {/* Meta row: field pill + suggestion badge */}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <FieldPill label={candidate.fieldLabel || 'Review'} />
+        {candidate.kind === 'AI_SUGGESTION' && (
+          <Badge variant="outline" className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+            Suggestion
+          </Badge>
+        )}
       </div>
 
-      <div className="space-y-4">
-        <h1 className="break-words text-xl font-medium leading-snug text-neutral-700 dark:text-neutral-100/80">
-          {candidate.title}
-        </h1>
+      {/* Title as secondary context */}
+      <h1 className="break-words text-center text-base font-medium leading-relaxed text-muted-foreground">
+        {candidate.title}
+      </h1>
 
-        {hasFieldContent && (
-          <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-6 dark:border-neutral-800 dark:bg-neutral-900/50">
+      {/* Hero: Field content - prominent, centered */}
+      {hasFieldContent && (
+        <div className="rounded-2xl border-0 bg-muted/50 p-8 shadow-inner md:p-10">
+          <div className="prose prose-lg mx-auto max-w-none text-foreground">
             <ReactMarkdown
               remarkPlugins={[remarkGfm] as Options['remarkPlugins']}
               components={defaultMarkdownComponents}
@@ -45,8 +46,8 @@ export default function FieldSection({
               {candidate.activeFieldValue}
             </ReactMarkdown>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }
