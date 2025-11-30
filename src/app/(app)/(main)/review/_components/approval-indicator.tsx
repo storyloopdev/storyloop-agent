@@ -2,10 +2,12 @@
  * ApprovalIndicator Component
  *
  * Displays approval progress for AI-suggested improvements.
- * Shows visual progress with checkmarks and current count.
+ * Uses InfoBox for consistent styling with the design system.
  */
 
 import { CheckCircle2 } from 'lucide-react'
+import { InfoBox } from '@/components/info-box'
+import { cn } from '@shared/utils'
 
 export interface ApprovalIndicatorProps {
   /**
@@ -48,31 +50,34 @@ export function ApprovalIndicator({
   className = '',
 }: ApprovalIndicatorProps) {
   return (
-    <div
-      className={`flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 ${className}`}
-      role="status"
+    <InfoBox
+      variant="info"
+      className={cn('flex items-center justify-center', className)}
       aria-label={`${approvalCount} of ${approvalThreshold} approvals`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
+        {/* Progress checkmarks */}
         <div className="flex gap-1" aria-hidden="true">
           {Array.from({ length: approvalThreshold }).map((_, i) => (
             <CheckCircle2
               key={i}
-              className={`h-5 w-5 ${
-                i < approvalCount
-                  ? 'fill-blue-600 text-blue-600'
-                  : 'text-blue-300'
-              }`}
+              className={cn(
+                'size-5',
+                i < approvalCount ? 'fill-current' : 'opacity-30'
+              )}
             />
           ))}
         </div>
-        <span className="text-sm font-medium text-blue-900">
+        <span className="font-medium">
           {approvalCount}/{approvalThreshold} approvals
         </span>
+        {showLabel && (
+          <>
+            <span className="opacity-50">·</span>
+            <span className="text-xs opacity-80">AI-suggested improvement</span>
+          </>
+        )}
       </div>
-      {showLabel && (
-        <span className="text-xs text-blue-700">AI-suggested improvement</span>
-      )}
-    </div>
+    </InfoBox>
   )
 }

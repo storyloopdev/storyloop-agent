@@ -97,8 +97,12 @@ function computeSimpleHash(content: string): string {
 
 /**
  * Gets the next pending candidate for review (workspace-scoped)
- * Only returns candidates for currently enabled review fields
- * Applies exclusion rules to filter out low-quality candidates
+ *
+ * Uses a fair distribution algorithm:
+ * 1. Lottery Scheduling: Weighted random selection (suggestions + votes = more tickets)
+ * 2. Power of Two Choices: From K samples, pick least-viewed to distribute load
+ * 3. Post-enrichment Exclusions: Check exclusions AFTER fetching from ADO
+ * 4. Permanent Exclusion: Mark excluded candidates as EXCLUDED status
  *
  * Returns a discriminated union to allow the review page to distinguish between:
  * - success: A candidate is ready for review
@@ -117,69 +121,74 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 
     const enabledFieldIds = getConfiguredFieldIds(reviewFields)
 
-    // Get active exclusions
+    // Get active exclusions (loaded once, evaluated per candidate)
     const allExclusions = await getExclusionsConfig(workspaceId)
     const activeExclusions = getActiveExclusions(allExclusions)
 
-    // If no exclusions, use the simple path
-    if (activeExclusions.length === 0) {
-      const candidate = await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
-      if (!candidate) {
-        return { status: 'empty', reason: 'no_pending_candidates' }
-      }
-      const mappedCandidate = mapCandidateToReview(candidate)
-      // Enrich with live data from Azure DevOps
-      const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
-      if (!enrichResult.success) {
-        console.error('Failed to enrich candidate:', enrichResult.error)
-      }
-      return { status: 'success', candidate: enrichResult.candidate }
-    }
-
-    // With exclusions, we need to fetch candidates and evaluate them
-    // Keep track of excluded candidate IDs to skip them in subsequent fetches
-    const excludedIds: string[] = []
     let attempts = 0
+    let hadCandidates = false
 
     while (attempts < MAX_EXCLUSION_ATTEMPTS) {
       attempts++
 
-      // Fetch next candidate, excluding ones we've already evaluated
-      const candidate = excludedIds.length === 0
-        ? await getNextPendingCandidateWithFieldFilter(workspaceId, enabledFieldIds)
-        : await getNextPendingCandidateWithFieldFilterExcluding(workspaceId, enabledFieldIds, excludedIds)
+      // Step 1: Lottery Scheduling - Get K weighted random candidates
+      const candidates = await getWeightedRandomCandidates(workspaceId, enabledFieldIds, QUEUE_SAMPLE_SIZE)
 
-      if (!candidate) {
+      if (candidates.length === 0) {
         // No more candidates available
-        if (attempts === 1) {
-          // First attempt - no candidates at all
+        if (!hadCandidates) {
           return { status: 'empty', reason: 'no_pending_candidates' }
         }
         // We had candidates but all were excluded
         return { status: 'empty', reason: 'all_candidates_excluded' }
       }
 
-      // Get the dynamic field ID and content (query returns extended type)
-      const extendedCandidate = candidate as CandidateWithDynamicFields
-      const dynamicFieldId = extendedCandidate.dynamic_field_id ?? ''
-      const fieldContent = extendedCandidate.field_content ?? ''
+      hadCandidates = true
 
-      // Evaluate exclusions for this candidate
-      const { excluded } = shouldExcludeCandidate(activeExclusions, dynamicFieldId, fieldContent)
-
-      if (!excluded) {
-        // Candidate passes all exclusion checks
-        const mappedCandidate = mapCandidateToReview(candidate)
-        // Enrich with live data from Azure DevOps
-        const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
-        if (!enrichResult.success) {
-          console.error('Failed to enrich candidate:', enrichResult.error)
-        }
-        return { status: 'success', candidate: enrichResult.candidate }
+      // Step 2: Power of Two Choices - Select candidate with lowest view count
+      const selectedCandidate = selectLeastViewedCandidate(candidates)
+      if (!selectedCandidate) {
+        continue // Shouldn't happen, but handle gracefully
       }
 
-      // Candidate was excluded, add to skip list and continue
-      excludedIds.push(candidate.id)
+      // Step 3: Map and enrich with live data from Azure DevOps
+      const mappedCandidate = mapCandidateToReview(selectedCandidate as CandidateWithDynamicFields)
+      const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
+
+      if (!enrichResult.success) {
+        console.error('Failed to enrich candidate:', enrichResult.error)
+        // Continue with unenriched candidate - let the UI handle display
+      }
+
+      const enrichedCandidate = enrichResult.candidate
+
+      // Step 4: Check exclusions AFTER enrichment (uses actual ADO content)
+      if (activeExclusions.length > 0) {
+        const { excluded, matchedExclusions } = shouldExcludeCandidate(
+          activeExclusions,
+          enrichedCandidate.dynamicFieldId,
+          enrichedCandidate.activeFieldValue
+        )
+
+        if (excluded) {
+          // Mark candidate as EXCLUDED so it won't appear again
+          const exclusionReason = matchedExclusions
+            .map(e => e.reason)
+            .filter(Boolean)
+            .join(', ')
+
+          await markCandidateAsExcluded(selectedCandidate.id, workspaceId, exclusionReason)
+
+          // Continue to find next non-excluded candidate
+          continue
+        }
+      }
+
+      // Step 5: Increment view count for distribution tracking
+      await incrementViewCount(selectedCandidate.id, workspaceId)
+
+      // Success - return the enriched candidate
+      return { status: 'success', candidate: enrichedCandidate }
     }
 
     // Exhausted max attempts - all evaluated candidates were excluded
