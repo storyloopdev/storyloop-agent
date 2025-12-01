@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/react'
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { WorkerTypeBadge } from '@/components/worker-type-badge'
 
 const meta: Meta<typeof WorkerTypeBadge> = {
