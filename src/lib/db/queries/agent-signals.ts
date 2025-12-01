@@ -1,4 +1,3 @@
-// @ts-nocheck - Agent tables not yet in database.types.ts
 // Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
 import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
@@ -90,7 +89,7 @@ export async function recordAgentSignals(
   }))
 
   const { error } = await supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .insert(signalRecords)
 
   if (error) {
@@ -131,7 +130,7 @@ export async function getAgentSignals(
   const supabase = await createSupabaseAdminClient()
 
   let query = supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .select('*', { count: 'exact' })
     .eq('workspace_id', workspaceId)
     .order('received_at', { ascending: false })
@@ -184,7 +183,7 @@ export async function getLatestHeartbeat(workspaceId: string): Promise<AgentSign
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .select('*')
     .eq('workspace_id', workspaceId)
     .eq('signal_type', 'heartbeat')
@@ -283,7 +282,7 @@ export async function searchAgentLogs(
   const supabase = await createSupabaseAdminClient()
 
   let query = supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .select('*', { count: 'exact' })
     .eq('workspace_id', workspaceId)
     .order('received_at', { ascending: false })
@@ -365,7 +364,7 @@ async function getSignalTypeFacets(
   // (acceptable for paginated results, could optimize with SQL later)
 
   let query = supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .select('signal_type')
     .eq('workspace_id', workspaceId)
 
@@ -464,7 +463,7 @@ export async function cleanupOldSignals(retentionDays: number = 30): Promise<num
   const cutoffDate = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString()
 
   const { data, error } = await supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .delete()
     .lt('received_at', cutoffDate)
     .select('id')
@@ -497,7 +496,7 @@ export async function getActivityLineData(
   const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
 
   const { data, error } = await supabase
-    .from('agent_signals' as any)
+    .from('agent_signals')
     .select('signal_type, received_at')
     .eq('workspace_id', workspaceId)
     .gte('received_at', since)

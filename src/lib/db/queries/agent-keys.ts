@@ -1,9 +1,7 @@
-// @ts-nocheck - Agent tables not yet in database.types.ts
 // Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
 import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentKey,
-  AgentConfig,
   RegisterAgentRequest,
   RegisterAgentResponse,
 } from '@/lib/db/types/agent.types'
@@ -48,7 +46,7 @@ export async function registerAgent(
 
   // Create new agent key
   const { data: agentKey, error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .insert({
       workspace_id: request.workspace_id,
       key_hash: keyHash,
@@ -68,14 +66,14 @@ export async function registerAgent(
   // Create default config for the workspace if it doesn't exist
   // Check if config already exists
   const { data: existingConfig } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .select('id')
     .eq('workspace_id', request.workspace_id)
     .single()
 
   if (!existingConfig) {
     await supabase
-      .from('agent_configs' as any)
+      .from('agent_configs')
       .insert({
         workspace_id: request.workspace_id,
         updated_by: userId,
@@ -111,7 +109,7 @@ export async function authenticateAgent(apiKey: string): Promise<{
 
   // Single indexed query - no loops, no bcrypt comparisons
   const { data: agentKey, error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .select(`
       id,
       workspace_id,
@@ -136,7 +134,7 @@ export async function authenticateAgent(apiKey: string): Promise<{
 
   // Get config version
   const { data: config } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .select('config_version')
     .eq('workspace_id', agentKey.workspace_id)
     .single()
@@ -157,7 +155,7 @@ export async function getAgentKeys(workspaceId: string): Promise<AgentKey[]> {
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .select('*')
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
@@ -179,7 +177,7 @@ export async function disableAgentKey(
   const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .update({ enabled: false })
     .eq('id', agentId)
     .eq('workspace_id', workspaceId)
@@ -200,7 +198,7 @@ export async function enableAgentKey(
 
   // Enable the specified key
   const { error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .update({ enabled: true })
     .eq('id', agentId)
     .eq('workspace_id', workspaceId)
@@ -221,7 +219,7 @@ export async function revokeAgentKey(
   const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .update({
       enabled: false,
       revoked_at: new Date().toISOString(),
@@ -243,7 +241,7 @@ export async function getActiveAgent(workspaceId: string): Promise<AgentKey | nu
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_keys' as any)
+    .from('agent_keys')
     .select('*')
     .eq('workspace_id', workspaceId)
     .eq('enabled', true)

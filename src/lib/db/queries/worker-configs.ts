@@ -1,4 +1,4 @@
-// @ts-nocheck - worker_configs table not yet in database.types.ts (will be added after migration)
+// Note: worker_configs table is not in generated types; agent_configs IS in types
 import { createServerSupabaseClient } from '@/lib/db/supabase'
 import type { AgentTaskType } from '@/lib/db/types/agent.types'
 
@@ -19,10 +19,8 @@ export interface WorkerConfig {
 }
 
 export interface GlobalConfig {
-  task_poll_interval_ms: number
+  poll_interval_ms: number
   heartbeat_interval_ms: number
-  log_level: 'debug' | 'info' | 'warn' | 'error'
-  log_retention_days: number
 }
 
 /**
@@ -35,10 +33,12 @@ export async function getWorkerConfig(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
     .from('worker_configs' as any)
     .select('*')
     .eq('workspace_id', workspaceId)
     .eq('worker_type', workerType)
+    .returns<WorkerConfig>()
     .single()
 
   if (error) {
@@ -58,10 +58,12 @@ export async function getAllWorkerConfigs(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
     .from('worker_configs' as any)
     .select('*')
     .eq('workspace_id', workspaceId)
     .order('worker_type', { ascending: true })
+    .returns<WorkerConfig[]>()
 
   if (error) {
     throw new Error(`Failed to get worker configs: ${error.message}`)
@@ -82,6 +84,7 @@ export async function updateWorkerConfig(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
     .from('worker_configs' as any)
     .update({
       ...updates,
@@ -91,13 +94,14 @@ export async function updateWorkerConfig(
     .eq('workspace_id', workspaceId)
     .eq('worker_type', workerType)
     .select()
+    .returns<WorkerConfig[]>()
     .single()
 
   if (error) {
     throw new Error(`Failed to update worker config: ${error.message}`)
   }
 
-  return data
+  return data as WorkerConfig
 }
 
 /**
@@ -112,6 +116,7 @@ export async function upsertWorkerConfig(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
     .from('worker_configs' as any)
     .upsert(
       {
@@ -127,13 +132,14 @@ export async function upsertWorkerConfig(
       }
     )
     .select()
+    .returns<WorkerConfig[]>()
     .single()
 
   if (error) {
     throw new Error(`Failed to upsert worker config: ${error.message}`)
   }
 
-  return data
+  return data as WorkerConfig
 }
 
 /**
@@ -145,16 +151,18 @@ export async function getEnabledWorkerTypes(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
     .from('worker_configs' as any)
     .select('worker_type')
     .eq('workspace_id', workspaceId)
     .eq('enabled', true)
+    .returns<{ worker_type: AgentTaskType }[]>()
 
   if (error) {
     throw new Error(`Failed to get enabled worker types: ${error.message}`)
   }
 
-  return (data || []).map((row: any) => row.worker_type as AgentTaskType)
+  return (data || []).map(row => row.worker_type)
 }
 
 /**
@@ -178,8 +186,8 @@ export async function getGlobalConfig(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    .from('agent_configs' as any)
-    .select('task_poll_interval_ms, heartbeat_interval_ms, log_level, log_retention_days')
+    .from('agent_configs')
+    .select('poll_interval_ms, heartbeat_interval_ms')
     .eq('workspace_id', workspaceId)
     .single()
 
@@ -187,20 +195,16 @@ export async function getGlobalConfig(
     if (error.code === 'PGRST116') {
       // Return defaults if no config exists
       return {
-        task_poll_interval_ms: 300000,  // 5 minutes
+        poll_interval_ms: 300000,  // 5 minutes
         heartbeat_interval_ms: 60000,    // 60 seconds
-        log_level: 'info',
-        log_retention_days: 7,
       }
     }
     throw new Error(`Failed to get global config: ${error.message}`)
   }
 
   return {
-    task_poll_interval_ms: data.task_poll_interval_ms || 300000,
-    heartbeat_interval_ms: data.heartbeat_interval_ms || 60000,
-    log_level: data.log_level || 'info',
-    log_retention_days: data.log_retention_days || 7,
+    poll_interval_ms: data.poll_interval_ms ?? 300000,
+    heartbeat_interval_ms: data.heartbeat_interval_ms ?? 60000,
   }
 }
 
@@ -215,7 +219,7 @@ export async function updateGlobalConfig(
   const supabase = await createServerSupabaseClient()
 
   const { error } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .upsert(
       {
         workspace_id: workspaceId,

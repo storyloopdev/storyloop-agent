@@ -1,13 +1,8 @@
-// @ts-nocheck
-// TypeScript checking disabled: Agent tables (agent_configs, agent_tasks, etc.) are not in
-// Supabase-generated database.types.ts. Types are defined in @/lib/db/types/agent.types.ts
-// and enforced at runtime. To fix: run `npx supabase gen types typescript` after adding tables.
 // Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
 import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentTask,
   AgentTaskType,
-  AgentTaskStatus,
   FetcherPayload,
   SuggestionPayload,
   ApplyPayload,
@@ -30,7 +25,7 @@ export async function createAgentTask(
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .insert({
       workspace_id: workspaceId,
       task_type: taskType,
@@ -66,7 +61,7 @@ export async function getPendingTasks(
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('*')
     .eq('workspace_id', workspaceId)
     .eq('status', 'PENDING')
@@ -93,7 +88,7 @@ export async function claimTask(
 
   // Atomic claim using UPDATE with WHERE status = 'PENDING'
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .update({
       status: 'CLAIMED',
       claimed_at: new Date().toISOString(),
@@ -126,7 +121,7 @@ export async function startTask(
   const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .update({
       status: 'RUNNING',
       started_at: new Date().toISOString(),
@@ -151,7 +146,7 @@ export async function completeTask(
   const supabase = await createSupabaseAdminClient()
 
   const { error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .update({
       status: 'COMPLETED',
       completed_at: new Date().toISOString(),
@@ -180,7 +175,7 @@ export async function failTask(
 
   // Get current task to check attempts
   const { data: task } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('attempts, max_attempts')
     .eq('id', taskId)
     .single()
@@ -193,7 +188,7 @@ export async function failTask(
   const shouldRetry = retryable && newAttempts < task.max_attempts
 
   const { error: updateError } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .update({
       status: shouldRetry ? 'PENDING' : 'FAILED',
       attempts: newAttempts,
@@ -220,7 +215,7 @@ export async function getTaskByUniqueKey(uniqueKey: string): Promise<AgentTask |
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('*')
     .eq('unique_key', uniqueKey)
     .single()
@@ -255,7 +250,7 @@ export async function getTaskStatistics(workspaceId: string): Promise<{
   if (error) {
     // Fallback to manual calculation
     const { data: tasks } = await supabase
-      .from('agent_tasks' as any)
+      .from('agent_tasks')
       .select('status')
       .eq('workspace_id', workspaceId)
 
@@ -303,7 +298,7 @@ export async function releaseStaleTask(timeoutMs: number = 5 * 60 * 1000): Promi
   const cutoffTime = new Date(Date.now() - timeoutMs).toISOString()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .update({
       status: 'PENDING',
       claimed_at: null,
@@ -334,7 +329,7 @@ export async function getRecentTasks(
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('*')
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
@@ -358,7 +353,7 @@ export async function retryFailedTasks(
   const supabase = await createSupabaseAdminClient()
 
   let query = supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .update({
       status: 'PENDING',
       attempts: 0,
@@ -397,7 +392,7 @@ export async function cancelPendingTasks(
   const supabase = await createSupabaseAdminClient()
 
   let query = supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .delete()
     .eq('workspace_id', workspaceId)
     .eq('status', 'PENDING')
@@ -457,7 +452,7 @@ export async function getRecentTasksByType(
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('*')
     .eq('task_type', taskType)
     .order('created_at', { ascending: false })
@@ -480,7 +475,7 @@ export async function getFailedTasksByType(
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('*')
     .eq('task_type', taskType)
     .eq('status', 'FAILED')
@@ -494,46 +489,51 @@ export async function getFailedTasksByType(
   return data || []
 }
 
-/**
- * Get task queue metrics by type (for UI display)
- */
-export async function getTaskQueueMetricsByType(): Promise<Record<AgentTaskType, {
+/** Status counts for a task type */
+type TaskStatusCounts = {
   PENDING: number
   CLAIMED: number
   RUNNING: number
   COMPLETED: number
   FAILED: number
-}>> {
+}
+
+/**
+ * Get task queue metrics by type (for UI display)
+ */
+export async function getTaskQueueMetricsByType(): Promise<Record<AgentTaskType, TaskStatusCounts>> {
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_tasks' as any)
+    .from('agent_tasks')
     .select('task_type, status')
 
   if (error) {
     throw new Error(`Failed to get task queue metrics: ${error.message}`)
   }
 
-  const metrics: Record<string, Record<string, number>> = {}
   const taskTypes: AgentTaskType[] = ['fetcher', 'suggestion', 'apply', 'logger', 'maintain']
+  const defaultCounts: TaskStatusCounts = {
+    PENDING: 0,
+    CLAIMED: 0,
+    RUNNING: 0,
+    COMPLETED: 0,
+    FAILED: 0,
+  }
 
   // Initialize all task types with zero counts
-  for (const type of taskTypes) {
-    metrics[type] = {
-      PENDING: 0,
-      CLAIMED: 0,
-      RUNNING: 0,
-      COMPLETED: 0,
-      FAILED: 0,
-    }
-  }
+  const metrics = Object.fromEntries(
+    taskTypes.map(type => [type, { ...defaultCounts }])
+  ) as Record<AgentTaskType, TaskStatusCounts>
 
   // Count tasks by type and status
   for (const task of data || []) {
-    if (metrics[task.task_type] && task.status in metrics[task.task_type]) {
-      metrics[task.task_type][task.status]++
+    const typeKey = task.task_type as AgentTaskType
+    const statusKey = task.status as keyof TaskStatusCounts
+    if (metrics[typeKey] && statusKey in metrics[typeKey]) {
+      metrics[typeKey][statusKey]++
     }
   }
 
-  return metrics as any
+  return metrics
 }
