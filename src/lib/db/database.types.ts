@@ -20,13 +20,14 @@ export type Database = {
           enabled_task_types: string[]
           heartbeat_interval_ms: number
           id: string
-          max_ado_syncs_per_hour: number
-          max_suggestion_requests_per_hour: number
           max_concurrent_tasks: number
+          max_fetcher_requests_per_hour: number
           max_openai_tokens_per_hour: number
+          max_suggestion_requests_per_hour: number
           poll_interval_ms: number
           updated_at: string
           updated_by: string | null
+          worker_settings: Json | null
           workspace_id: string
         }
         Insert: {
@@ -34,13 +35,14 @@ export type Database = {
           enabled_task_types?: string[]
           heartbeat_interval_ms?: number
           id?: string
-          max_ado_syncs_per_hour?: number
-          max_suggestion_requests_per_hour?: number
           max_concurrent_tasks?: number
+          max_fetcher_requests_per_hour?: number
           max_openai_tokens_per_hour?: number
+          max_suggestion_requests_per_hour?: number
           poll_interval_ms?: number
           updated_at?: string
           updated_by?: string | null
+          worker_settings?: Json | null
           workspace_id: string
         }
         Update: {
@@ -48,13 +50,14 @@ export type Database = {
           enabled_task_types?: string[]
           heartbeat_interval_ms?: number
           id?: string
-          max_ado_syncs_per_hour?: number
-          max_suggestion_requests_per_hour?: number
           max_concurrent_tasks?: number
+          max_fetcher_requests_per_hour?: number
           max_openai_tokens_per_hour?: number
+          max_suggestion_requests_per_hour?: number
           poll_interval_ms?: number
           updated_at?: string
           updated_by?: string | null
+          worker_settings?: Json | null
           workspace_id?: string
         }
         Relationships: [
@@ -123,6 +126,7 @@ export type Database = {
       agent_signals: {
         Row: {
           agent_key_id: string
+          category: string | null
           id: string
           message: string | null
           payload: Json | null
@@ -133,6 +137,7 @@ export type Database = {
         }
         Insert: {
           agent_key_id: string
+          category?: string | null
           id?: string
           message?: string | null
           payload?: Json | null
@@ -143,6 +148,7 @@ export type Database = {
         }
         Update: {
           agent_key_id?: string
+          category?: string | null
           id?: string
           message?: string | null
           payload?: Json | null
@@ -467,23 +473,26 @@ export type Database = {
           ado_work_item_id: string | null
           approval_count: number
           approval_reached: boolean
+          context: Json | null
+          created_at: string
+          description: string | null
+          dynamic_field_id: string | null
+          field: Database["public"]["Enums"]["field_type"]
+          field_content: string | null
+          field_label: string | null
+          id: string
+          kind: Database["public"]["Enums"]["candidate_kind"]
+          last_viewed_at: string | null
+          slug: string
+          source_candidate_id: string | null
+          status: Database["public"]["Enums"]["candidate_status"]
           suggestion_hash: string | null
           suggestion_report: Json | null
           suggestion_score: number | null
           suggestion_updated_at: string | null
-          context: Json | null
-          created_at: string
-          description: string | null
-          field: Database["public"]["Enums"]["field_type"]
-          id: string
-          kind: Database["public"]["Enums"]["candidate_kind"]
-          slug: string
-          source_candidate_id: string | null
-          status: Database["public"]["Enums"]["candidate_status"]
           title: string | null
           updated_at: string
           view_count: number
-          last_viewed_at: string | null
           workspace_id: string
         }
         Insert: {
@@ -493,23 +502,26 @@ export type Database = {
           ado_work_item_id?: string | null
           approval_count?: number
           approval_reached?: boolean
+          context?: Json | null
+          created_at?: string
+          description?: string | null
+          dynamic_field_id?: string | null
+          field: Database["public"]["Enums"]["field_type"]
+          field_content?: string | null
+          field_label?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["candidate_kind"]
+          last_viewed_at?: string | null
+          slug: string
+          source_candidate_id?: string | null
+          status?: Database["public"]["Enums"]["candidate_status"]
           suggestion_hash?: string | null
           suggestion_report?: Json | null
           suggestion_score?: number | null
           suggestion_updated_at?: string | null
-          context?: Json | null
-          created_at?: string
-          description?: string | null
-          field: Database["public"]["Enums"]["field_type"]
-          id?: string
-          kind?: Database["public"]["Enums"]["candidate_kind"]
-          slug: string
-          source_candidate_id?: string | null
-          status?: Database["public"]["Enums"]["candidate_status"]
           title?: string | null
           updated_at?: string
           view_count?: number
-          last_viewed_at?: string | null
           workspace_id: string
         }
         Update: {
@@ -519,23 +531,26 @@ export type Database = {
           ado_work_item_id?: string | null
           approval_count?: number
           approval_reached?: boolean
+          context?: Json | null
+          created_at?: string
+          description?: string | null
+          dynamic_field_id?: string | null
+          field?: Database["public"]["Enums"]["field_type"]
+          field_content?: string | null
+          field_label?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["candidate_kind"]
+          last_viewed_at?: string | null
+          slug?: string
+          source_candidate_id?: string | null
+          status?: Database["public"]["Enums"]["candidate_status"]
           suggestion_hash?: string | null
           suggestion_report?: Json | null
           suggestion_score?: number | null
           suggestion_updated_at?: string | null
-          context?: Json | null
-          created_at?: string
-          description?: string | null
-          field?: Database["public"]["Enums"]["field_type"]
-          id?: string
-          kind?: Database["public"]["Enums"]["candidate_kind"]
-          slug?: string
-          source_candidate_id?: string | null
-          status?: Database["public"]["Enums"]["candidate_status"]
           title?: string | null
           updated_at?: string
           view_count?: number
-          last_viewed_at?: string | null
           workspace_id?: string
         }
         Relationships: [
@@ -606,32 +621,32 @@ export type Database = {
       review_actions: {
         Row: {
           candidate_id: string
-          suggestion_report: Json | null
-          suggestion_score: number | null
           id: string
           recorded_at: string
           resolution: Database["public"]["Enums"]["vote_resolution"]
           reviewer_id: string | null
+          suggestion_report: Json | null
+          suggestion_score: number | null
           workspace_id: string
         }
         Insert: {
           candidate_id: string
-          suggestion_report?: Json | null
-          suggestion_score?: number | null
           id?: string
           recorded_at?: string
           resolution: Database["public"]["Enums"]["vote_resolution"]
           reviewer_id?: string | null
+          suggestion_report?: Json | null
+          suggestion_score?: number | null
           workspace_id: string
         }
         Update: {
           candidate_id?: string
-          suggestion_report?: Json | null
-          suggestion_score?: number | null
           id?: string
           recorded_at?: string
           resolution?: Database["public"]["Enums"]["vote_resolution"]
           reviewer_id?: string | null
+          suggestion_report?: Json | null
+          suggestion_score?: number | null
           workspace_id?: string
         }
         Relationships: [
@@ -651,11 +666,59 @@ export type Database = {
           },
         ]
       }
+      service_health: {
+        Row: {
+          circuit_opened_at: string | null
+          consecutive_failures: number
+          last_failure_at: string | null
+          last_failure_code: string | null
+          last_failure_error: string | null
+          last_success_at: string | null
+          service_type: Database["public"]["Enums"]["service_type"]
+          state: Database["public"]["Enums"]["health_state"]
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          circuit_opened_at?: string | null
+          consecutive_failures?: number
+          last_failure_at?: string | null
+          last_failure_code?: string | null
+          last_failure_error?: string | null
+          last_success_at?: string | null
+          service_type: Database["public"]["Enums"]["service_type"]
+          state?: Database["public"]["Enums"]["health_state"]
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          circuit_opened_at?: string | null
+          consecutive_failures?: number
+          last_failure_at?: string | null
+          last_failure_code?: string | null
+          last_failure_error?: string | null
+          last_success_at?: string | null
+          service_type?: Database["public"]["Enums"]["service_type"]
+          state?: Database["public"]["Enums"]["health_state"]
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_health_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sync_runs: {
         Row: {
           details: Json | null
           duration_ms: number | null
           error: string | null
+          excluded: number | null
           fetched: number
           finished_at: string | null
           id: string
@@ -671,6 +734,7 @@ export type Database = {
           details?: Json | null
           duration_ms?: number | null
           error?: string | null
+          excluded?: number | null
           fetched?: number
           finished_at?: string | null
           id?: string
@@ -686,6 +750,7 @@ export type Database = {
           details?: Json | null
           duration_ms?: number | null
           error?: string | null
+          excluded?: number | null
           fetched?: number
           finished_at?: string | null
           id?: string
@@ -851,24 +916,22 @@ export type Database = {
       }
       workspaces: {
         Row: {
+          ado_exclusions: Json | null
           ado_last_sync_at: string | null
           ado_last_sync_item_count: number | null
-          ado_metadata_fields: string[] | null
+          ado_metadata_fields: Json | null
           ado_organization: string | null
           ado_pat_token_encrypted: string | null
           ado_project: string | null
+          ado_review_fields: Json | null
+          ado_scope_rules: Json | null
           ado_team: string | null
+          ado_work_item_type_rules: Json | null
           agent_installed_at: string | null
           agent_last_heartbeat_at: string | null
           agent_status: string | null
           agent_version: string | null
           approval_threshold: number
-          suggestion_api_key_encrypted: string | null
-          suggestion_deployment: string | null
-          suggestion_endpoint: string | null
-          suggestion_rules: string[] | null
-          suggestion_updated_at: string | null
-          suggestion_vote_points: number
           created_at: string
           created_by: string | null
           current_onboarding_step: string | null
@@ -876,28 +939,30 @@ export type Database = {
           id: string
           name: string
           slug: string
+          suggestion_api_key_encrypted: string | null
+          suggestion_deployment: string | null
+          suggestion_endpoint: string | null
           suggestion_points: number
+          suggestion_vote_points: number
           updated_at: string
         }
         Insert: {
+          ado_exclusions?: Json | null
           ado_last_sync_at?: string | null
           ado_last_sync_item_count?: number | null
-          ado_metadata_fields?: string[] | null
+          ado_metadata_fields?: Json | null
           ado_organization?: string | null
           ado_pat_token_encrypted?: string | null
           ado_project?: string | null
+          ado_review_fields?: Json | null
+          ado_scope_rules?: Json | null
           ado_team?: string | null
+          ado_work_item_type_rules?: Json | null
           agent_installed_at?: string | null
           agent_last_heartbeat_at?: string | null
           agent_status?: string | null
           agent_version?: string | null
           approval_threshold?: number
-          suggestion_api_key_encrypted?: string | null
-          suggestion_deployment?: string | null
-          suggestion_endpoint?: string | null
-          suggestion_rules?: string[] | null
-          suggestion_updated_at?: string | null
-          suggestion_vote_points?: number
           created_at?: string
           created_by?: string | null
           current_onboarding_step?: string | null
@@ -905,28 +970,30 @@ export type Database = {
           id?: string
           name: string
           slug: string
+          suggestion_api_key_encrypted?: string | null
+          suggestion_deployment?: string | null
+          suggestion_endpoint?: string | null
           suggestion_points?: number
+          suggestion_vote_points?: number
           updated_at?: string
         }
         Update: {
+          ado_exclusions?: Json | null
           ado_last_sync_at?: string | null
           ado_last_sync_item_count?: number | null
-          ado_metadata_fields?: string[] | null
+          ado_metadata_fields?: Json | null
           ado_organization?: string | null
           ado_pat_token_encrypted?: string | null
           ado_project?: string | null
+          ado_review_fields?: Json | null
+          ado_scope_rules?: Json | null
           ado_team?: string | null
+          ado_work_item_type_rules?: Json | null
           agent_installed_at?: string | null
           agent_last_heartbeat_at?: string | null
           agent_status?: string | null
           agent_version?: string | null
           approval_threshold?: number
-          suggestion_api_key_encrypted?: string | null
-          suggestion_deployment?: string | null
-          suggestion_endpoint?: string | null
-          suggestion_rules?: string[] | null
-          suggestion_updated_at?: string | null
-          suggestion_vote_points?: number
           created_at?: string
           created_by?: string | null
           current_onboarding_step?: string | null
@@ -934,7 +1001,11 @@ export type Database = {
           id?: string
           name?: string
           slug?: string
+          suggestion_api_key_encrypted?: string | null
+          suggestion_deployment?: string | null
+          suggestion_endpoint?: string | null
           suggestion_points?: number
+          suggestion_vote_points?: number
           updated_at?: string
         }
         Relationships: []
@@ -959,8 +1030,8 @@ export type Database = {
       get_valid_invitation: {
         Args: { token_param: string }
         Returns: {
-          accepted_at: string
-          accepted_by: string
+          accepted_at: string | null
+          accepted_by: string | null
           created_at: string
           email: string
           expires_at: string
@@ -973,27 +1044,86 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }[]
+        SetofOptions: {
+          from: "*"
+          to: "workspace_invitations"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_weighted_random_candidates: {
+        Args: {
+          p_base_tickets?: number
+          p_field_ids: string[]
+          p_limit?: number
+          p_suggestion_bonus?: number
+          p_votes_multiplier?: number
+          p_workspace_id: string
+        }
+        Returns: {
+          acceptance_criteria: string | null
+          ado_changed_date: string | null
+          ado_created_date: string | null
+          ado_work_item_id: string | null
+          approval_count: number
+          approval_reached: boolean
+          context: Json | null
+          created_at: string
+          description: string | null
+          dynamic_field_id: string | null
+          field: Database["public"]["Enums"]["field_type"]
+          field_content: string | null
+          field_label: string | null
+          id: string
+          kind: Database["public"]["Enums"]["candidate_kind"]
+          last_viewed_at: string | null
+          slug: string
+          source_candidate_id: string | null
+          status: Database["public"]["Enums"]["candidate_status"]
+          suggestion_hash: string | null
+          suggestion_report: Json | null
+          suggestion_score: number | null
+          suggestion_updated_at: string | null
+          title: string | null
+          updated_at: string
+          view_count: number
+          workspace_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "candidates"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      increment_candidate_view_count: {
+        Args: { p_candidate_id: string; p_workspace_id: string }
+        Returns: undefined
       }
       is_admin: { Args: never; Returns: boolean }
       is_workspace_admin: { Args: { ws_id: string }; Returns: boolean }
       is_workspace_owner: { Args: { ws_id: string }; Returns: boolean }
+      validate_exclusions: { Args: { exclusions: Json }; Returns: boolean }
+      validate_metadata_fields: { Args: { fields: Json }; Returns: boolean }
+      validate_review_fields: { Args: { fields: Json }; Returns: boolean }
+      validate_scope_rules: { Args: { rules: Json }; Returns: boolean }
+      validate_work_item_type_rules: { Args: { rules: Json }; Returns: boolean }
     }
     Enums: {
       agent_status: "IDLE" | "PROCESSING" | "OFFLINE"
       agent_type: "SUGGESTION" | "FETCHER" | "APPLY"
       background_job_status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED"
-      background_job_type:
-        | "SUGGESTION"
-        | "FETCHER"
-        | "APPLY"
+      background_job_type: "SUGGESTION" | "FETCHER" | "APPLY"
       candidate_kind: "ADO_WORK_ITEM" | "AI_SUGGESTION" | "APPROVED_SUGGESTION"
       candidate_status: "PENDING" | "ACCEPTED" | "NEEDS_REVISION" | "EXCLUDED"
       field_type: "TITLE" | "DESCRIPTION" | "ACCEPTANCE_CRITERIA"
+      health_state: "healthy" | "degraded" | "unavailable"
       invitation_status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"
       point_event_type:
         | "SUGGESTION_VOTE"
         | "SUGGESTION_APPROVED"
         | "FIRST_APPROVAL"
+      service_type: "azure_devops" | "azure_openai"
       sync_status: "RUNNING" | "SUCCESS" | "FAILED"
       user_role: "ADMIN" | "USER"
       vote_resolution: "YES" | "NO"
@@ -1128,20 +1258,18 @@ export const Constants = {
       agent_status: ["IDLE", "PROCESSING", "OFFLINE"],
       agent_type: ["SUGGESTION", "FETCHER", "APPLY"],
       background_job_status: ["PENDING", "RUNNING", "COMPLETED", "FAILED"],
-      background_job_type: [
-        "SUGGESTION",
-        "FETCHER",
-        "APPLY",
-      ],
+      background_job_type: ["SUGGESTION", "FETCHER", "APPLY"],
       candidate_kind: ["ADO_WORK_ITEM", "AI_SUGGESTION", "APPROVED_SUGGESTION"],
-      candidate_status: ["PENDING", "ACCEPTED", "NEEDS_REVISION"],
+      candidate_status: ["PENDING", "ACCEPTED", "NEEDS_REVISION", "EXCLUDED"],
       field_type: ["TITLE", "DESCRIPTION", "ACCEPTANCE_CRITERIA"],
+      health_state: ["healthy", "degraded", "unavailable"],
       invitation_status: ["PENDING", "ACCEPTED", "EXPIRED", "CANCELLED"],
       point_event_type: [
         "SUGGESTION_VOTE",
         "SUGGESTION_APPROVED",
         "FIRST_APPROVAL",
       ],
+      service_type: ["azure_devops", "azure_openai"],
       sync_status: ["RUNNING", "SUCCESS", "FAILED"],
       user_role: ["ADMIN", "USER"],
       vote_resolution: ["YES", "NO"],

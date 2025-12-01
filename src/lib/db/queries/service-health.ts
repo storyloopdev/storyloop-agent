@@ -1,25 +1,12 @@
-// Note: service_health table is not in Supabase-generated database.types.ts
-// Types are defined locally. Use `.returns<T>()` for proper typing.
-
 import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/db/supabase'
-import type { ServiceType, HealthState } from '@shared/resilience'
+import type { Tables } from '@/lib/db/database.types'
+import type { HealthState } from '@shared/resilience'
 import { CIRCUIT_DEFAULTS } from '@shared/resilience'
 
 /**
  * Service health record from database
  */
-export interface ServiceHealthRow {
-  workspace_id: string
-  service_type: ServiceType
-  state: HealthState
-  consecutive_failures: number
-  last_failure_at: string | null
-  last_failure_code: string | null
-  last_failure_error: string | null
-  last_success_at: string | null
-  circuit_opened_at: string | null
-  updated_at: string
-}
+export type ServiceHealthRow = Tables<'service_health'>
 
 /**
  * Get service health for a specific service
@@ -31,12 +18,10 @@ export async function getServiceHealth(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .select('*')
     .eq('workspace_id', workspaceId)
     .eq('service_type', serviceType)
-    .returns<ServiceHealthRow>()
     .single()
 
   if (error) {
@@ -59,11 +44,9 @@ export async function getAllServiceHealth(
   const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .select('*')
     .eq('workspace_id', workspaceId)
-    .returns<ServiceHealthRow[]>()
 
   if (error) {
     throw new Error(`Failed to get all service health: ${error.message}`)
@@ -111,8 +94,7 @@ export async function recordServiceSuccess(
   }
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .upsert(
       {
         workspace_id: workspaceId,
@@ -129,7 +111,6 @@ export async function recordServiceSuccess(
       }
     )
     .select()
-    .returns<ServiceHealthRow[]>()
     .single()
 
   if (error) {
@@ -185,8 +166,7 @@ export async function recordServiceFailure(
   // If already unavailable, stay unavailable
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .upsert(
       {
         workspace_id: workspaceId,
@@ -205,7 +185,6 @@ export async function recordServiceFailure(
       }
     )
     .select()
-    .returns<ServiceHealthRow[]>()
     .single()
 
   if (error) {
@@ -237,8 +216,7 @@ export async function recordPermanentError(
   const current = await getServiceHealth(workspaceId, serviceType)
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .upsert(
       {
         workspace_id: workspaceId,
@@ -259,7 +237,6 @@ export async function recordPermanentError(
       }
     )
     .select()
-    .returns<ServiceHealthRow[]>()
     .single()
 
   if (error) {
@@ -286,8 +263,7 @@ export async function transitionToHalfOpen(
   const now = new Date().toISOString()
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .update({
       state: 'degraded',
       updated_at: now,
@@ -296,7 +272,6 @@ export async function transitionToHalfOpen(
     .eq('service_type', serviceType)
     .eq('state', 'unavailable') // Only transition if currently unavailable (optimistic lock)
     .select()
-    .returns<ServiceHealthRow[]>()
     .single()
 
   if (error) {
@@ -321,8 +296,7 @@ export async function resetServiceHealth(
   const now = new Date().toISOString()
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .upsert(
       {
         workspace_id: workspaceId,
@@ -338,7 +312,6 @@ export async function resetServiceHealth(
       }
     )
     .select()
-    .returns<ServiceHealthRow[]>()
     .single()
 
   if (error) {
@@ -358,8 +331,7 @@ export async function deleteServiceHealth(
   const supabase = await createServerSupabaseClient()
 
   const { error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .delete()
     .eq('workspace_id', workspaceId)
     .eq('service_type', serviceType)
@@ -441,12 +413,10 @@ export async function getUnhealthyServices(): Promise<ServiceHealthRow[]> {
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table not in generated types
-    .from('service_health' as any)
+    .from('service_health')
     .select('*')
     .neq('state', 'healthy')
     .order('updated_at', { ascending: false })
-    .returns<ServiceHealthRow[]>()
 
   if (error) {
     throw new Error(`Failed to get unhealthy services: ${error.message}`)
