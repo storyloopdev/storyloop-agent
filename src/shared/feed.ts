@@ -162,7 +162,14 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 
       const enrichedCandidate = enrichResult.candidate
 
-      // Step 4: Check exclusions AFTER enrichment (uses actual ADO content)
+      // Step 4a: Implicit exclusion for empty content (safety net)
+      const hasContent = enrichedCandidate.activeFieldValue?.trim()
+      if (!hasContent) {
+        await markCandidateAsExcluded(selectedCandidate.id, workspaceId, 'Field content is empty')
+        continue
+      }
+
+      // Step 4b: Check user-configured exclusions AFTER enrichment
       if (activeExclusions.length > 0) {
         const { excluded, matchedExclusions } = shouldExcludeCandidate(
           activeExclusions,
