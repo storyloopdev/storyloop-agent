@@ -1,7 +1,6 @@
-// Agent tables (agent_configs, agent_tasks, etc.) are not in Supabase-generated database.types.ts
-// We use `as any` for table names but properly type all return data via AgentConfig type.
-// To fix permanently: run `npx supabase gen types typescript` after adding tables to migrations.
 // Note: All agent queries use admin client since agent tables don't have user-facing RLS policies
+// Custom AgentConfig type is used instead of generated types because it includes
+// additional computed fields and stricter typing for worker_settings.
 import { createSupabaseAdminClient } from '@/lib/db/supabase'
 import type {
   AgentConfig,
@@ -42,7 +41,7 @@ export async function getAgentConfig(workspaceId: string): Promise<AgentConfig |
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .select('*')
     .eq('workspace_id', workspaceId)
     .single()
@@ -55,7 +54,7 @@ export async function getAgentConfig(workspaceId: string): Promise<AgentConfig |
     throw new Error(`Failed to get agent config: ${error.message}`)
   }
 
-  // Cast through unknown since agent_configs table isn't in Supabase generated types
+  // Cast to custom AgentConfig type (has stricter typing than generated Json type)
   return data as unknown as AgentConfig
 }
 
@@ -73,7 +72,7 @@ export async function upsertAgentConfig(
   const newVersion = `v${Date.now()}`
 
   const { data, error } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .upsert(
       {
         workspace_id: workspaceId,
@@ -94,7 +93,7 @@ export async function upsertAgentConfig(
     throw new Error(`Failed to upsert agent config: ${error.message}`)
   }
 
-  // Cast through unknown since agent_configs table isn't in Supabase generated types
+  // Cast to custom AgentConfig type (has stricter typing than generated Json type)
   return data as unknown as AgentConfig
 }
 
@@ -259,7 +258,7 @@ export async function getAllAgentConfigs(): Promise<AgentConfig[]> {
   const supabase = await createSupabaseAdminClient()
 
   const { data, error } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .select('*')
     .order('updated_at', { ascending: false })
 
@@ -267,7 +266,7 @@ export async function getAllAgentConfigs(): Promise<AgentConfig[]> {
     throw new Error(`Failed to get all agent configs: ${error.message}`)
   }
 
-  // Cast through unknown since agent_configs table isn't in Supabase generated types
+  // Cast to custom AgentConfig type (has stricter typing than generated Json type)
   return (data ?? []) as unknown as AgentConfig[]
 }
 
@@ -304,7 +303,7 @@ export async function disableWorkerWithReason(
   const newVersion = `v${Date.now()}`
 
   const { error } = await supabase
-    .from('agent_configs' as any)
+    .from('agent_configs')
     .upsert(
       {
         workspace_id: workspaceId,
