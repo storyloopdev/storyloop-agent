@@ -1,3 +1,5 @@
+'use client'
+
 /**
  * VoteInteraction - Client Component
  *
@@ -11,9 +13,7 @@
  * - Manages vote submission interaction
  */
 
-'use client'
-
-import { useCallback, useState, useTransition } from 'react'
+import { useCallback, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import VoteControls from './_components/vote-controls'
 import { useVote, useReviewKeyboardShortcuts } from '@/hooks'

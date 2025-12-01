@@ -19,7 +19,7 @@ import {
 } from '@shared/validations/setup'
 import { searchAdoFields, searchAdoMetadataFields } from '@shared/ado/fields-api'
 import { searchAreaPaths } from '@shared/ado/classifications-api'
-import { MIN_SEARCH_CHARS, type ReviewFieldConfig } from '@shared/review-fields'
+import { MIN_SEARCH_CHARS } from '@shared/review-fields'
 import {
   MIN_SEARCH_CHARS as MIN_METADATA_SEARCH_CHARS,
   ALLOWED_METADATA_FIELD_TYPES,
@@ -28,21 +28,14 @@ import {
   MIN_SEARCH_CHARS as MIN_SCOPE_SEARCH_CHARS,
   MAX_SEARCH_RESULTS as MAX_SCOPE_SEARCH_RESULTS,
   SCOPE_OPERATORS,
-  type ScopeRule,
 } from '@shared/scope-config'
-import { getScopeRulesConfig, updateScopeRulesConfig, updateWorkItemTypeRulesConfig } from '@/lib/db/queries/settings'
+import { updateScopeRulesConfig, updateWorkItemTypeRulesConfig } from '@/lib/db/queries/settings'
 import {
   validateExclusions,
   EXCLUSION_TYPES,
-  type ExclusionConfig,
 } from '@shared/exclusions'
-import {
-  validateWorkItemTypeRules,
-  type WorkItemTypeRule,
-} from '@shared/work-item-type-config'
+import { validateWorkItemTypeRules } from '@shared/work-item-type-config'
 import { fetchWorkItemTypesSorted } from '@shared/ado/work-item-types-api'
-
-type UserRole = 'USER' | 'ADMIN'
 
 /**
  * Manually triggers a sync from Azure DevOps

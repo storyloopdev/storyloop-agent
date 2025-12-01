@@ -16,7 +16,7 @@ import { extractFieldErrors } from '@/lib/errors/extract-zod-errors'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: SetupStepProps) {
+export function ADOConnectionStep({ workspaceId: _workspaceId, initialConfig, onComplete }: SetupStepProps) {
   const [organization, setOrganization] = useState('')
   const [project, setProject] = useState('')
   const [patToken, setPatToken] = useState('')
@@ -30,7 +30,8 @@ export function ADOConnectionStep({ workspaceId, initialConfig, onComplete }: Se
   const config = initialConfig as AdoConfiguration | null | undefined
   const isConfigured = Boolean(config?.organization && config?.project && config?.pat_token_encrypted)
 
-  // Load existing config from props
+  // Load existing config from props (initialization from props is intentional)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (config) {
       if (config.organization) setOrganization(config.organization)

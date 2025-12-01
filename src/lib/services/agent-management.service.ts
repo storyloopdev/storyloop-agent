@@ -44,6 +44,7 @@ import {
 
 import type {
   AgentKey,
+  AgentTask,
   AgentTaskType,
   RegisterAgentRequest,
   RegisterAgentResponse,
@@ -163,7 +164,7 @@ export class AgentManagementService {
       last_activity: string | null
     }
     activityData: ActivityPoint[]
-    recentTasks: any[]
+    recentTasks: AgentTask[]
     versionInfo: {
       currentVersion: string | null
       recommendedVersion: VersionWithRollout | null

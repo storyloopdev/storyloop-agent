@@ -18,7 +18,7 @@ export function WelcomeStep({ onComplete }: SetupStepProps) {
           Welcome to Storyloop
         </h3>
         <p className="text-sm text-neutral-600">
-          Let's get your workspace set up. We'll guide you through connecting Azure DevOps
+          Let us get your workspace set up. We will guide you through connecting Azure DevOps
           and configuring your review settings. This will only take a few minutes.
         </p>
       </div>

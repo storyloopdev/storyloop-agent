@@ -2,8 +2,7 @@
 
 import { Info, AlertTriangle, X } from 'lucide-react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/button'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@shared/utils'
 import { AUTH_ERROR_DISPLAY_DURATION_MS } from '@/lib/constants'
 
@@ -94,33 +93,30 @@ const ERROR_CONFIG: Record<string, ErrorConfig> = {
 export function AuthErrorDisplay() {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const [errorCode, setErrorCode] = useState<string | null>(null)
   const [isVisible, setIsVisible] = useState(true)
   const alertRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    // Get error from query params
+  // Derive error code from URL params and hash (computed, not stored in state)
+  const errorCode = useMemo(() => {
     const queryError = searchParams.get('error')
-    
+
     // Check hash fragment for additional error details (from Supabase)
     // Hash is only available client-side
     if (typeof window !== 'undefined' && window.location.hash) {
       const hashParams = new URLSearchParams(window.location.hash.substring(1))
       const hashError = hashParams.get('error')
       const hashErrorDescription = hashParams.get('error_description')
-      
+
       // If hash indicates database error, override query error
-      if (hashErrorDescription?.toLowerCase().includes('database error') || 
+      if (hashErrorDescription?.toLowerCase().includes('database error') ||
           hashErrorDescription?.toLowerCase().includes('saving') ||
-          hashError === 'server_error' || 
+          hashError === 'server_error' ||
           hashError === 'unexpected_failure') {
-        setErrorCode('database_error')
-      } else if (queryError) {
-        setErrorCode(queryError)
+        return 'database_error'
       }
-    } else if (queryError) {
-      setErrorCode(queryError)
     }
+
+    return queryError
   }, [searchParams])
 
   useEffect(() => {

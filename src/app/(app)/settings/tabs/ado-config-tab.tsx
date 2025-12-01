@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import { X, Search, Loader2 } from 'lucide-react'
 import type { AdoConfiguration } from '@/lib/db/types/settings.types'
@@ -9,7 +9,6 @@ import type { MetadataFieldConfig } from '@shared/metadata-fields'
 import type { ExclusionConfig } from '@shared/exclusions'
 import type { ScopeRule } from '@shared/scope-config'
 import type { WorkItemTypeRule } from '@shared/work-item-type-config'
-import { validateMetadataFields } from '@shared/metadata-fields'
 
 import { Button } from '@/components/button'
 import { Card, CardContent, CardFooter } from '@/components/card'
@@ -336,14 +335,6 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
     setReviewFieldsError(null)
     executeUpdateReviewFields({ reviewFields })
   }, [reviewFields, executeUpdateReviewFields])
-
-  const handleRetryMetadataFields = useCallback(() => {
-    setMetadataError(null)
-    executeUpdateMetadataFields({ metadataFields })
-  }, [metadataFields, executeUpdateMetadataFields])
-
-  // Check if we can add more metadata fields
-  const MAX_METADATA_FIELDS = 5
 
   const hasConnectionChanges =
     organization !== (config?.organization || '') ||

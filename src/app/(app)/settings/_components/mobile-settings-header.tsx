@@ -1,5 +1,3 @@
-'use client'
-
 import { SidebarTrigger } from '@/components/sidebar'
 import { Text } from '@/components/typography/text'
 

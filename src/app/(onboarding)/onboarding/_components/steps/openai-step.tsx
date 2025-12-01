@@ -16,7 +16,7 @@ import { Loader2, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 
-export function OpenAIStep({ workspaceId, initialConfig, onComplete, onSkip }: SetupStepProps) {
+export function OpenAIStep({ workspaceId: _workspaceId, initialConfig, onComplete, onSkip }: SetupStepProps) {
   const [suggestionEndpoint, setSuggestionEndpoint] = useState('')
   const [suggestionDeployment, setSuggestionDeployment] = useState('')
   const [suggestionApiKey, setSuggestionApiKey] = useState('')

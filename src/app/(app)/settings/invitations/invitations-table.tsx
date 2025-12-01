@@ -22,9 +22,8 @@ import {
   SelectValue,
 } from '@/components/select'
 import { Badge } from '@/components/badge'
-import { Loader2, Mail, X, Copy, Clock, Link2, Trash2, CheckCircle, XCircle, History, MoreVertical } from 'lucide-react'
+import { Loader2, Mail, X, Copy, Clock, Link2, Trash2, MoreVertical } from 'lucide-react'
 import { Notification, notify } from '@/components/notification'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,7 +37,7 @@ import {
   resendInvitation,
   listInvitations
 } from '@/app/(app)/workspaces/actions'
-import { isHistoricalStatus } from '@/lib/types/invitation'
+import { isHistoricalStatus, type InvitationStatus } from '@/lib/types/invitation'
 
 interface Invitation {
   id: string
@@ -107,13 +106,14 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function InvitationsTable({ initialInvitations }: InvitationsTableProps) {
   const [invitations, setInvitations] = useState(initialInvitations)
-  const [invitationHistory, setInvitationHistory] = useState<Invitation[]>([])
+  // History feature state (future use)
+  const [_invitationHistory, setInvitationHistory] = useState<Invitation[]>([])
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'MEMBER' | 'ADMIN'>('MEMBER')
   const [isPending, startTransition] = useTransition()
   const [formError, setFormError] = useState<string | null>(null)
   const [justCreatedToken, setJustCreatedToken] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState('pending')
+  const [activeTab, _setActiveTab] = useState('pending')
   const [historyLoaded, setHistoryLoaded] = useState(false)
 
   // Load invitation history when switching to history tab
@@ -124,7 +124,7 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
         if (result?.data) {
           // History is everything except PENDING invitations
           const history = result.data.invitations.filter(
-            inv => isHistoricalStatus(inv.status as any)
+            inv => isHistoricalStatus(inv.status as InvitationStatus)
           )
           setInvitationHistory(history)
           setHistoryLoaded(true)
@@ -235,7 +235,7 @@ export function InvitationsTable({ initialInvitations }: InvitationsTableProps) 
     })
   }
 
-  const handleCopyLink = async (token: string, email: string) => {
+  const handleCopyLink = async (token: string, _email: string) => {
     const success = await copyInvitationLink(token)
     if (success) {
       notify.success('Invitation link copied to clipboard', 'toast')

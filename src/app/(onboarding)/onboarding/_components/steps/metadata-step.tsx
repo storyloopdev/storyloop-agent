@@ -13,7 +13,7 @@ import type { SetupStepProps } from '@/lib/onboarding/types'
 import type { AdoConfiguration } from '@/lib/db/queries/settings'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 
-export function MetadataStep({ workspaceId, initialConfig, onComplete, onSkip, canSkip }: SetupStepProps) {
+export function MetadataStep({ workspaceId: _workspaceId, initialConfig, onComplete, onSkip: _onSkip, canSkip }: SetupStepProps) {
   const initialConfigData = initialConfig as AdoConfiguration | null | undefined
 
   const [metadataFields, setMetadataFields] = useState<MetadataFieldConfig[]>([])

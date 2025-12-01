@@ -10,11 +10,12 @@ import { cn } from '@shared/utils'
 import type { SetupStepProps } from '@/lib/onboarding/types'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 import { useEffect } from 'react'
+import type { User } from '@supabase/supabase-js'
 
 export function ProfileStep({ onComplete }: SetupStepProps) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string>()
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<User | null>(null)
 
   // Controlled form state - initialize from OAuth provider data
   const [name, setName] = useState('')

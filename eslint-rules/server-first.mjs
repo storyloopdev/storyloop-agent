@@ -20,7 +20,7 @@ export const serverFirstRules = {
         },
       },
       create(context) {
-        const filename = context.getFilename()
+        const _filename = context.getFilename()
         const sourceCode = context.getSourceCode()
         const hasUseClient = sourceCode.text.startsWith("'use client'") || sourceCode.text.startsWith('"use client"')
 
@@ -135,7 +135,7 @@ export const serverFirstRules = {
         ]
 
         return {
-          Program(node) {
+          Program(_node) {
             const text = sourceCode.getText()
             usesClientFeatures = clientPatterns.some(pattern => text.includes(pattern))
           },

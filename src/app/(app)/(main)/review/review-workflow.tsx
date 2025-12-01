@@ -1,3 +1,5 @@
+'use client'
+
 /**
  * ReviewWorkflow - Client Component
  *
@@ -10,8 +12,6 @@
  * - Handles keyboard events via custom hooks
  * - Manages interactive voting workflow
  */
-
-'use client'
 
 import { useCallback, useEffect, useState, useTransition } from 'react'
 

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { LogOutIcon } from 'lucide-react'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
+import type { User } from '@supabase/supabase-js'
 
 /**
  * Minimal header for setup flows
@@ -12,7 +13,7 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client'
  */
 export function SetupHeader() {
   const router = useRouter()
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<User | null>(null)
   const supabase = createBrowserSupabaseClient()
 
   useEffect(() => {

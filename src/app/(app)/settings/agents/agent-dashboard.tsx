@@ -11,7 +11,8 @@ import { Button } from '@/components/button'
 import { MetricCard } from '@/components/metric-card'
 import { ActivityLine, type ActivityPoint } from '@/components/activity-line'
 import { RefreshCw } from 'lucide-react'
-import type { AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
+import type { AgentKey, AgentTask, AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
+import type { VersionWithRollout } from '@/lib/db/queries/agent-versions'
 
 // Import tabs
 import AgentLogsViewer from './tabs/logs-tab'
@@ -23,7 +24,7 @@ import { ActionsTab } from './tabs/actions-tab'
 interface AgentDashboardProps {
   workspaceId: string
   initialData: {
-    agent: any | null
+    agent: AgentKey | null
     status: AgentStatus
     lastHeartbeat: string | null
     workerSettings: WorkerSettings
@@ -44,10 +45,10 @@ interface AgentDashboardProps {
       last_activity: string | null
     }
     activityData: ActivityPoint[]
-    recentTasks: any[]
+    recentTasks: AgentTask[]
     versionInfo: {
       currentVersion: string | null
-      recommendedVersion: any | null
+      recommendedVersion: VersionWithRollout | null
     }
   }
 }

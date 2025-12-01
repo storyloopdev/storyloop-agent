@@ -402,7 +402,7 @@ export const listInvitations = adminAction
   .action(async ({ parsedInput: data, ctx }) => {
     const options = data.status === 'ALL'
       ? { limit: 1000 }
-      : { status: data.status as any, limit: 100 }
+      : { status: data.status as InvitationStatus, limit: 100 }
 
     const invitations = await listInvitationsByWorkspace(ctx.workspaceId, options)
 

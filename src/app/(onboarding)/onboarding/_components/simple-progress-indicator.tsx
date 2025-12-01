@@ -19,7 +19,7 @@ export function SimpleProgressIndicator({
         const stepNumber = index + 1
         const isCompleted = stepNumber < currentStep
         const isCurrent = stepNumber === currentStep
-        const isPending = stepNumber > currentStep
+        const _isPending = stepNumber > currentStep
         const label = stepLabels[index] || `Step ${stepNumber}`
 
         return (
