@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import { WorkerCard } from '../components/worker-card'
 import { updateWorkerSettingsAction } from '../actions'
-import { ALL_WORKERS, type WorkerSettings } from '@/lib/db/types/agent.types'
+import { ALL_WORKERS, type WorkerSettings, type AgentTaskType } from '@/lib/db/types/agent.types'
 
 interface WorkersTabProps {
   workspaceId: string
@@ -15,7 +15,7 @@ export function WorkersTab({ workspaceId, workerSettings: initialSettings }: Wor
   const [loadingWorker, setLoadingWorker] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
-  const handleWorkerToggle = async (workerType: keyof WorkerSettings, enabled: boolean) => {
+  const handleWorkerToggle = async (workerType: AgentTaskType, enabled: boolean) => {
     const previousSettings = { ...settings }
 
     // Optimistic update
@@ -48,7 +48,7 @@ export function WorkersTab({ workspaceId, workerSettings: initialSettings }: Wor
     })
   }
 
-  const handleSettingsChange = async <T extends keyof WorkerSettings>(
+  const handleSettingsChange = async <T extends AgentTaskType>(
     workerType: T,
     workerSettings: Partial<WorkerSettings[T]>
   ) => {

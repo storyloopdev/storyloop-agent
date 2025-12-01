@@ -25,7 +25,6 @@ export const adminNavConfig: NavGroup[] = [
         children: [
           { href: '/settings/ado#connection', label: 'Connection' },
           { href: '/settings/ado#scope', label: 'Scope' },
-          { href: '/settings/ado#exclusions', label: 'Exclusions' },
           { href: '/settings/ado#review-fields', label: 'Review Fields' },
           { href: '/settings/ado#metadata-fields', label: 'Metadata Fields' },
         ],
@@ -41,11 +40,12 @@ export const adminNavConfig: NavGroup[] = [
         label: 'Agents',
         icon: 'bot',
         children: [
-          {
-            href: '/settings/agents/install',
-            label: 'Installation',
-            showInNav: false,
-          },
+          { href: '/settings/agents#workers', label: 'Workers' },
+          { href: '/settings/agents#configuration', label: 'Configuration' },
+          { href: '/settings/agents#exclusions', label: 'Exclusions' },
+          { href: '/settings/agents#actions', label: 'Actions' },
+          { href: '/settings/agents#logs', label: 'Logs' },
+          { href: '/settings/agents/install', label: 'Installation', showInNav: false },
         ],
       },
       { href: '/settings/api-keys', label: 'API Keys', icon: 'key' },

@@ -2,6 +2,7 @@
 // These types correspond to the new agent tables in the database
 
 import type { SuggestionRuleId } from '@shared/suggestion/rules'
+import type { ExclusionConfig } from '@shared/exclusions'
 
 export interface AgentKey {
   id: string
@@ -224,12 +225,25 @@ export interface MaintainWorkerSettings extends BaseWorkerSettings {
   schedule_interval_ms: number  // How often maintain runs cleanup (1h/6h/24h)
 }
 
+/**
+ * Filter worker settings - controls sync-time exclusions.
+ *
+ * Exclusions are evaluated during sync to prevent candidates from being created
+ * if they match configured rules. This is provider-agnostic and uses field IDs
+ * from configured review fields.
+ */
+export interface FilterWorkerSettings extends BaseWorkerSettings {
+  /** Exclusion rules to apply during sync */
+  exclusion_rules: ExclusionConfig[]
+}
+
 export interface WorkerSettings {
   fetcher: FetcherWorkerSettings
   suggestion: SuggestionWorkerSettings
   apply: ApplyWorkerSettings
   logger: LoggerWorkerSettings
   maintain: MaintainWorkerSettings
+  filter: FilterWorkerSettings
 }
 
 // API Request/Response types for agent endpoints

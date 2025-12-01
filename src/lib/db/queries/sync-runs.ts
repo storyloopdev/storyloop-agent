@@ -43,7 +43,7 @@ export async function startSyncRun(
  */
 export async function completeSyncRun(
   id: string,
-  stats: { fetched: number; imported: number; updated: number; skipped: number }
+  stats: { fetched: number; imported: number; updated: number; skipped: number; excluded?: number }
 ): Promise<void> {
   const supabase = createSupabaseAdminClient()
 
@@ -55,8 +55,9 @@ export async function completeSyncRun(
       imported: stats.imported,
       updated: stats.updated,
       skipped: stats.skipped,
+      excluded: stats.excluded ?? 0,
       finished_at: new Date().toISOString(),
-    })
+    } as SyncRunUpdate)
     .eq('id', id)
 
   if (error) {

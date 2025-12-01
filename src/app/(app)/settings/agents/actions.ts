@@ -3,10 +3,11 @@
 import { z } from 'zod'
 import { adminAction } from '@/lib/actions'
 import { agentManagementService } from '@/lib/services/agent-management.service'
-import { updateWorkerSettings, getAgentConfig } from '@/lib/db/queries/agent-configs'
+import { updateWorkerSettings, updateFilterWorkerSettings, getAgentConfig } from '@/lib/db/queries/agent-configs'
 import { revalidatePath } from 'next/cache'
 import type { WorkerSettings } from '@/lib/db/types/agent.types'
 import { DEFAULT_ACTIVE_SUGGESTION_RULE_IDS } from '@shared/suggestion/rules'
+import { validateExclusions, type ExclusionConfig } from '@shared/exclusions'
 
 // Schema definitions
 const RegisterAgentSchema = z.object({
@@ -206,6 +207,7 @@ const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
   apply: { enabled: true },
   logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
   maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
+  filter: { enabled: true, exclusion_rules: [] },
 }
 
 /**
@@ -235,5 +237,47 @@ export const updateWorkerSettingsAction = adminAction
     return {
       success: true,
       workerSettings: updatedSettings,
+    }
+  })
+
+// Schema for exclusion updates
+const UpdateFilterExclusionsSchema = z.object({
+  exclusions: z.array(z.object({
+    id: z.string(),
+    type: z.enum(['IS_EMPTY', 'IS_NOT_EMPTY', 'CONTAINS', 'DOES_NOT_CONTAIN']),
+    fieldId: z.string(),
+    enabled: z.boolean(),
+    params: z.object({
+      type: z.enum(['IS_EMPTY', 'IS_NOT_EMPTY', 'CONTAINS', 'DOES_NOT_CONTAIN']),
+      text: z.string().optional(),
+      caseSensitive: z.boolean().optional(),
+    }).optional(),
+  })),
+})
+
+/**
+ * Update filter worker exclusion rules
+ *
+ * Exclusions are evaluated at sync-time to prevent candidates from being
+ * created for work items matching the configured rules.
+ */
+export const updateFilterExclusionsAction = adminAction
+  .schema(UpdateFilterExclusionsSchema)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Validate exclusions using shared validation logic
+    const validatedExclusions = validateExclusions(data.exclusions) as ExclusionConfig[]
+
+    // Update the filter worker settings with the new exclusion rules
+    await updateFilterWorkerSettings(
+      ctx.workspaceId,
+      { exclusion_rules: validatedExclusions },
+      ctx.userId
+    )
+
+    revalidatePath('/settings/agents')
+
+    return {
+      success: true,
+      exclusions: validatedExclusions,
     }
   })

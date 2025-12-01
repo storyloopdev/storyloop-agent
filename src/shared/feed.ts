@@ -6,9 +6,8 @@ import {
   incrementViewCount,
   markCandidateAsExcluded,
 } from '@/lib/db/queries/candidates'
-import { getReviewFieldsConfig, getExclusionsConfig } from '@/lib/db/queries/settings'
+import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
 import { getConfiguredFieldIds } from '@shared/review-fields'
-import { shouldExcludeCandidate, getActiveExclusions } from '@shared/exclusions'
 import { enrichCandidateWithAdoData } from '@shared/services/candidate-enrichment.service'
 import type { CandidateContext, SuggestionReport, ReviewCandidate } from '@shared/types'
 
@@ -28,14 +27,18 @@ type CandidateWithDynamicFields = Candidate & {
 /**
  * Discriminated union for getNextCandidate results
  * Allows the review page to distinguish between different scenarios
+ *
+ * Note: Exclusions are now evaluated at sync-time, so candidates that match
+ * exclusion rules are never created. The 'all_candidates_excluded' reason
+ * has been removed as it's no longer a possible state.
  */
 export type GetNextCandidateResult =
   | { status: 'success'; candidate: ReviewCandidate }
-  | { status: 'empty'; reason: 'no_fields_configured' | 'no_pending_candidates' | 'all_candidates_excluded' }
+  | { status: 'empty'; reason: 'no_fields_configured' | 'no_pending_candidates' }
   | { status: 'error'; error: string }
 
-/** Maximum candidates to evaluate before giving up (prevents infinite loops) */
-const MAX_EXCLUSION_ATTEMPTS = 50
+/** Maximum candidates to check for empty content (defensive, prevents infinite loops) */
+const MAX_EMPTY_CHECK_ATTEMPTS = 10
 
 /** Number of candidates to sample for power-of-two-choices selection */
 const QUEUE_SAMPLE_SIZE = 5
@@ -101,14 +104,16 @@ function computeSimpleHash(content: string): string {
  * Uses a fair distribution algorithm:
  * 1. Lottery Scheduling: Weighted random selection (suggestions + votes = more tickets)
  * 2. Power of Two Choices: From K samples, pick least-viewed to distribute load
- * 3. Post-enrichment Exclusions: Check exclusions AFTER fetching from ADO
- * 4. Permanent Exclusion: Mark excluded candidates as EXCLUDED status
+ * 3. Safety Check: Skip candidates with empty content (defensive)
+ *
+ * Note: Exclusions are now evaluated at sync-time in sync.service.ts.
+ * Candidates matching exclusion rules are never created, so we don't need
+ * to check exclusions here anymore.
  *
  * Returns a discriminated union to allow the review page to distinguish between:
  * - success: A candidate is ready for review
  * - empty (no_fields_configured): No review fields have been configured
  * - empty (no_pending_candidates): All caught up - no items pending
- * - empty (all_candidates_excluded): Items exist but all match exclusion rules
  * - error: Something went wrong fetching candidates
  */
 export async function getNextCandidate(workspaceId: string): Promise<GetNextCandidateResult> {
@@ -121,29 +126,17 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 
     const enabledFieldIds = getConfiguredFieldIds(reviewFields)
 
-    // Get active exclusions (loaded once, evaluated per candidate)
-    const allExclusions = await getExclusionsConfig(workspaceId)
-    const activeExclusions = getActiveExclusions(allExclusions)
-
     let attempts = 0
-    let hadCandidates = false
 
-    while (attempts < MAX_EXCLUSION_ATTEMPTS) {
+    while (attempts < MAX_EMPTY_CHECK_ATTEMPTS) {
       attempts++
 
       // Step 1: Lottery Scheduling - Get K weighted random candidates
       const candidates = await getWeightedRandomCandidates(workspaceId, enabledFieldIds, QUEUE_SAMPLE_SIZE)
 
       if (candidates.length === 0) {
-        // No more candidates available
-        if (!hadCandidates) {
-          return { status: 'empty', reason: 'no_pending_candidates' }
-        }
-        // We had candidates but all were excluded
-        return { status: 'empty', reason: 'all_candidates_excluded' }
+        return { status: 'empty', reason: 'no_pending_candidates' }
       }
-
-      hadCandidates = true
 
       // Step 2: Power of Two Choices - Select candidate with lowest view count
       const selectedCandidate = selectLeastViewedCandidate(candidates)
@@ -162,33 +155,11 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 
       const enrichedCandidate = enrichResult.candidate
 
-      // Step 4a: Implicit exclusion for empty content (safety net)
+      // Step 4: Safety check for empty content (defensive - shouldn't happen with sync-time exclusions)
       const hasContent = enrichedCandidate.activeFieldValue?.trim()
       if (!hasContent) {
         await markCandidateAsExcluded(selectedCandidate.id, workspaceId, 'Field content is empty')
         continue
-      }
-
-      // Step 4b: Check user-configured exclusions AFTER enrichment
-      if (activeExclusions.length > 0) {
-        const { excluded, matchedExclusions } = shouldExcludeCandidate(
-          activeExclusions,
-          enrichedCandidate.dynamicFieldId,
-          enrichedCandidate.activeFieldValue
-        )
-
-        if (excluded) {
-          // Mark candidate as EXCLUDED so it won't appear again
-          const exclusionReason = matchedExclusions
-            .map(e => e.reason)
-            .filter(Boolean)
-            .join(', ')
-
-          await markCandidateAsExcluded(selectedCandidate.id, workspaceId, exclusionReason)
-
-          // Continue to find next non-excluded candidate
-          continue
-        }
       }
 
       // Step 5: Increment view count for distribution tracking
@@ -198,8 +169,8 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
       return { status: 'success', candidate: enrichedCandidate }
     }
 
-    // Exhausted max attempts - all evaluated candidates were excluded
-    return { status: 'empty', reason: 'all_candidates_excluded' }
+    // Exhausted max attempts checking for empty content - unusual but return empty
+    return { status: 'empty', reason: 'no_pending_candidates' }
   } catch (error) {
     console.error('Failed to load next candidate', error)
     return {

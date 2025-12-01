@@ -3,8 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs'
-import { Card, CardContent } from '@/components/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/card'
 import { PageHeader } from '@/components/page-header'
 import { InfoBox } from '@/components/info-box'
 import { Button } from '@/components/button'
@@ -13,12 +12,14 @@ import { ActivityLine, type ActivityPoint } from '@/components/activity-line'
 import { RefreshCw } from 'lucide-react'
 import type { AgentKey, AgentTask, AgentStatus, WorkerSettings } from '@/lib/db/types/agent.types'
 import type { VersionWithRollout } from '@/lib/db/queries/agent-versions'
+import type { ReviewFieldConfig } from '@shared/review-fields'
 
-// Import tabs
+// Import section components
 import AgentLogsViewer from './tabs/logs-tab'
 import { WorkersTab } from './tabs/workers-tab'
 import { ConfigurationTab } from './tabs/configuration-tab'
 import { ActionsTab } from './tabs/actions-tab'
+import { ExclusionsSection } from './sections/exclusions-section'
 
 
 interface AgentDashboardProps {
@@ -28,6 +29,12 @@ interface AgentDashboardProps {
     status: AgentStatus
     lastHeartbeat: string | null
     workerSettings: WorkerSettings
+    agentConfig: {
+      heartbeatIntervalMs: number
+      taskPollIntervalMs: number
+      maxConcurrentTasks: number
+    } | null
+    reviewFields: ReviewFieldConfig[]
     taskStats: {
       pending: number
       running: number
@@ -254,44 +261,69 @@ export default function AgentDashboard({ workspaceId, initialData }: AgentDashbo
         </CardContent>
       </Card>
 
-      {/* Configuration Card */}
-      <Card>
-        <CardContent className="py-4">
-        <Tabs defaultValue="workers" className="w-full">
-          <TabsList className="w-full justify-start h-9 bg-muted/50 p-1">
-            <TabsTrigger value="workers" className="text-sm">Workers</TabsTrigger>
-            <TabsTrigger value="configuration" className="text-sm">Settings</TabsTrigger>
-            <TabsTrigger value="actions" className="text-sm">Actions</TabsTrigger>
-            <TabsTrigger value="logs" className="text-sm">Logs</TabsTrigger>
-          </TabsList>
+      {/* Section: Workers */}
+      <Card id="workers" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Workers</CardTitle>
+          <CardDescription>Configure background task workers</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WorkersTab
+            workspaceId={workspaceId}
+            workerSettings={initialData.workerSettings}
+          />
+        </CardContent>
+      </Card>
 
-          <div className="mt-4">
-            <TabsContent value="workers" className="mt-0">
-              <WorkersTab
-                workspaceId={workspaceId}
-                workerSettings={initialData.workerSettings}
-              />
-            </TabsContent>
+      {/* Section: Configuration */}
+      <Card id="configuration" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Configuration</CardTitle>
+          <CardDescription>API key and agent settings</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ConfigurationTab
+            workspaceId={workspaceId}
+            currentConfig={initialData.agentConfig}
+            agentEnabled={initialData.agent?.enabled ?? true}
+          />
+        </CardContent>
+      </Card>
 
-            <TabsContent value="configuration" className="mt-0">
-              <ConfigurationTab
-                workspaceId={workspaceId}
-                currentConfig={initialData.agent}
-                agentEnabled={initialData.agent?.enabled ?? true}
-              />
-            </TabsContent>
+      {/* Section: Exclusions */}
+      <Card id="exclusions" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Exclusions</CardTitle>
+          <CardDescription>Configure rules to skip work items during sync</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ExclusionsSection
+            workspaceId={workspaceId}
+            reviewFields={initialData.reviewFields}
+            exclusionRules={initialData.workerSettings.filter?.exclusion_rules ?? []}
+          />
+        </CardContent>
+      </Card>
 
-            <TabsContent value="actions" className="mt-0">
-              <ActionsTab workspaceId={workspaceId} />
-            </TabsContent>
+      {/* Section: Actions */}
+      <Card id="actions" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Actions</CardTitle>
+          <CardDescription>Manual sync and maintenance tasks</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ActionsTab workspaceId={workspaceId} />
+        </CardContent>
+      </Card>
 
-            <TabsContent value="logs" className="mt-0">
-              <AgentLogsViewer
-                workspaceId={workspaceId}
-              />
-            </TabsContent>
-          </div>
-        </Tabs>
+      {/* Section: Logs */}
+      <Card id="logs" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Logs</CardTitle>
+          <CardDescription>Agent activity and signal history</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AgentLogsViewer workspaceId={workspaceId} />
         </CardContent>
       </Card>
     </div>

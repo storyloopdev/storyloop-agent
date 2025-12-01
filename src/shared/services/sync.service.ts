@@ -31,8 +31,9 @@ import type { MetadataFieldConfig } from '../metadata-fields'
 import { serviceHealthService } from './service-health.service'
 import { classifyError } from '../resilience/error-classifier'
 import { getHttpStatus } from '../errors/http'
-import { disableWorkerWithReason } from '@/lib/db/queries/agent-configs'
+import { disableWorkerWithReason, getFilterWorkerSettings } from '@/lib/db/queries/agent-configs'
 import type { ReviewFieldConfig } from '../review-fields'
+import { shouldExcludeCandidate } from '../exclusions'
 
 export interface SyncResult {
   success: boolean
@@ -40,6 +41,7 @@ export interface SyncResult {
   imported?: number
   updated?: number
   skipped?: number
+  excluded?: number
   fetched?: number
   scope?: string
   runId?: string
@@ -138,9 +140,14 @@ export class SyncService {
       // Get configured metadata fields
       const metadataFields = await getMetadataFieldsConfig(workspaceId)
 
+      // Get filter settings for exclusion rules
+      const filterSettings = await getFilterWorkerSettings(workspaceId)
+      const exclusionRules = filterSettings.enabled ? filterSettings.exclusion_rules : []
+
       let imported = 0
       let updated = 0
       let skipped = 0
+      let excluded = 0
 
       // Process each work item - create one candidate per configured field
       for (const workItem of workItems) {
@@ -159,6 +166,19 @@ export class SyncService {
             // Skip empty fields
             if (!fieldContent.trim()) {
               continue
+            }
+
+            // Check exclusion rules - skip if excluded
+            if (exclusionRules.length > 0) {
+              const { excluded: isExcluded } = shouldExcludeCandidate(
+                exclusionRules,
+                fieldConfig.id,
+                fieldContent
+              )
+              if (isExcluded) {
+                excluded++
+                continue
+              }
             }
 
             const slug = `ado-${workItem.id}-${fieldConfig.id}`
@@ -221,6 +241,7 @@ export class SyncService {
           imported,
           updated,
           skipped,
+          excluded,
         })
       }
 
@@ -229,6 +250,7 @@ export class SyncService {
         imported,
         updated,
         skipped,
+        excluded,
         fetched: workItems.length,
         scope: scopeDescription,
         runId: runId || undefined,

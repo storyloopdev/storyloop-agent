@@ -11,7 +11,6 @@ import {
   getAdoConfiguration,
   updateReviewFieldsConfig,
   updateMetadataFieldsConfig,
-  updateExclusionsConfig,
 } from '@/lib/db/queries/settings'
 import {
   SetupConnectionSchema,
@@ -30,10 +29,6 @@ import {
   SCOPE_OPERATORS,
 } from '@shared/scope-config'
 import { updateScopeRulesConfig, updateWorkItemTypeRulesConfig } from '@/lib/db/queries/settings'
-import {
-  validateExclusions,
-  EXCLUSION_TYPES,
-} from '@shared/exclusions'
 import { validateWorkItemTypeRules } from '@shared/work-item-type-config'
 import { fetchWorkItemTypesSorted } from '@shared/ado/work-item-types-api'
 
@@ -581,50 +576,6 @@ export const updateScopeRulesAction = adminAction
   )
   .action(async ({ parsedInput: data, ctx }) => {
     await updateScopeRulesConfig(ctx.workspaceId, data.rules)
-
-    return {
-      success: true,
-    }
-  })
-
-// ========== EXCLUSIONS CONFIGURATION ACTIONS ==========
-
-/**
- * Exclusion config schema for validation
- */
-const ExclusionConfigSchema = z.object({
-  id: z.string().min(1),
-  type: z.enum(EXCLUSION_TYPES),
-  fieldId: z.string().min(1),
-  enabled: z.boolean(),
-  params: z
-    .object({
-      type: z.enum(EXCLUSION_TYPES),
-      text: z.string().optional(),
-      caseSensitive: z.boolean().optional(),
-    })
-    .optional(),
-})
-
-/**
- * Updates exclusions configuration for a workspace
- * Admin-only action
- */
-export const updateExclusionsAction = adminAction
-  .schema(
-    z.object({
-      exclusions: z.array(ExclusionConfigSchema),
-    })
-  )
-  .action(async ({ parsedInput: data, ctx }) => {
-    // Validate exclusions using shared validation
-    const validatedExclusions = validateExclusions(data.exclusions)
-
-    if (validatedExclusions.length !== data.exclusions.length) {
-      throw new Error('Invalid exclusion configuration')
-    }
-
-    await updateExclusionsConfig(ctx.workspaceId, validatedExclusions)
 
     return {
       success: true,

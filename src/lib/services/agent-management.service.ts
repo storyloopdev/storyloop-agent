@@ -61,6 +61,7 @@ const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
   apply: { enabled: true },
   logger: { enabled: false, log_level: 'info', schedule_interval_ms: 30000 },  // 30 seconds
   maintain: { enabled: false, retention_days: 7, schedule_interval_ms: 21600000 },  // 6 hours
+  filter: { enabled: true, exclusion_rules: [] },
 }
 
 /**
@@ -147,6 +148,11 @@ export class AgentManagementService {
     status: AgentStatus
     lastHeartbeat: string | null
     workerSettings: WorkerSettings
+    agentConfig: {
+      heartbeatIntervalMs: number
+      taskPollIntervalMs: number
+      maxConcurrentTasks: number
+    } | null
     taskStats: {
       pending: number
       running: number
@@ -199,6 +205,7 @@ export class AgentManagementService {
       apply: { ...DEFAULT_WORKER_SETTINGS.apply, ...configSettings.apply },
       logger: { ...DEFAULT_WORKER_SETTINGS.logger, ...configSettings.logger },
       maintain: { ...DEFAULT_WORKER_SETTINGS.maintain, ...configSettings.maintain },
+      filter: { ...DEFAULT_WORKER_SETTINGS.filter, ...configSettings.filter },
     }
 
     // Extract current version from latest heartbeat payload
@@ -209,6 +216,11 @@ export class AgentManagementService {
       status: agentStatus.status,
       lastHeartbeat: agentStatus.lastHeartbeat,
       workerSettings,
+      agentConfig: config ? {
+        heartbeatIntervalMs: config.heartbeat_interval_ms,
+        taskPollIntervalMs: config.task_poll_interval_ms,
+        maxConcurrentTasks: config.max_concurrent_tasks,
+      } : null,
       taskStats,
       activitySummary,
       activityData,

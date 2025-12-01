@@ -8,6 +8,7 @@ import type {
   AgentTaskType,
   GetAgentConfigResponse,
   WorkerSettings,
+  FilterWorkerSettings,
   DisabledBy,
 } from '@/lib/db/types/agent.types'
 import { DEFAULT_ACTIVE_SUGGESTION_RULE_IDS } from '@shared/suggestion/rules'
@@ -31,6 +32,7 @@ const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
   apply: { enabled: true },
   logger: { enabled: false, log_level: 'info', schedule_interval_ms: SCHEDULE_30_SECONDS_MS },
   maintain: { enabled: false, retention_days: 7, schedule_interval_ms: SCHEDULE_6_HOURS_MS },
+  filter: { enabled: true, exclusion_rules: [] },
 }
 
 /**
@@ -169,6 +171,10 @@ function mergeWorkerSettings(stored: WorkerSettings | null): WorkerSettings {
       ...DEFAULT_WORKER_SETTINGS.maintain,
       ...stored.maintain,
     },
+    filter: {
+      ...DEFAULT_WORKER_SETTINGS.filter,
+      ...stored.filter,
+    },
   }
 }
 
@@ -202,6 +208,9 @@ export async function updateWorkerSettings(
     maintain: workerSettings.maintain
       ? { ...currentSettings.maintain, ...workerSettings.maintain }
       : currentSettings.maintain,
+    filter: workerSettings.filter
+      ? { ...currentSettings.filter, ...workerSettings.filter }
+      : currentSettings.filter,
   }
 
   await upsertAgentConfig(
@@ -422,4 +431,31 @@ export async function canEnableWorker(
   }
 
   return { canEnable: true }
+}
+
+/**
+ * Update filter worker settings (exclusion rules)
+ *
+ * @param workspaceId - Workspace ID
+ * @param filterSettings - Partial filter settings to update
+ * @param userId - User performing the action
+ */
+export async function updateFilterWorkerSettings(
+  workspaceId: string,
+  filterSettings: Partial<FilterWorkerSettings>,
+  userId: string
+): Promise<void> {
+  await updateWorkerSettings(workspaceId, { filter: filterSettings as FilterWorkerSettings }, userId)
+}
+
+/**
+ * Get filter worker settings for a workspace
+ *
+ * @param workspaceId - Workspace ID
+ * @returns Filter worker settings with exclusion rules
+ */
+export async function getFilterWorkerSettings(workspaceId: string): Promise<FilterWorkerSettings> {
+  const config = await getAgentConfig(workspaceId)
+  const workerSettings = mergeWorkerSettings(config?.worker_settings ?? null)
+  return workerSettings.filter
 }

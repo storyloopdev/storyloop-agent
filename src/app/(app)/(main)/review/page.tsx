@@ -52,13 +52,12 @@ export default async function ReviewPage() {
           </div>
         )}
 
-        {/* Scenario 3: No candidates to review (empty or all excluded) */}
-        {result.status === 'empty' &&
-          (result.reason === 'no_pending_candidates' || result.reason === 'all_candidates_excluded') && (
-            <div className="flex w-full flex-1 justify-center">
-              <ReviewAllCaughtUp workspaceId={workspaceId} workspaceName={workspaceName} />
-            </div>
-          )}
+        {/* Scenario 3: No candidates to review */}
+        {result.status === 'empty' && result.reason === 'no_pending_candidates' && (
+          <div className="flex w-full flex-1 justify-center">
+            <ReviewAllCaughtUp workspaceId={workspaceId} workspaceName={workspaceName} />
+          </div>
+        )}
 
         {/* Happy path: Show review interface */}
         {result.status === 'success' && (

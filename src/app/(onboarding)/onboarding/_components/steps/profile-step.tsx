@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
-import { AlertTriangle, User, AtSign, ArrowRight } from 'lucide-react'
+import { AlertTriangle, User as UserIcon, AtSign, ArrowRight } from 'lucide-react'
 import { completeProfile } from '@/app/auth/complete-profile/actions'
 import { cn } from '@shared/utils'
 import type { SetupStepProps } from '@/lib/onboarding/types'
@@ -117,7 +117,7 @@ export function ProfileStep({ onComplete }: SetupStepProps) {
             </Label>
             <div className="relative">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3" aria-hidden="true">
-                <User className="h-4 w-4 text-neutral-400" />
+                <UserIcon className="h-4 w-4 text-neutral-400" />
               </div>
               <Input
                 id="name"
