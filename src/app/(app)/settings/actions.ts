@@ -336,9 +336,9 @@ export const testOpenAIConnection = adminAction
 
 /**
  * Updates the Azure OpenAI configuration
- * Admin-only action
+ * Admin-only action - base action with middleware context
  */
-export const updateOpenAIConnection = adminAction
+const updateOpenAIConnectionBase = adminAction
   .schema(
     z.object({
       endpoint: z.string().url(),
@@ -384,6 +384,74 @@ export const updateOpenAIConnection = adminAction
       success: true,
     }
   })
+
+/** State shape for updateOpenAIConnection form action */
+export type UpdateOpenAIConnectionState = {
+  success: boolean
+  message?: string
+  endpoint?: string
+  deployment?: string
+}
+
+/**
+ * Form action wrapper for useActionState
+ * Extracts form data and calls the safe action
+ */
+export async function updateOpenAIConnection(
+  _prevState: UpdateOpenAIConnectionState,
+  formData: FormData
+): Promise<UpdateOpenAIConnectionState> {
+  const endpoint = formData.get('endpoint')
+  const deployment = formData.get('deployment')
+  const apiKey = formData.get('apiKey')
+
+  if (typeof endpoint !== 'string' || !endpoint.trim()) {
+    return { success: false, message: 'Endpoint URL is required' }
+  }
+
+  if (typeof deployment !== 'string' || !deployment.trim()) {
+    return { success: false, message: 'Deployment name is required' }
+  }
+
+  const result = await updateOpenAIConnectionBase({
+    endpoint: endpoint.trim(),
+    deployment: deployment.trim(),
+    apiKey: typeof apiKey === 'string' && apiKey.trim() ? apiKey.trim() : undefined,
+  })
+
+  if (result?.serverError) {
+    return {
+      success: false,
+      message: result.serverError,
+      endpoint: endpoint.trim(),
+      deployment: deployment.trim(),
+    }
+  }
+
+  if (result?.validationErrors) {
+    const firstError =
+      result.validationErrors.endpoint?._errors?.[0] ||
+      result.validationErrors.deployment?._errors?.[0] ||
+      result.validationErrors.apiKey?._errors?.[0]
+    return {
+      success: false,
+      message: firstError || 'Validation failed',
+      endpoint: endpoint.trim(),
+      deployment: deployment.trim(),
+    }
+  }
+
+  if (result?.data?.success) {
+    return {
+      success: true,
+      message: 'Configuration saved successfully.',
+      endpoint: endpoint.trim(),
+      deployment: deployment.trim(),
+    }
+  }
+
+  return { success: false, message: 'An unexpected error occurred' }
+}
 
 /**
  * Tests Azure OpenAI connection without saving

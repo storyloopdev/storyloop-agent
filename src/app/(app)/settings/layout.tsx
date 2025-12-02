@@ -1,5 +1,4 @@
 import { SidebarProvider, SidebarInset } from '@/components/sidebar'
-import { PageShell } from '@/components/layout'
 import { SettingsSidebar } from './_components/settings-sidebar'
 import { MobileSettingsHeader } from './_components/mobile-settings-header'
 import { adminNavConfig, memberNavConfig } from './_config/nav-config'
@@ -21,9 +20,9 @@ export default async function SettingsLayout({
       <SettingsSidebar groups={navGroups} />
       <SidebarInset>
         <MobileSettingsHeader />
-        <PageShell as="main" maxWidth="narrow" className="mx-0">
+        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8 bg-neutral-50">
           {children}
-        </PageShell>
+        </main>
       </SidebarInset>
     </SidebarProvider>
   )
