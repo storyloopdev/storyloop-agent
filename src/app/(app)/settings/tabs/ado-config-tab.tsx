@@ -10,7 +10,6 @@ import type { ScopeRule } from '@shared/scope-config'
 import type { WorkItemTypeRule } from '@shared/work-item-type-config'
 
 import { Button } from '@/components/button'
-import { Card, CardContent, CardFooter } from '@/components/card'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
 import { Label } from '@/components/label'
@@ -19,7 +18,8 @@ import { RetryableError } from '@/components/retryable-error'
 import { RevealableInput } from '@/components/revealable-input'
 import { SavingIndicator } from '@/components/saving-indicator'
 import { ScopeConfig } from '@/components/scope-config'
-import { StepHeader } from '@/components/step-header'
+import { SettingsCard } from '@/components/settings-card'
+import { SettingsRow } from '@/components/settings-row'
 import { WorkItemTypeConfig } from '@/components/work-item-type-config'
 import { Text } from '@/components/typography/text'
 import {
@@ -316,294 +316,273 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
   const showSearchResults = isSearchFocused && effectiveSearchResults.length > 0
 
   return (
-    <div className="space-y-6">
-      {/* Step 1: Connection */}
-      <Card id="connection" className="scroll-mt-20">
-        <CardContent className="pt-6 space-y-4">
-          <StepHeader
-            step={1}
-            title="Connect to Azure DevOps"
-            description="Configure your organization, project, and authentication."
+    <div className="space-y-8">
+      {/* Connection */}
+      <SettingsCard
+        id="connection"
+        title="Connection"
+        description="Configure your Azure DevOps organization, project, and authentication."
+      >
+        <SettingsRow
+          label="Organization"
+          description={<>From https://dev.azure.com/<span className="font-medium">your-org</span></>}
+        >
+          <Input
+            id="organization"
+            value={organization}
+            onChange={(e) => setOrganization(e.target.value)}
+            placeholder="your-organization"
+            disabled={isConnectionSaving}
+            maxLength={MAX_ORG_LENGTH}
+            autoComplete="off"
           />
+        </SettingsRow>
 
-          <div className="space-y-4 pl-9">
-            {/* Organization - sized for typical org names (~15-25 chars) */}
-            <div className="space-y-2">
-              <Label htmlFor="organization">
-                Organization <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="organization"
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
-                placeholder="your-organization"
-                disabled={isConnectionSaving}
-                className="max-w-xs"
-                maxLength={MAX_ORG_LENGTH}
-                autoComplete="off"
-              />
-              <Text variant="help">
-                From https://dev.azure.com/<span className="font-medium">your-org</span>
-              </Text>
-            </div>
+        <SettingsRow label="Project">
+          <Input
+            id="project"
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+            placeholder="MyProject"
+            disabled={isConnectionSaving}
+            maxLength={MAX_PROJECT_LENGTH}
+            autoComplete="off"
+          />
+        </SettingsRow>
 
-            {/* Project - sized for typical project names (~15-25 chars) */}
-            <div className="space-y-2">
-              <Label htmlFor="project">
-                Project <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="project"
-                value={project}
-                onChange={(e) => setProject(e.target.value)}
-                placeholder="MyProject"
-                disabled={isConnectionSaving}
-                className="max-w-xs"
-                maxLength={MAX_PROJECT_LENGTH}
-                autoComplete="off"
-              />
-            </div>
+        <SettingsRow
+          label="Personal access token"
+          description={config ? 'Leave blank to keep saved token.' : 'Work Items (Read) scope required.'}
+        >
+          <RevealableInput
+            id="patToken"
+            value={patToken}
+            onChange={(event) => setPatToken(event.target.value)}
+            placeholder="••••••••••"
+            disabled={isConnectionSaving}
+            isConfigured={!!config?.pat_token_encrypted}
+          />
+        </SettingsRow>
 
-            {/* PAT Token - wider for long tokens, but masked so visual cue less critical */}
-            <div className="max-w-sm">
-              <RevealableInput
-                id="patToken"
-                label="Personal access token"
-                value={patToken}
-                onChange={(event) => setPatToken(event.target.value)}
-                placeholder="••••••••••"
-                helpText={`Work Items (Read) scope.${config ? ' Leave blank to keep saved token.' : ''}`}
-                disabled={isConnectionSaving}
-                required
-                isConfigured={!!config?.pat_token_encrypted}
-              />
-            </div>
-
+        {(testResult || result.serverError) && (
+          <div className="py-4 border-b border-border/40 last:border-b-0">
             {testResult && (
-              <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon className="max-w-sm">
+              <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon>
                 {testResult.message}
               </InfoBox>
             )}
-
             {result.serverError && (
-              <InfoBox variant="error" showIcon className="max-w-sm">
+              <InfoBox variant="error" showIcon>
                 {result.serverError}
               </InfoBox>
             )}
           </div>
-        </CardContent>
-        <CardFooter>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleTest}
-            disabled={isTesting || isConnectionSaving || !organization || !project || (!patToken && !config)}
-          >
-            {isTesting ? 'Testing…' : 'Test connection'}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSaveConnection}
-            disabled={isConnectionSaving || isTesting || !organization || !project || !hasConnectionChanges}
-          >
-            {isConnectionSaving ? 'Saving…' : 'Save'}
-          </Button>
-        </CardFooter>
-      </Card>
+        )}
 
-      {/* Step 2: Scope (Work Item Types + Area Paths) */}
-      <Card id="scope" className="scroll-mt-20">
-        <CardContent className="relative pt-6 space-y-6">
+        <SettingsRow label="">
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleTest}
+              disabled={isTesting || isConnectionSaving || !organization || !project || (!patToken && !config)}
+            >
+              {isTesting ? 'Testing…' : 'Test connection'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSaveConnection}
+              disabled={isConnectionSaving || isTesting || !organization || !project || !hasConnectionChanges}
+            >
+              {isConnectionSaving ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </SettingsRow>
+      </SettingsCard>
+
+      {/* Scope */}
+      <SettingsCard
+        id="scope"
+        title="Scope"
+        description="Define which work items to include in reviews by type and area path."
+      >
+        <div className="relative">
           <SavingIndicator isSaving={isWorkItemTypeRulesSaving || isScopeRulesSaving} position="card" />
-          <StepHeader
-            step={2}
-            title="Scope"
-            description="Define which work items to include in reviews by type and area path."
-          />
 
-          <div className="space-y-6 pl-9">
-            {/* Work Item Types */}
-            <div className="space-y-3">
-              <Label>Work item types</Label>
-              <WorkItemTypeConfig
-                workItemTypeRules={workItemTypeRules}
-                onRulesChange={handleWorkItemTypeRulesChange}
-                isAdoConnected={isAdoConnected}
-                disabled={false}
-                isSaving={isWorkItemTypeRulesSaving}
-                error={workItemTypeRulesError}
-              />
-            </div>
-
-            {/* Area Paths */}
-            <div className="space-y-3">
-              <Label>Area paths</Label>
-              <ScopeConfig
-                scopeRules={scopeRules}
-                onRulesChange={handleScopeRulesChange}
-                isAdoConnected={isAdoConnected}
-                disabled={false}
-                isSaving={isScopeRulesSaving}
-                error={scopeRulesError}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Step 3: Review Fields */}
-      <Card id="review-fields" className="scroll-mt-20">
-        <CardContent className="relative pt-6 space-y-4">
-          <SavingIndicator isSaving={isReviewFieldsSaving} position="card" />
-          <StepHeader
-            step={3}
-            title="Review Fields"
-            description={`Choose up to ${MAX_REVIEW_FIELDS} fields for reviewers.`}
-          />
-
-          <div className="space-y-4 pl-9">
-            {!isAdoConnected && (
-              <InfoBox variant="warning" showIcon>
-                Connect to Azure DevOps above to configure review fields.
-              </InfoBox>
-            )}
-
-            {/* Search input - shown first so selected fields appear below */}
-            {canAddMoreFields && isAdoConnected && (
-              <div className="relative max-w-md">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="field-search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onFocus={() => setIsSearchFocused(true)}
-                    onBlur={() => {
-                      setTimeout(() => setIsSearchFocused(false), 200)
-                    }}
-                    placeholder="Search Azure DevOps fields..."
-                    className="pl-10"
-                    disabled={isReviewFieldsSaving}
-                    autoComplete="off"
-                    maxLength={MAX_SEARCH_LENGTH}
-                  />
-                  {isSearching && (
-                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
-                  )}
-                </div>
-                {searchQuery.length > 0 && searchQuery.length < MIN_SEARCH_CHARS && (
-                  <Text variant="help" className="mt-1">
-                    Type at least {MIN_SEARCH_CHARS} characters to search
-                  </Text>
-                )}
-
-                {/* Search results dropdown */}
-                {showSearchResults && (
-                  <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-64 overflow-auto rounded-md border bg-popover shadow-md">
-                    <ul className="py-1" role="listbox">
-                      {effectiveSearchResults.map((result) => {
-                        const isSelected = reviewFields.some(
-                          (f) => f.id === generateFieldId(result.referenceName)
-                        )
-
-                        return (
-                          <li key={result.referenceName}>
-                            <button
-                              type="button"
-                              className={`w-full px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed ${
-                                isSelected ? 'opacity-50' : ''
-                              }`}
-                              onClick={() => !isSelected && handleAddField(result)}
-                              disabled={isSelected || isReviewFieldsSaving}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="font-medium truncate">{result.name}</div>
-                                  <div className="text-xs text-muted-foreground truncate">{result.referenceName}</div>
-                                </div>
-                                <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-                                  {result.type}
-                                </span>
-                              </div>
-                            </button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Selected fields list - shown below search */}
-            {reviewFields.length > 0 && (
-              <div className="space-y-2">
-                {reviewFields.map((field) => (
-                  <div
-                    key={field.id}
-                    className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-xs font-medium text-primary">
-                        {field.priority}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium truncate">{field.label}</div>
-                        <div className="text-xs text-muted-foreground truncate">{field.adoReferenceName}</div>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleRemoveField(field.id)}
-                      disabled={isReviewFieldsSaving}
-                      aria-label={`Remove ${field.label}`}
-                      className="shrink-0 ml-2"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {reviewFieldsError && (
-              <RetryableError
-                message={reviewFieldsError}
-                onRetry={handleRetryReviewFields}
-                isRetrying={isReviewFieldsSaving}
-                className="max-w-md"
-              />
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Step 4: Metadata Fields */}
-      <Card id="metadata-fields" className="scroll-mt-20">
-        <CardContent className="relative pt-6 space-y-4">
-          <SavingIndicator isSaving={isMetadataSaving} position="card" />
-          <StepHeader
-            step={4}
-            title="Metadata Fields"
-            description="Choose up to 5 Azure DevOps fields to display as context during review."
-          />
-
-          <div className="space-y-4 pl-9">
-            <MetadataFieldsConfig
-              selectedFields={metadataFields}
-              onFieldsChange={handleMetadataFieldsChange}
+          {/* Work Item Types */}
+          <div className="py-4 border-b border-border/40">
+            <Label className="mb-3 block">Work item types</Label>
+            <WorkItemTypeConfig
+              workItemTypeRules={workItemTypeRules}
+              onRulesChange={handleWorkItemTypeRulesChange}
               isAdoConnected={isAdoConnected}
               disabled={false}
-              isSaving={isMetadataSaving}
-              error={metadataError}
+              isSaving={isWorkItemTypeRulesSaving}
+              error={workItemTypeRulesError}
             />
           </div>
-        </CardContent>
-      </Card>
+
+          {/* Area Paths */}
+          <div className="py-4">
+            <Label className="mb-3 block">Area paths</Label>
+            <ScopeConfig
+              scopeRules={scopeRules}
+              onRulesChange={handleScopeRulesChange}
+              isAdoConnected={isAdoConnected}
+              disabled={false}
+              isSaving={isScopeRulesSaving}
+              error={scopeRulesError}
+            />
+          </div>
+        </div>
+      </SettingsCard>
+
+      {/* Review Fields */}
+      <SettingsCard
+        id="review-fields"
+        title="Review Fields"
+        description={`Choose up to ${MAX_REVIEW_FIELDS} fields for reviewers to validate.`}
+      >
+        <div className="relative py-4">
+          <SavingIndicator isSaving={isReviewFieldsSaving} position="card" />
+
+          {!isAdoConnected && (
+            <InfoBox variant="warning" showIcon>
+              Connect to Azure DevOps above to configure review fields.
+            </InfoBox>
+          )}
+
+          {/* Search input - shown first so selected fields appear below */}
+          {canAddMoreFields && isAdoConnected && (
+            <div className="relative">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="field-search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => {
+                    setTimeout(() => setIsSearchFocused(false), 200)
+                  }}
+                  placeholder="Search Azure DevOps fields..."
+                  className="pl-10"
+                  disabled={isReviewFieldsSaving}
+                  autoComplete="off"
+                  maxLength={MAX_SEARCH_LENGTH}
+                />
+                {isSearching && (
+                  <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+                )}
+              </div>
+              {searchQuery.length > 0 && searchQuery.length < MIN_SEARCH_CHARS && (
+                <Text variant="help" className="mt-1">
+                  Type at least {MIN_SEARCH_CHARS} characters to search
+                </Text>
+              )}
+
+              {/* Search results dropdown */}
+              {showSearchResults && (
+                <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-64 overflow-auto rounded-md border bg-popover shadow-md">
+                  <ul className="py-1" role="listbox">
+                    {effectiveSearchResults.map((result) => {
+                      const isSelected = reviewFields.some(
+                        (f) => f.id === generateFieldId(result.referenceName)
+                      )
+
+                      return (
+                        <li key={result.referenceName}>
+                          <button
+                            type="button"
+                            className={`w-full px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isSelected ? 'opacity-50' : ''
+                            }`}
+                            onClick={() => !isSelected && handleAddField(result)}
+                            disabled={isSelected || isReviewFieldsSaving}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-medium truncate">{result.name}</div>
+                                <div className="text-xs text-muted-foreground truncate">{result.referenceName}</div>
+                              </div>
+                              <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
+                                {result.type}
+                              </span>
+                            </div>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Selected fields list - shown below search */}
+          {reviewFields.length > 0 && (
+            <div className="space-y-2 mt-4">
+              {reviewFields.map((field) => (
+                <div
+                  key={field.id}
+                  className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-xs font-medium text-primary">
+                      {field.priority}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium truncate">{field.label}</div>
+                      <div className="text-xs text-muted-foreground truncate">{field.adoReferenceName}</div>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRemoveField(field.id)}
+                    disabled={isReviewFieldsSaving}
+                    aria-label={`Remove ${field.label}`}
+                    className="shrink-0 ml-2"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {reviewFieldsError && (
+            <RetryableError
+              message={reviewFieldsError}
+              onRetry={handleRetryReviewFields}
+              isRetrying={isReviewFieldsSaving}
+              className="mt-4"
+            />
+          )}
+        </div>
+      </SettingsCard>
+
+      {/* Metadata Fields */}
+      <SettingsCard
+        id="metadata-fields"
+        title="Metadata Fields"
+        description="Choose up to 5 Azure DevOps fields to display as context during review."
+      >
+        <div className="relative py-4">
+          <SavingIndicator isSaving={isMetadataSaving} position="card" />
+          <MetadataFieldsConfig
+            selectedFields={metadataFields}
+            onFieldsChange={handleMetadataFieldsChange}
+            isAdoConnected={isAdoConnected}
+            disabled={false}
+            isSaving={isMetadataSaving}
+            error={metadataError}
+          />
+        </div>
+      </SettingsCard>
     </div>
   )
 }
