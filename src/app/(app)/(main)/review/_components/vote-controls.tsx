@@ -1,6 +1,7 @@
-﻿import { X, Check } from 'lucide-react'
+import { X, Check } from 'lucide-react'
 
 import { Button } from '@/components/button'
+import { InfoBox } from '@/components/info-box'
 import { Kbd } from './kbd'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'
 
@@ -22,45 +23,45 @@ export default function VoteControls({
 
   return (
     <>
-      {/* Error message on left side of footer */}
+      {/* Error message using InfoBox component */}
       {errorMessage && (
-        <p className="mr-auto text-sm text-destructive" role="status">
+        <InfoBox variant="error" showIcon className="w-full">
           {errorMessage}
-        </p>
+        </InfoBox>
       )}
 
-      {/* Unclear button - negative action */}
+      {/* Nope button - negative action */}
       <Button
         type="button"
         variant="outline"
         size="lg"
         disabled={disabled}
         onClick={() => onVote('NO')}
-        aria-label={`Mark ${fieldLabel} as unclear`}
+        aria-label={`Vote nope on ${fieldLabel}`}
         className="min-w-[140px] cursor-pointer justify-between transition-all hover:border-destructive/50 hover:bg-destructive/5"
       >
         <span className="flex items-center gap-2">
           <X className="size-4" aria-hidden />
-          <span>Unclear</span>
+          <span>Nope</span>
         </span>
         <Kbd variant="muted" aria-hidden className="hidden sm:inline-flex">
           ←
         </Kbd>
       </Button>
 
-      {/* Clear button - positive action */}
+      {/* Like button - positive action */}
       <Button
         type="button"
         variant="default"
         size="lg"
         disabled={disabled}
         onClick={() => onVote('YES')}
-        aria-label={`Mark ${fieldLabel} as clear`}
+        aria-label={`Vote like on ${fieldLabel}`}
         className="min-w-[140px] cursor-pointer justify-between transition-all hover:scale-[1.01]"
       >
         <span className="flex items-center gap-2">
           <Check className="size-4" aria-hidden />
-          <span>Clear</span>
+          <span>Like</span>
         </span>
         <Kbd variant="muted" aria-hidden className="hidden sm:inline-flex">
           →

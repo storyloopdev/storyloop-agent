@@ -1,15 +1,23 @@
 /**
  * ReviewLayout - Server Component
  *
- * Two-column layout for the review page with:
- * - Main card as hero (prominent, shadow-lg)
- * - Context sidebar (always visible but secondary, shadow-sm)
- * - Vote controls in CardFooter (Storybook pattern)
+ * VSCode-style layout with:
+ * - Main card centered in viewport (field pill + content + vote controls)
+ * - Comments section below card with thin border separator
+ * - Context sidebar docked to browser right edge (fixed position)
+ * - Mobile: sidebar hidden, accessible via Sheet
  */
 
 import { Card, CardContent, CardFooter } from '@/components/card'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarProvider,
+  SidebarInset,
+} from '@/components/sidebar'
 import FieldSection from './_components/field-section'
 import ContextPanel from './_components/context-panel'
+import { MobileContextSheet } from './_components/mobile-context-sheet'
 import { ApprovalIndicator } from './_components/approval-indicator'
 import type { ReviewCandidate } from '@shared/types'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
@@ -19,6 +27,7 @@ interface ReviewLayoutProps {
   metadataFields: MetadataFieldConfig[]
   approvalThreshold: number
   children: React.ReactNode // For the client-side vote controls
+  commentsSection?: React.ReactNode // For the comments section below the card
 }
 
 export function ReviewLayout({
@@ -26,11 +35,18 @@ export function ReviewLayout({
   metadataFields,
   approvalThreshold,
   children,
+  commentsSection,
 }: ReviewLayoutProps) {
   return (
-    <>
-      {/* Main review card - hero prominence */}
-      <div className="flex w-full flex-1 justify-center">
+    <SidebarProvider defaultOpen={true} style={{ '--sidebar-width': '18rem' } as React.CSSProperties}>
+      {/* Main content - transparent bg so only card has white background */}
+      <SidebarInset className="flex flex-1 flex-col items-center py-6 px-4 bg-transparent">
+        {/* Mobile: Context trigger */}
+        <div className="w-full max-w-2xl mb-4 flex items-center justify-end lg:hidden">
+          <MobileContextSheet candidate={candidate} metadataFields={metadataFields} />
+        </div>
+
+        {/* Main review card */}
         <Card className="w-full max-w-2xl border-border/40 bg-card">
           <CardContent className="space-y-8 p-10">
             <FieldSection
@@ -46,17 +62,26 @@ export function ReviewLayout({
             )}
           </CardContent>
 
-          {/* Vote controls in footer (Storybook CardFooter pattern) */}
+          {/* Vote controls in footer */}
           <CardFooter className="justify-center gap-4">
             {children}
           </CardFooter>
         </Card>
-      </div>
 
-      {/* Context sidebar - secondary prominence */}
-      <aside className="w-full max-w-sm">
-        <ContextPanel candidate={candidate} metadataFields={metadataFields} />
-      </aside>
-    </>
+        {/* Comments section below card */}
+        {commentsSection && (
+          <div className="w-full max-w-2xl mt-6 pt-6 border-t border-border/30">
+            {commentsSection}
+          </div>
+        )}
+      </SidebarInset>
+
+      {/* Docked sidebar - FIXED to browser right edge with subtle border */}
+      <Sidebar side="right" className="border-l border-border/40">
+        <SidebarContent className="p-5 pt-6">
+          <ContextPanel candidate={candidate} metadataFields={metadataFields} />
+        </SidebarContent>
+      </Sidebar>
+    </SidebarProvider>
   )
 }

@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
 import { Badge } from '@/components/badge'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 import type { ReviewCandidate } from '@shared/types'
@@ -11,9 +10,9 @@ interface ContextPanelProps {
 export default function ContextPanel({ candidate, metadataFields }: ContextPanelProps) {
   if (!candidate) {
     return (
-      <Card className="border-0 bg-card/80 p-6 text-sm text-muted-foreground shadow-sm">
+      <div className="text-sm text-muted-foreground">
         <p>No additional context available.</p>
-      </Card>
+      </div>
     )
   }
 
@@ -24,6 +23,7 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
     ? metadataFields.map((field) => ({
         label: field.label,
         type: field.type,
+        adoReferenceName: field.adoReferenceName,
         value: context?.[field.adoReferenceName] ?? null,
       }))
     : []
@@ -31,43 +31,34 @@ export default function ContextPanel({ candidate, metadataFields }: ContextPanel
   const hasMetadata = metadataEntries.length > 0
 
   return (
-    <Card className="border-border/40 bg-card/90 backdrop-blur">
-      <CardHeader className="space-y-3 pb-4">
-        <CardTitle className="text-sm font-semibold text-muted-foreground">
-          Review context
-        </CardTitle>
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground/80">
-            Additional details to help with your decision.
-          </p>
-          {candidate.kind === 'AI_SUGGESTION' && (
-            <Badge variant="outline" className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
-              Suggestion
-            </Badge>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        {hasMetadata ? (
-          <dl className="space-y-3">
-            {metadataEntries.map(({ label, type, value }) => (
-              <div key={label} className="flex items-start justify-between gap-4 text-xs">
-                <dt className="font-medium text-muted-foreground">
-                  {label}
-                </dt>
-                <dd className="text-right text-foreground">
-                  {formatMetadataValue(type, value)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            Configure metadata fields in Settings to see work item details.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-5">
+      {/* AI Suggestion badge (if applicable) */}
+      {candidate.kind === 'AI_SUGGESTION' && (
+        <Badge variant="outline" className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+          Suggestion
+        </Badge>
+      )}
+
+      {/* Metadata list - no header, Linear-style */}
+      {hasMetadata ? (
+        <dl className="space-y-5">
+          {metadataEntries.map(({ label, type, adoReferenceName, value }) => (
+            <div key={label} className="space-y-1">
+              <dt className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">
+                {label}
+              </dt>
+              <dd className="text-sm text-foreground leading-relaxed">
+                {formatMetadataValue(type, value, adoReferenceName)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-xs text-muted-foreground/60">
+          No metadata fields configured.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -79,10 +70,36 @@ const metadataDateFormatter = new Intl.DateTimeFormat('en-US', {
 /**
  * Format a metadata value based on its ADO field type
  */
-function formatMetadataValue(type: string, value: unknown): string {
+function formatMetadataValue(type: string, value: unknown, adoReferenceName: string): string {
   if (value === null || value === undefined || value === '') {
     return '-'
   }
+
+  // Handle objects first (regardless of declared type) to avoid [object Object]
+  if (typeof value === 'object' && value !== null) {
+    const obj = value as Record<string, unknown>
+    // Try common ADO identity field patterns
+    if (obj.displayName && typeof obj.displayName === 'string') {
+      return obj.displayName
+    }
+    if (obj.uniqueName && typeof obj.uniqueName === 'string') {
+      return obj.uniqueName
+    }
+    if (obj.name && typeof obj.name === 'string') {
+      return obj.name
+    }
+    // Fallback: try to extract first string property or return JSON
+    const firstStringValue = Object.values(obj).find(v => typeof v === 'string')
+    if (firstStringValue) {
+      return firstStringValue as string
+    }
+    return '-'
+  }
+
+  // Check if this is an ID field (should not have locale formatting)
+  const isIdField = adoReferenceName === 'System.Id' ||
+                    adoReferenceName.endsWith('.Id') ||
+                    adoReferenceName.toLowerCase().includes('workitemid')
 
   switch (type.toLowerCase()) {
     case 'datetime': {
@@ -97,21 +114,14 @@ function formatMetadataValue(type: string, value: unknown): string {
     case 'double': {
       const num = Number(value)
       if (!Number.isNaN(num)) {
-        return num.toLocaleString()
+        // Don't apply locale formatting to IDs
+        return isIdField ? String(num) : num.toLocaleString()
       }
       return String(value)
     }
     case 'boolean':
       return value === true || value === 'true' ? 'Yes' : 'No'
-    case 'identity':
-      // Identity fields contain complex objects with displayName
-      if (typeof value === 'object' && value !== null) {
-        const identityValue = value as { displayName?: string; uniqueName?: string }
-        return identityValue.displayName || identityValue.uniqueName || 'Unknown'
-      }
-      return String(value)
     default:
       return String(value)
   }
 }
-

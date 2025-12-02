@@ -1,11 +1,24 @@
+/**
+ * ReviewLoading - Route Loading State
+ *
+ * Uses SidebarProvider (client component) to match the review page layout.
+ * Next.js loading.tsx files can be client components per framework conventions.
+ */
+import type React from 'react'
 import { Card, CardContent, CardFooter } from '@/components/card'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarProvider,
+  SidebarInset,
+} from '@/components/sidebar'
 import { Skeleton } from '@/components/skeleton'
 
 export default function ReviewLoading() {
   return (
-    <>
-      {/* Main card skeleton */}
-      <div className="flex w-full flex-1 justify-center">
+    <SidebarProvider defaultOpen={true} style={{ '--sidebar-width': '18rem' } as React.CSSProperties}>
+      {/* Main content skeleton */}
+      <SidebarInset className="flex flex-1 flex-col items-center py-6 px-4 bg-transparent">
         <Card className="w-full max-w-2xl border-border/40 bg-card">
           <CardContent className="space-y-8 p-10">
             {/* Field pill */}
@@ -29,28 +42,29 @@ export default function ReviewLoading() {
             <Skeleton className="h-11 w-36 rounded-lg" />
           </CardFooter>
         </Card>
-      </div>
 
-      {/* Context panel skeleton */}
-      <aside className="w-full max-w-sm">
-        <Card className="border-border/40 bg-card/90">
-          <CardContent className="space-y-4 p-6">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-3 w-full" />
-            <div className="space-y-3 pt-2">
-              <div className="flex justify-between">
+        {/* Comments skeleton */}
+        <div className="w-full max-w-2xl mt-6 pt-6 border-t border-border/30">
+          <Skeleton className="h-4 w-32 mb-4" />
+          <Skeleton className="h-10 w-full rounded-lg" />
+        </div>
+      </SidebarInset>
+
+      {/* Sidebar skeleton */}
+      <Sidebar side="right" className="border-l border-border/40">
+        <SidebarContent className="p-5 pt-6">
+          <div className="space-y-5">
+            {/* Metadata skeleton entries */}
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="space-y-1">
                 <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-4 w-full" />
               </div>
-              <div className="flex justify-between">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-3 w-16" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </aside>
-    </>
+            ))}
+          </div>
+        </SidebarContent>
+      </Sidebar>
+    </SidebarProvider>
   )
 }
 
