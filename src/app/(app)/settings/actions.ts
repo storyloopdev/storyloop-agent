@@ -109,9 +109,12 @@ export const testConnection = adminAction
 /**
  * Updates the Azure DevOps connection configuration
  * Tests the connection before saving
- * Admin-only action (for settings page)
+ * Admin-only action (for settings page) - base action with middleware context
+ *
+ * Use updateConnectionAction with useAction for imperative calls
+ * Use updateConnection with useActionState for form submissions
  */
-export const updateConnection = adminAction
+export const updateConnectionAction = adminAction
   .schema(SetupConnectionSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     const config = await setupService.getConfiguration(ctx.workspaceId)
@@ -157,6 +160,74 @@ export const updateConnection = adminAction
       success: true,
     }
   })
+
+/** State shape for updateConnection form action */
+export type UpdateADOConnectionState = {
+  success: boolean
+  message?: string
+  organization?: string
+  project?: string
+}
+
+/**
+ * Form action wrapper for useActionState
+ * Extracts form data and calls the safe action
+ */
+export async function updateConnection(
+  _prevState: UpdateADOConnectionState,
+  formData: FormData
+): Promise<UpdateADOConnectionState> {
+  const organization = formData.get('organization')
+  const project = formData.get('project')
+  const patToken = formData.get('patToken')
+
+  if (typeof organization !== 'string' || !organization.trim()) {
+    return { success: false, message: 'Organization is required' }
+  }
+
+  if (typeof project !== 'string' || !project.trim()) {
+    return { success: false, message: 'Project is required' }
+  }
+
+  const result = await updateConnectionAction({
+    organization: organization.trim(),
+    project: project.trim(),
+    patToken: typeof patToken === 'string' && patToken.trim() ? patToken.trim() : undefined,
+  })
+
+  if (result?.serverError) {
+    return {
+      success: false,
+      message: result.serverError,
+      organization: organization.trim(),
+      project: project.trim(),
+    }
+  }
+
+  if (result?.validationErrors) {
+    const firstError =
+      result.validationErrors.organization?._errors?.[0] ||
+      result.validationErrors.project?._errors?.[0] ||
+      result.validationErrors.patToken?._errors?.[0]
+    return {
+      success: false,
+      message: firstError || 'Validation failed',
+      organization: organization.trim(),
+      project: project.trim(),
+    }
+  }
+
+  if (result?.data?.success) {
+    return {
+      success: true,
+      message: 'Configuration saved successfully.',
+      organization: organization.trim(),
+      project: project.trim(),
+    }
+  }
+
+  return { success: false, message: 'An unexpected error occurred' }
+}
 
 /**
  * Updates connection during onboarding (no admin role required)

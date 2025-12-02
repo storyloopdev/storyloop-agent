@@ -1,12 +1,21 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+/**
+ * ProfileCompletion - Client Component
+ *
+ * Must be client: uses useActionState for form state management
+ * and useRouter for navigation after successful profile completion.
+ *
+ * Uses Next.js recommended pattern: useActionState + form action
+ */
+
+import { useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { Label } from '@/components/label'
 import { AlertTriangle, User, AtSign, ArrowRight } from 'lucide-react'
-import { completeProfile } from './actions'
+import { completeProfile, type CompleteProfileState } from './actions'
 import { cn } from '@shared/utils'
 
 interface Props {
@@ -23,11 +32,18 @@ interface Props {
   hasWorkspace?: boolean
 }
 
+const initialState: CompleteProfileState = {
+  success: false,
+  message: undefined,
+  hasWorkspace: undefined,
+}
+
 export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
   const actualHasWorkspace = hasWorkspace
   const router = useRouter()
-  const [isPending, startTransition] = useTransition()
-  const [error, setError] = useState<string>()
+
+  // useActionState for form submission with progressive enhancement
+  const [state, formAction, isPending] = useActionState(completeProfile, initialState)
 
   // Controlled form state - initialize from OAuth provider data
   const [name, setName] = useState(user.user_metadata?.full_name || user.user_metadata?.name || '')
@@ -36,63 +52,18 @@ export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
   // Extract display name for welcome message
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'there'
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-
-    setError(undefined)
-    startTransition(async () => {
-      try {
-        const result = await completeProfile({ name, username })
-
-        // Check for any errors from next-safe-action
-        if (result?.serverError) {
-          const errorMessage = typeof result.serverError === 'string'
-            ? result.serverError
-            : 'Profile update failed'
-          setError(errorMessage)
-          return
-        }
-
-        if (result?.validationErrors) {
-          // Extract the first validation error message
-          const validationErrors = result.validationErrors as Record<string, unknown>
-          const firstErrorField = Object.keys(validationErrors)[0]
-          const firstErrorValue = validationErrors[firstErrorField]
-
-          let errorMessage = 'Validation error'
-          if (firstErrorValue && typeof firstErrorValue === 'object' && firstErrorValue !== null && '_errors' in firstErrorValue) {
-            const zodError = firstErrorValue as { _errors?: string[] }
-            errorMessage = zodError._errors?.[0] || errorMessage
-          } else if (Array.isArray(firstErrorValue)) {
-            errorMessage = String(firstErrorValue[0])
-          } else if (typeof firstErrorValue === 'string') {
-            errorMessage = firstErrorValue
-          }
-
-          setError(errorMessage)
-          return
-        }
-
-        // Success - redirect based on whether user has workspace
-        // Use the fresh hasWorkspace value from the server response
-        // Invited users go directly to app, new users need to complete onboarding
-        const userhasWorkspace = result.data?.hasWorkspace ?? false
-
-        if (userhasWorkspace) {
-          router.push('/review')
-        } else {
-          router.push('/onboarding')
-        }
-      } catch (err) {
-        const errorMessage = err instanceof Error
-          ? err.message
-          : typeof err === 'string'
-            ? err
-            : 'An unexpected error occurred'
-        setError(errorMessage)
+  // Redirect after successful profile completion
+  useEffect(() => {
+    if (state.success) {
+      // Use the fresh hasWorkspace value from the server response
+      // Invited users go directly to app, new users need to complete onboarding
+      if (state.hasWorkspace) {
+        router.push('/review')
+      } else {
+        router.push('/onboarding')
       }
-    })
-  }
+    }
+  }, [state.success, state.hasWorkspace, router])
 
   return (
     <div className="w-full max-w-lg">
@@ -128,7 +99,7 @@ export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
         </div>
 
         {/* Form section */}
-        <form onSubmit={handleSubmit} className="px-6 py-6" noValidate>
+        <form action={formAction} className="px-6 py-6" noValidate>
           <div className="space-y-6">
             {/* Full Name field */}
             <div className="space-y-2">
@@ -147,13 +118,14 @@ export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="John Doe"
                   autoComplete="name"
+                  disabled={isPending}
                   className={cn(
                     'pl-9',
-                    error && 'border-red-300 focus-visible:outline-red-400'
+                    state.message && 'border-red-300 focus-visible:outline-red-400'
                   )}
                   required
                   aria-required="true"
-                  aria-invalid={!!error}
+                  aria-invalid={!!state.message}
                   aria-describedby="name-help"
                 />
               </div>
@@ -179,13 +151,14 @@ export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="johndoe"
                   autoComplete="username"
+                  disabled={isPending}
                   className={cn(
                     'pl-9',
-                    error && 'border-red-300 focus-visible:outline-red-400'
+                    state.message && 'border-red-300 focus-visible:outline-red-400'
                   )}
                   required
                   aria-required="true"
-                  aria-invalid={!!error}
+                  aria-invalid={!!state.message}
                   aria-describedby="username-help"
                 />
               </div>
@@ -195,7 +168,7 @@ export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
             </div>
 
             {/* Error message */}
-            {error && (
+            {state.message && !state.success && (
               <div role="alert" aria-live="polite" className="border border-red-200 bg-red-50/50 px-4 py-3">
                 <div className="flex items-start gap-3">
                   <div className="shrink-0 mt-0.5 text-red-700" aria-hidden="true">
@@ -206,7 +179,7 @@ export function ProfileCompletion({ user, hasWorkspace = false }: Props) {
                       Please check your information
                     </div>
                     <div className="text-sm text-neutral-900">
-                      {error}
+                      {state.message}
                     </div>
                   </div>
                 </div>

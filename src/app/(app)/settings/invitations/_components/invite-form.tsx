@@ -3,11 +3,13 @@
 /**
  * InviteForm - Client Component
  *
- * Must be client: controlled form inputs, useTransition for pending state,
- * clipboard API access for copying invitation links.
+ * Must be client: uses useActionState for form state management
+ * and clipboard API access for copying invitation links.
+ *
+ * Uses Next.js recommended pattern: useActionState + form action
  */
 
-import { useState, useTransition } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { SettingsCard } from '@/components/settings-card'
 import { SettingsRow } from '@/components/settings-row'
@@ -22,9 +24,7 @@ import {
 } from '@/components/select'
 import { Loader2, Mail, X, Copy, Link2 } from 'lucide-react'
 import { Notification, notify } from '@/components/notification'
-import { inviteUser } from '@/app/(app)/workspaces/actions'
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { inviteUser, type InviteUserState } from '@/app/(app)/workspaces/actions'
 
 async function copyInvitationLink(token: string): Promise<boolean> {
   const inviteLink = `${window.location.origin}/invitations/${token}`
@@ -37,66 +37,47 @@ async function copyInvitationLink(token: string): Promise<boolean> {
   }
 }
 
+const initialState: InviteUserState = {
+  success: false,
+  message: undefined,
+  invitation: undefined,
+  emailSent: undefined,
+  emailError: undefined,
+}
+
 export function InviteForm() {
   const router = useRouter()
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'MEMBER' | 'ADMIN'>('MEMBER')
-  const [isPending, startTransition] = useTransition()
-  const [formError, setFormError] = useState<string | null>(null)
   const [justCreatedToken, setJustCreatedToken] = useState<string | null>(null)
 
-  const handleInvite = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setFormError(null)
-    setJustCreatedToken(null)
+  // useActionState for form submission with progressive enhancement
+  const [state, formAction, isPending] = useActionState(inviteUser, initialState)
 
-    const trimmedEmail = inviteEmail.trim()
-    if (!trimmedEmail) {
-      setFormError('Email is required')
-      return
+  // Handle success: show notifications, reset form, refresh page
+  useEffect(() => {
+    if (state.success && state.invitation) {
+      // Reset email input
+      setInviteEmail('')
+
+      // Store token for copy link display
+      if (state.invitation.token) {
+        setJustCreatedToken(state.invitation.token)
+      }
+
+      // Show appropriate notification
+      if (state.emailSent) {
+        notify.success(`Invitation sent to ${state.invitation.email}`, 'toast')
+      } else if (state.emailError) {
+        notify.warning('Invitation created but email failed to send. Copy the link below to share manually.', 'toast')
+      } else {
+        notify.success(`Invitation created. Copy the link below to share with ${state.invitation.email}.`, 'toast')
+      }
+
+      // Refresh to update the pending invitations list
+      router.refresh()
     }
-
-    if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setFormError('Please enter a valid email address')
-      return
-    }
-
-    startTransition(async () => {
-      const result = await inviteUser({ email: trimmedEmail, role: inviteRole })
-
-      if (result?.serverError) {
-        setFormError(result.serverError)
-        notify.error('Failed to send invitation. Please try again.', 'toast')
-        return
-      }
-
-      if (result?.validationErrors) {
-        const errorMessages = Object.values(result.validationErrors).flat().join(', ')
-        setFormError(errorMessages)
-        return
-      }
-
-      if (result?.data?.invitation) {
-        setInviteEmail('')
-        setFormError(null)
-
-        if (result.data.invitation.token) {
-          setJustCreatedToken(result.data.invitation.token)
-        }
-
-        if (result.data.emailSent) {
-          notify.success(`Invitation sent to ${trimmedEmail}`, 'toast')
-        } else if (result.data.emailError) {
-          notify.warning('Invitation created but email failed to send. Copy the link below to share manually.', 'toast')
-        } else {
-          notify.success(`Invitation created. Copy the link below to share with ${trimmedEmail}.`, 'toast')
-        }
-
-        // Refresh to update the pending invitations list
-        router.refresh()
-      }
-    })
-  }
+  }, [state.success, state.invitation, state.emailSent, state.emailError, router])
 
   const handleCopyLink = async (token: string) => {
     const success = await copyInvitationLink(token)
@@ -108,7 +89,7 @@ export function InviteForm() {
   }
 
   return (
-    <form onSubmit={handleInvite} noValidate>
+    <form action={formAction} noValidate>
       <SettingsCard>
         <SettingsRow
           label="Email address"
@@ -116,18 +97,16 @@ export function InviteForm() {
         >
           <Input
             id="email"
+            name="email"
             type="email"
             placeholder="colleague@example.com"
             value={inviteEmail}
-            onChange={(e) => {
-              setInviteEmail(e.target.value)
-              setFormError(null)
-            }}
+            onChange={(e) => setInviteEmail(e.target.value)}
             disabled={isPending}
             autoComplete="email"
             required
             aria-required="true"
-            aria-invalid={!!formError}
+            aria-invalid={!!state.message && !state.success}
             className="w-full"
           />
         </SettingsRow>
@@ -135,6 +114,8 @@ export function InviteForm() {
           label="Role"
           description="Select the permissions for this team member"
         >
+          {/* Hidden input for form submission since Select doesn't support name */}
+          <input type="hidden" name="role" value={inviteRole} />
           <Select
             value={inviteRole}
             onValueChange={(value) => setInviteRole(value as 'MEMBER' | 'ADMIN')}
@@ -149,11 +130,11 @@ export function InviteForm() {
             </SelectContent>
           </Select>
         </SettingsRow>
-        {formError && (
+        {state.message && !state.success && (
           <SettingsRow label="" fullWidth>
             <Notification
               type="error"
-              message={formError}
+              message={state.message}
               mode="inline"
               id="form-error"
             />

@@ -18,7 +18,7 @@ const CompleteProfileSchema = z.object({
     .toLowerCase(),
 })
 
-export const completeProfile = authAction
+const completeProfileBase = authAction
   .schema(CompleteProfileSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     const supabase = createSupabaseAdminClient()
@@ -53,4 +53,56 @@ export const completeProfile = authAction
       hasWorkspace,
     }
   })
+
+/** State shape for completeProfile form action */
+export type CompleteProfileState = {
+  success: boolean
+  message?: string
+  hasWorkspace?: boolean
+}
+
+/**
+ * Form action wrapper for useActionState
+ * Extracts form data and calls the safe action
+ */
+export async function completeProfile(
+  _prevState: CompleteProfileState,
+  formData: FormData
+): Promise<CompleteProfileState> {
+  const name = formData.get('name')
+  const username = formData.get('username')
+
+  if (typeof name !== 'string' || !name.trim()) {
+    return { success: false, message: 'Please enter your name' }
+  }
+
+  if (typeof username !== 'string' || !username.trim()) {
+    return { success: false, message: 'Please enter a username' }
+  }
+
+  const result = await completeProfileBase({
+    name: name.trim(),
+    username: username.trim(),
+  })
+
+  if (result?.serverError) {
+    return { success: false, message: result.serverError }
+  }
+
+  if (result?.validationErrors) {
+    const firstError =
+      result.validationErrors.name?._errors?.[0] ||
+      result.validationErrors.username?._errors?.[0]
+    return { success: false, message: firstError || 'Validation failed' }
+  }
+
+  if (result?.data?.success) {
+    return {
+      success: true,
+      hasWorkspace: result.data.hasWorkspace,
+    }
+  }
+
+  return { success: false, message: 'An unexpected error occurred' }
+}
 

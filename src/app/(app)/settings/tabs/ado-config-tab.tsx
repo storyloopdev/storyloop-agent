@@ -29,7 +29,7 @@ import {
   generateFieldId,
 } from '@shared/review-fields'
 import {
-  updateConnection,
+  updateConnectionAction,
   testConnection,
   updateReviewFieldsAction,
   updateMetadataFieldsAction,
@@ -89,7 +89,7 @@ export default function ADOConfigTab({ config, initialWorkItemTypeRules, initial
   const isAdoConnected = !!config
 
   // Actions
-  const { execute, status, result } = useAction(updateConnection, {
+  const { execute, status, result } = useAction(updateConnectionAction, {
     onSuccess: ({ data }) => {
       if (data?.success) {
         setTimeout(() => {

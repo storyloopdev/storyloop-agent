@@ -1,6 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+/**
+ * ConnectionSettings - Client Component
+ *
+ * Must be client: uses useActionState for form state management (Save)
+ * and useAction for imperative test connection (Test button).
+ *
+ * Uses Next.js recommended hybrid pattern:
+ * - useActionState + form action for Save (progressive enhancement)
+ * - useAction for Test connection (imperative button click)
+ */
+
+import { useActionState, useEffect, useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import type { AdoConfiguration } from '@/lib/db/types/settings.types'
 
@@ -10,7 +21,11 @@ import { InfoBox } from '@/components/info-box'
 import { RevealableInput } from '@/components/revealable-input'
 import { SettingsCard } from '@/components/settings-card'
 import { SettingsRow } from '@/components/settings-row'
-import { updateConnection, testConnection } from '../../../actions'
+import {
+  updateConnection,
+  testConnection,
+  type UpdateADOConnectionState,
+} from '../../../actions'
 
 const MAX_ORG_LENGTH = 50
 const MAX_PROJECT_LENGTH = 64
@@ -19,25 +34,24 @@ interface ConnectionSettingsProps {
   config: AdoConfiguration | null
 }
 
+const initialState: UpdateADOConnectionState = {
+  success: false,
+  message: undefined,
+  organization: undefined,
+  project: undefined,
+}
+
 export function ConnectionSettings({ config }: ConnectionSettingsProps) {
+  // Track input values for hasChanges calculation and test action
   const [organization, setOrganization] = useState(config?.organization || '')
   const [project, setProject] = useState(config?.project || '')
   const [patToken, setPatToken] = useState('')
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
 
-  const organizationChanged = config ? organization !== config.organization : organization.length > 0
-  const projectChanged = config ? project !== config.project : project.length > 0
+  // useActionState for Save (form submission with progressive enhancement)
+  const [state, formAction, isPending] = useActionState(updateConnection, initialState)
 
-  const { execute, status, result } = useAction(updateConnection, {
-    onSuccess: ({ data }) => {
-      if (data?.success) {
-        setTimeout(() => {
-          window.location.reload()
-        }, 1500)
-      }
-    },
-  })
-
+  // useAction for Test (imperative button click)
   const { execute: executeTest, status: testStatus } = useAction(testConnection, {
     onSuccess: ({ data }) => {
       if (data?.success) {
@@ -55,6 +69,16 @@ export function ConnectionSettings({ config }: ConnectionSettingsProps) {
     },
   })
 
+  // Reload page after successful save
+  useEffect(() => {
+    if (state.success) {
+      const timer = setTimeout(() => {
+        window.location.reload()
+      }, 1500)
+      return () => clearTimeout(timer)
+    }
+  }, [state.success])
+
   const handleTest = () => {
     setTestResult(null)
     executeTest({
@@ -64,117 +88,104 @@ export function ConnectionSettings({ config }: ConnectionSettingsProps) {
     })
   }
 
-  const handleSave = () => {
-    if (!config && !patToken) {
-      setTestResult({
-        success: false,
-        message: 'Enter your PAT token to configure Azure DevOps.',
-      })
-      return
-    }
-
-    if ((organizationChanged || projectChanged) && !patToken) {
-      setTestResult({
-        success: false,
-        message: 'Enter a new PAT token when changing organization or project.',
-      })
-      return
-    }
-
-    execute({
-      organization,
-      project,
-      patToken: patToken || undefined,
-    })
-  }
-
-  const isSaving = status === 'executing'
   const isTesting = testStatus === 'executing'
-
   const hasChanges =
     organization !== (config?.organization || '') ||
     project !== (config?.project || '') ||
     patToken !== ''
 
   return (
-    <SettingsCard>
-      <SettingsRow
-        label="Organization"
-        description={<>From https://dev.azure.com/<span className="font-medium">your-org</span></>}
-      >
-        <Input
-          id="organization"
-          value={organization}
-          onChange={(e) => setOrganization(e.target.value)}
-          placeholder="your-organization"
-          disabled={isSaving}
-          maxLength={MAX_ORG_LENGTH}
-          autoComplete="off"
-        />
-      </SettingsRow>
+    <form action={formAction} noValidate>
+      <SettingsCard>
+        <SettingsRow
+          label="Organization"
+          description={<>From https://dev.azure.com/<span className="font-medium">your-org</span></>}
+        >
+          <Input
+            id="organization"
+            name="organization"
+            value={organization}
+            onChange={(e) => {
+              setOrganization(e.target.value)
+              setTestResult(null)
+            }}
+            placeholder="your-organization"
+            disabled={isPending}
+            maxLength={MAX_ORG_LENGTH}
+            autoComplete="off"
+          />
+        </SettingsRow>
 
-      <SettingsRow label="Project">
-        <Input
-          id="project"
-          value={project}
-          onChange={(e) => setProject(e.target.value)}
-          placeholder="MyProject"
-          disabled={isSaving}
-          maxLength={MAX_PROJECT_LENGTH}
-          autoComplete="off"
-        />
-      </SettingsRow>
+        <SettingsRow label="Project">
+          <Input
+            id="project"
+            name="project"
+            value={project}
+            onChange={(e) => {
+              setProject(e.target.value)
+              setTestResult(null)
+            }}
+            placeholder="MyProject"
+            disabled={isPending}
+            maxLength={MAX_PROJECT_LENGTH}
+            autoComplete="off"
+          />
+        </SettingsRow>
 
-      <SettingsRow
-        label="Personal access token"
-        description={config ? 'Leave blank to keep saved token.' : 'Work Items (Read) scope required.'}
-      >
-        <RevealableInput
-          id="patToken"
-          value={patToken}
-          onChange={(event) => setPatToken(event.target.value)}
-          placeholder="••••••••••"
-          disabled={isSaving}
-          isConfigured={!!config?.pat_token_encrypted}
-        />
-      </SettingsRow>
+        <SettingsRow
+          label="Personal access token"
+          description={config ? 'Leave blank to keep saved token.' : 'Work Items (Read) scope required.'}
+        >
+          <RevealableInput
+            id="patToken"
+            name="patToken"
+            value={patToken}
+            onChange={(event) => {
+              setPatToken(event.target.value)
+              setTestResult(null)
+            }}
+            placeholder="••••••••••"
+            disabled={isPending}
+            isConfigured={!!config?.pat_token_encrypted}
+          />
+        </SettingsRow>
 
-      {(testResult || result.serverError) && (
-        <div className="py-4 border-b border-border/40 last:border-b-0">
-          {testResult && (
-            <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon>
-              {testResult.message}
-            </InfoBox>
-          )}
-          {result.serverError && (
-            <InfoBox variant="error" showIcon>
-              {result.serverError}
-            </InfoBox>
-          )}
-        </div>
-      )}
+        {(testResult || state.message) && (
+          <div className="py-4 border-b border-border/40 last:border-b-0">
+            {testResult && (
+              <InfoBox variant={testResult.success ? 'success' : 'error'} showIcon>
+                {testResult.message}
+              </InfoBox>
+            )}
+            {state.message && !testResult && (
+              <InfoBox variant={state.success ? 'success' : 'error'} showIcon>
+                {state.message}
+              </InfoBox>
+            )}
+          </div>
+        )}
 
-      <SettingsRow label="" fullWidth>
-        <div className="flex justify-end gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleTest}
-            disabled={isTesting || isSaving || !organization || !project || (!patToken && !config)}
-          >
-            {isTesting ? 'Testing…' : 'Test connection'}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSave}
-            disabled={isSaving || isTesting || !organization || !project || !hasChanges}
-          >
-            {isSaving ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
-      </SettingsRow>
-    </SettingsCard>
+        <SettingsRow label="" fullWidth>
+          <div className="flex justify-end gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleTest}
+              disabled={isTesting || isPending || !organization || !project || (!patToken && !config)}
+            >
+              {isTesting ? 'Testing…' : 'Test connection'}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isPending || isTesting || !organization || !project || !hasChanges}
+            >
+              {isPending ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </SettingsRow>
+      </SettingsCard>
+    </form>
   )
 }

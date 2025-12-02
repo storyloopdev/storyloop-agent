@@ -339,7 +339,7 @@ const InviteUserSchema = z.object({
   role: z.enum(['MEMBER', 'ADMIN']),
 })
 
-export const inviteUser = adminAction
+const inviteUserBase = adminAction
   .schema(InviteUserSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if user is already a member
@@ -427,6 +427,74 @@ export const inviteUser = adminAction
       emailError,
     }
   })
+
+/** State shape for inviteUser form action */
+export type InviteUserState = {
+  success: boolean
+  message?: string
+  invitation?: {
+    id: string
+    email: string
+    role: string
+    token: string
+  }
+  emailSent?: boolean
+  emailError?: string | null
+}
+
+/**
+ * Form action wrapper for useActionState
+ * Extracts form data and calls the safe action
+ */
+export async function inviteUser(
+  _prevState: InviteUserState,
+  formData: FormData
+): Promise<InviteUserState> {
+  const email = formData.get('email')
+  const role = formData.get('role')
+
+  if (typeof email !== 'string' || !email.trim()) {
+    return { success: false, message: 'Email is required' }
+  }
+
+  if (typeof role !== 'string' || (role !== 'MEMBER' && role !== 'ADMIN')) {
+    return { success: false, message: 'Valid role is required' }
+  }
+
+  const result = await inviteUserBase({
+    email: email.trim(),
+    role: role as 'MEMBER' | 'ADMIN',
+  })
+
+  if (result?.serverError) {
+    return { success: false, message: result.serverError }
+  }
+
+  if (result?.validationErrors) {
+    const firstError =
+      result.validationErrors.email?._errors?.[0] ||
+      result.validationErrors.role?._errors?.[0]
+    return { success: false, message: firstError || 'Validation failed' }
+  }
+
+  if (result?.data?.success) {
+    return {
+      success: true,
+      invitation: result.data.invitation
+        ? {
+            id: result.data.invitation.id,
+            email: result.data.invitation.email,
+            role: result.data.invitation.role,
+            token: result.data.invitation.token,
+          }
+        : undefined,
+      emailSent: result.data.emailSent,
+      emailError: result.data.emailError,
+    }
+  }
+
+  return { success: false, message: 'An unexpected error occurred' }
+}
 
 /**
  * List invitations for current workspace
