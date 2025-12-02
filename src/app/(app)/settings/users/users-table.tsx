@@ -2,7 +2,8 @@
 
 import { useState, useTransition, useOptimistic } from 'react'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/card'
+import { Card, CardContent } from '@/components/card'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/button'
 import {
   Table,
@@ -145,19 +146,13 @@ export function UsersTable({ initialMembers, currentUserId, currentUserRole }: U
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-neutral-900">Users</h1>
-        <p className="text-sm text-neutral-500">
-          Manage workspace members and their access levels.
-        </p>
-      </header>
+      <PageHeader
+        title="Users"
+        description="Manage workspace members and their roles."
+      />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Workspace members</CardTitle>
-          <CardDescription>View and manage who has access to this workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           <Table>
             <TableHeader>
               <TableRow>

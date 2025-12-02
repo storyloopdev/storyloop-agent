@@ -17,7 +17,7 @@ export default async function ApiKeysPage() {
   const keys = await getAgentKeys(workspaceId)
 
   return (
-    <div className="w-full">
+    <div className="max-w-5xl mx-auto">
       <ApiKeysTable initialKeys={keys} workspaceId={workspaceId} />
     </div>
   )

@@ -165,7 +165,7 @@ export function WorkItemTypeConfig({
 
       {/* Step 1: Search input - shown when no pending selection */}
       {showSearch && (
-        <div className="relative max-w-md">
+        <div className="relative">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -288,7 +288,7 @@ function PendingTypeRow({
   disabled,
 }: PendingTypeRowProps) {
   return (
-    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
+    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
       <div className="flex items-center gap-3 min-w-0">
         <FileStack className="h-4 w-4 shrink-0 text-primary" />
         <div className="min-w-0">
@@ -332,7 +332,7 @@ interface WorkItemTypeRuleRowProps {
 
 function WorkItemTypeRuleRow({ rule, onRemove, disabled }: WorkItemTypeRuleRowProps) {
   return (
-    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
+    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
       <div className="flex items-center gap-3 min-w-0">
         <FileStack className="h-4 w-4 shrink-0 text-muted-foreground" />
         <Text variant="strong" as="div" className="truncate">{rule.name}</Text>

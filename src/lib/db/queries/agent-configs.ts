@@ -73,6 +73,7 @@ export async function upsertAgentConfig(
 
   const { data, error } = await supabase
     .from('agent_configs')
+    // @ts-expect-error - WorkerSettings type is incompatible with Supabase Json column type
     .upsert(
       {
         workspace_id: workspaceId,
@@ -304,6 +305,7 @@ export async function disableWorkerWithReason(
 
   const { error } = await supabase
     .from('agent_configs')
+    // @ts-expect-error - WorkerSettings type is incompatible with Supabase Json column type
     .upsert(
       {
         workspace_id: workspaceId,

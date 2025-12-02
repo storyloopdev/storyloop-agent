@@ -8,6 +8,7 @@ const pageShellVariants = cva('mx-auto w-full', {
     maxWidth: {
       default: 'max-w-7xl',
       narrow: 'max-w-3xl',
+      settings: 'max-w-5xl', // 1024px - between narrow and default, for settings pages
       wide: 'max-w-[90rem]',
       full: 'max-w-none',
     },

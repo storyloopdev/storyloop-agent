@@ -25,13 +25,22 @@ ACCEPTANCE CRITERIA (bulleted):
 
 ACTIVE RULES:
 {{activeRules}}
+
+REVIEWER FEEDBACK:
+{{reviewerFeedback}}
 `.trim()
+
+export interface ReviewerComment {
+  content: string
+  fieldId: string | null
+}
 
 export function buildSuggestionUserMessage(
   title: string,
   description: string,
   acceptanceCriteria: string[],
   activeRuleDetails: SuggestionRule[],
+  reviewerComments?: ReviewerComment[],
 ): string {
   const safeTitle = title?.trim() || '(no title provided)'
   const safeDescription = description?.trim() || '(no description provided)'
@@ -48,10 +57,29 @@ export function buildSuggestionUserMessage(
           .join('\n')
       : '- (no active rules configured)'
 
+  const formattedFeedback = formatReviewerFeedback(reviewerComments)
+
   return USER_TEMPLATE.replace('{{title}}', safeTitle)
     .replace('{{description}}', safeDescription)
     .replace('{{acceptanceCriteria}}', formattedAC)
     .replace('{{activeRules}}', formattedRules)
+    .replace('{{reviewerFeedback}}', formattedFeedback)
+}
+
+/**
+ * Format reviewer comments for inclusion in AI prompt
+ */
+function formatReviewerFeedback(comments?: ReviewerComment[]): string {
+  if (!comments || comments.length === 0) {
+    return '(no reviewer feedback yet)'
+  }
+
+  return comments
+    .map((c) => {
+      const fieldLabel = c.fieldId ? `[${c.fieldId}] ` : ''
+      return `- ${fieldLabel}${c.content}`
+    })
+    .join('\n')
 }
 
 export const SUGGESTION_RESPONSE_SCHEMA = {

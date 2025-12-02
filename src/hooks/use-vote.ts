@@ -2,11 +2,10 @@
  * useVote Hook
  *
  * Handles voting logic for work item review interface.
- * Manages vote submission, error handling, and toast notifications.
+ * Manages vote submission and error handling.
  */
 
 import { useCallback, useState, useTransition } from 'react'
-import { toast } from 'sonner'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'
 import { voteYes, voteNo } from '@/app/(app)/(main)/review/actions'
 
@@ -58,14 +57,6 @@ export function useVote(options: UseVoteOptions = {}): UseVoteReturn {
 
             const nextCandidate = response.data.nextCandidate
             const pointsAwarded = response.data.pointsAwarded || 0
-
-            // Show toast notification
-            if (pointsAwarded > 0) {
-              toast.success(`+${pointsAwarded} points earned!`, {
-                description:
-                  resolution === 'YES' ? 'Vote recorded: Clear' : 'Vote recorded: Needs revision',
-              })
-            }
 
             // Call success callback
             onVoteSuccess?.(nextCandidate, pointsAwarded)

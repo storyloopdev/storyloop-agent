@@ -23,10 +23,18 @@ const stackVariants = cva('flex flex-col', {
       end: 'items-end',
       stretch: 'items-stretch',
     },
+    maxWidth: {
+      none: '',
+      narrow: 'max-w-3xl mx-auto', // 768px - for form-based settings pages
+      medium: 'max-w-5xl mx-auto', // 1024px
+      large: 'max-w-6xl mx-auto', // 1152px - for data-heavy views like logs
+      wide: 'max-w-7xl mx-auto', // 1280px
+    },
   },
   defaultVariants: {
     gap: 4,
     align: 'stretch',
+    maxWidth: 'none',
   },
 })
 
@@ -38,14 +46,14 @@ export interface StackProps
 }
 
 const Stack = React.forwardRef<HTMLDivElement, StackProps>(
-  ({ className, gap, align, asChild = false, children, ...props }, ref) => {
+  ({ className, gap, align, maxWidth, asChild = false, children, ...props }, ref) => {
     const Component = asChild ? Slot : 'div'
 
     return (
       <Component
         ref={ref}
         data-slot="stack"
-        className={cn(stackVariants({ gap, align, className }))}
+        className={cn(stackVariants({ gap, align, maxWidth, className }))}
         {...props}
       >
         {children}

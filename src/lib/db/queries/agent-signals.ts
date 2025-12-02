@@ -90,6 +90,7 @@ export async function recordAgentSignals(
 
   const { error } = await supabase
     .from('agent_signals')
+    // @ts-expect-error - payload type Record<string, unknown> is incompatible with Supabase Json column type
     .insert(signalRecords)
 
   if (error) {
@@ -171,7 +172,8 @@ export async function getAgentSignals(
   }
 
   return {
-    signals: data || [],
+    // Cast data to AgentSignal[] - database schema matches but TypeScript infers string for enum columns
+    signals: (data || []) as unknown as AgentSignal[],
     total: count || 0,
   }
 }
@@ -198,7 +200,8 @@ export async function getLatestHeartbeat(workspaceId: string): Promise<AgentSign
     throw new Error(`Failed to get latest heartbeat: ${error.message}`)
   }
 
-  return data
+  // Cast data - database schema matches but TypeScript infers string for enum columns
+  return data as unknown as AgentSignal
 }
 
 /**
@@ -338,7 +341,8 @@ export async function searchAgentLogs(
     : []
 
   return {
-    logs: data || [],
+    // Cast data - database schema matches but TypeScript infers string for enum columns
+    logs: (data || []) as unknown as AgentSignal[],
     total: count || 0,
     signalTypeFacets: facets,
   }
@@ -429,6 +433,7 @@ export async function getAgentActivitySummary(
 
   const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
 
+  // @ts-expect-error - RPC function may not be in generated types
   const { data, error } = await supabase.rpc('get_agent_activity_summary', {
     p_workspace_id: workspaceId,
     p_since: since,
@@ -451,7 +456,16 @@ export async function getAgentActivitySummary(
     }
   }
 
-  return data
+  // Cast data as the RPC types may not be in generated types
+  return data as unknown as {
+    total_signals: number
+    heartbeats: number
+    tasks_started: number
+    tasks_completed: number
+    tasks_failed: number
+    errors: number
+    last_activity: string | null
+  }
 }
 
 /**

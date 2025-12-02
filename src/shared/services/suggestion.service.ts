@@ -9,6 +9,7 @@ import { HttpError } from '../errors/http'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { getAgentConfig, disableWorkerWithReason } from '@/lib/db/queries/agent-configs'
 import { findCandidateById } from '@/lib/db/queries/candidates'
+import { getCommentsForAI } from '@/lib/db/queries/review-comments'
 import type { WorkerSettings } from '@/lib/db/types/agent.types'
 import { fetchWorkItemById } from '../ado/fetch-by-id'
 import {
@@ -263,6 +264,15 @@ export class SuggestionService {
       }
     }
 
+    // Step 5.5: Fetch reviewer comments for AI context
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dynamicFieldId = (candidate as any).dynamic_field_id as string | undefined
+    const reviewerComments = await getCommentsForAI(candidateId, workspaceId, {
+      currentFieldId: dynamicFieldId || null,
+      maxCharacters: 800,
+      maxComments: 10,
+    })
+
     // Step 6: Score using Azure OpenAI
     const messages = [
       {
@@ -276,6 +286,7 @@ export class SuggestionService {
           description,
           normalizeAcceptanceCriteria(acceptanceCriteria),
           suggestionConfig.rules,
+          reviewerComments,
         ),
       },
     ]

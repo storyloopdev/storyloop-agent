@@ -197,7 +197,7 @@ export function ScopeConfig({
 
       {/* Step 1: Search input - full width, shown when no pending selection */}
       {showSearch && (
-        <div className="relative max-w-md">
+        <div className="relative">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -316,7 +316,7 @@ function PendingRuleRow({
   const parentPath = getParentPath(path.path)
 
   return (
-    <div className="space-y-3 max-w-md">
+    <div className="space-y-3">
       {/* Main row - matches saved row styling */}
       <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
         <div className="flex items-center gap-3 min-w-0">
@@ -380,7 +380,7 @@ function ScopeRuleRow({ rule, onRemove, disabled }: ScopeRuleRowProps) {
   const operatorLabel = getOperatorLabel(rule.operator)
 
   return (
-    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
+    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
       <div className="flex items-center gap-3 min-w-0">
         <span className="flex h-5 shrink-0 items-center justify-center rounded bg-primary/10 px-1.5 text-xs font-medium text-primary">
           {operatorLabel}

@@ -26,6 +26,7 @@ export async function createAgentTask(
 
   const { data, error } = await supabase
     .from('agent_tasks')
+    // @ts-expect-error - payload type Record<string, unknown> is incompatible with Supabase Json column type
     .insert({
       workspace_id: workspaceId,
       task_type: taskType,
@@ -47,7 +48,8 @@ export async function createAgentTask(
     throw new Error(`Failed to create agent task: ${error.message}`)
   }
 
-  return data
+  // Cast data - database schema matches but TypeScript infers string for enum columns
+  return data as unknown as AgentTask
 }
 
 /**
@@ -74,7 +76,8 @@ export async function getPendingTasks(
     throw new Error(`Failed to get pending tasks: ${error.message}`)
   }
 
-  return data || []
+  // Cast data - database schema matches but TypeScript infers string for enum columns
+  return (data || []) as unknown as AgentTask[]
 }
 
 /**
@@ -108,7 +111,8 @@ export async function claimTask(
     throw new Error(`Failed to claim task: ${error.message}`)
   }
 
-  return data
+  // Cast data - database schema matches but TypeScript infers string for enum columns
+  return data as unknown as AgentTask
 }
 
 /**

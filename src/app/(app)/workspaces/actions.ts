@@ -129,12 +129,22 @@ export const switchWorkspace = authAction
 /**
  * Update workspace details
  * Requires ADMIN or OWNER role
+ *
+ * Uses action() with a form-compatible wrapper for useActionState.
+ * The wrapper extracts FormData and calls the safe action.
  */
 const updateWorkspaceSchema = z.object({
-  name: z.string().min(MIN_WORKSPACE_NAME_LENGTH).max(MAX_WORKSPACE_NAME_LENGTH).optional(),
+  name: z.string().min(MIN_WORKSPACE_NAME_LENGTH).max(MAX_WORKSPACE_NAME_LENGTH),
 })
 
-export const updateWorkspaceAction = authActionWithWorkspace
+/** State shape for useActionState */
+export type UpdateWorkspaceState = {
+  success: boolean
+  message?: string
+  name?: string
+}
+
+const updateWorkspaceActionBase = authActionWithWorkspace
   .schema(updateWorkspaceSchema)
   .action(async ({ parsedInput: data, ctx }) => {
     // Check if user is admin or owner
@@ -144,10 +154,7 @@ export const updateWorkspaceAction = authActionWithWorkspace
     }
 
     // Generate new slug if name is changing
-    let slug: string | undefined
-    if (data.name) {
-      slug = await generateUniqueSlug(data.name)
-    }
+    const slug = await generateUniqueSlug(data.name)
 
     const workspace = await updateWorkspace(ctx.workspaceId, {
       name: data.name,
@@ -156,13 +163,45 @@ export const updateWorkspaceAction = authActionWithWorkspace
 
     return {
       success: true,
-      workspace: {
-        id: workspace.id,
-        name: workspace.name,
-        slug: workspace.slug,
-      },
+      message: 'Workspace updated',
+      name: workspace.name,
     }
   })
+
+/**
+ * Form action wrapper for useActionState
+ * Extracts name from FormData and calls the safe action
+ */
+export async function updateWorkspaceAction(
+  _prevState: UpdateWorkspaceState,
+  formData: FormData
+): Promise<UpdateWorkspaceState> {
+  const name = formData.get('name')
+
+  if (typeof name !== 'string' || !name.trim()) {
+    return { success: false, message: 'Name is required' }
+  }
+
+  const result = await updateWorkspaceActionBase({ name: name.trim() })
+
+  if (result?.serverError) {
+    return { success: false, message: result.serverError }
+  }
+
+  if (result?.validationErrors?.name?._errors?.[0]) {
+    return { success: false, message: result.validationErrors.name._errors[0] }
+  }
+
+  if (result?.data) {
+    return {
+      success: true,
+      message: result.data.message,
+      name: result.data.name,
+    }
+  }
+
+  return { success: false, message: 'An unexpected error occurred' }
+}
 
 /**
  * List members of current workspace

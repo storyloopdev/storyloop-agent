@@ -11,7 +11,7 @@ export interface AgentKey {
   key_hash: string
   /** First 12 chars for UI display only (NOT used for authentication) */
   key_prefix: string
-  name: string
+  name: string | null
   enabled: boolean
   expires_at: string | null
   created_at: string

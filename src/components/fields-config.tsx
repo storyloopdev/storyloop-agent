@@ -205,7 +205,7 @@ export function FieldsConfig<T extends BaseFieldConfig, R extends BaseFieldSearc
 
       {/* Search input - shown first when ADO is connected */}
       {canAddMore && isAdoConnected && (
-        <div className="relative max-w-md">
+        <div className="relative">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -320,7 +320,7 @@ interface SelectedFieldRowProps {
 
 function SelectedFieldRow({ field, onRemove, disabled }: SelectedFieldRowProps) {
   return (
-    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
+    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
       <div className="flex items-center gap-3 min-w-0">
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-xs font-medium text-primary">
           {field.priority}

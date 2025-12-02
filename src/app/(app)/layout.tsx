@@ -80,7 +80,7 @@ export default async function AppLayout({
         } : undefined}
         userWorkspaceRole={session.workspaceRole}
       />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 bg-neutral-50">{children}</main>
       <SiteFooter />
     </div>
   )

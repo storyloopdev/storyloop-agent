@@ -165,7 +165,7 @@ export function ExclusionsConfig({
 
       {/* Add new exclusion form - shown first when ADO connected */}
       {isAdoConnected && reviewFields.length > 0 && (
-        <div className="space-y-3 max-w-md">
+        <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             {/* Field selector */}
             <div className="space-y-2">
@@ -292,7 +292,7 @@ function ExclusionRow({ exclusion, fieldLabel, onRemove, disabled }: ExclusionRo
   const isCaseSensitive = params?.caseSensitive ?? false
 
   return (
-    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2 max-w-md">
+    <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
       <div className="flex items-center gap-2 min-w-0">
         <Text variant="strong" as="span" className="truncate">
           {fieldLabel} {condition}

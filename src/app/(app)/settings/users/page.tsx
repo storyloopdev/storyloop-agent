@@ -19,7 +19,7 @@ export default async function UsersPage() {
   const currentUserRole = session.workspaceRole ?? 'ADMIN'
 
   return (
-    <div className="w-full">
+    <div className="max-w-5xl mx-auto">
       <UsersTable
         initialMembers={members}
         currentUserId={session.userId}
