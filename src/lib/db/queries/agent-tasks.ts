@@ -54,6 +54,8 @@ export async function createAgentTask(
 
 /**
  * Get pending tasks for a workspace
+ * Enforces per-type concurrency: only returns one pending task per type,
+ * and excludes types that already have an active (CLAIMED/RUNNING) task.
  * Uses admin client to bypass RLS since this may be called from agent API context
  */
 export async function getPendingTasks(
@@ -62,6 +64,16 @@ export async function getPendingTasks(
 ): Promise<AgentTask[]> {
   const supabase = await createSupabaseAdminClient()
 
+  // Step 1: Get task types that already have an active (CLAIMED or RUNNING) task
+  const { data: activeTasks } = await supabase
+    .from('agent_tasks')
+    .select('task_type')
+    .eq('workspace_id', workspaceId)
+    .in('status', ['CLAIMED', 'RUNNING'])
+
+  const activeTypes = new Set(activeTasks?.map(t => t.task_type) || [])
+
+  // Step 2: Get all pending tasks ordered by priority and scheduled_at
   const { data, error } = await supabase
     .from('agent_tasks')
     .select('*')
@@ -70,14 +82,32 @@ export async function getPendingTasks(
     .lte('scheduled_at', new Date().toISOString())
     .order('priority', { ascending: false })
     .order('scheduled_at', { ascending: true })
-    .limit(limit)
 
   if (error) {
     throw new Error(`Failed to get pending tasks: ${error.message}`)
   }
 
-  // Cast data - database schema matches but TypeScript infers string for enum columns
-  return (data || []) as unknown as AgentTask[]
+  // Step 3: Filter to enforce per-type concurrency
+  // - Exclude types that already have an active task
+  // - Only return one task per type
+  const seenTypes = new Set<string>()
+  const eligibleTasks: AgentTask[] = []
+
+  for (const task of data || []) {
+    // Skip if this type already has an active task
+    if (activeTypes.has(task.task_type)) continue
+
+    // Skip if we already have a pending task of this type in our result
+    if (seenTypes.has(task.task_type)) continue
+
+    seenTypes.add(task.task_type)
+    eligibleTasks.push(task as unknown as AgentTask)
+
+    // Stop if we've reached the limit
+    if (eligibleTasks.length >= limit) break
+  }
+
+  return eligibleTasks
 }
 
 /**
@@ -234,11 +264,19 @@ export async function getTaskByUniqueKey(uniqueKey: string): Promise<AgentTask |
   return data
 }
 
+export type MetricTimeframe = '24h' | '7d' | '30d' | 'all'
+
 /**
  * Get task statistics for a workspace
  * Uses admin client to bypass RLS since agent_tasks may not have user-facing RLS policies
+ *
+ * @param workspaceId - The workspace to get stats for
+ * @param timeframe - Optional timeframe for completed/failed metrics (pending/running are always current)
  */
-export async function getTaskStatistics(workspaceId: string): Promise<{
+export async function getTaskStatistics(
+  workspaceId: string,
+  timeframe?: MetricTimeframe
+): Promise<{
   pending: number
   running: number
   completed: number
@@ -247,50 +285,84 @@ export async function getTaskStatistics(workspaceId: string): Promise<{
 }> {
   const supabase = await createSupabaseAdminClient()
 
-  const { data, error } = await supabase.rpc('get_task_statistics', {
-    p_workspace_id: workspaceId,
-  })
-
-  if (error) {
-    // Fallback to manual calculation
-    const { data: tasks } = await supabase
-      .from('agent_tasks')
-      .select('status')
-      .eq('workspace_id', workspaceId)
-
-    const stats = {
-      pending: 0,
-      running: 0,
-      completed: 0,
-      failed: 0,
-      total: 0,
+  // Calculate cutoff date for timeframe-based metrics
+  const getCutoffDate = (): string | null => {
+    if (!timeframe || timeframe === 'all') return null
+    const now = new Date()
+    switch (timeframe) {
+      case '24h':
+        return new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
+      case '7d':
+        return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+      case '30d':
+        return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()
+      default:
+        return null
     }
-
-    if (tasks) {
-      tasks.forEach(task => {
-        stats.total++
-        switch (task.status) {
-          case 'PENDING':
-            stats.pending++
-            break
-          case 'CLAIMED':
-          case 'RUNNING':
-            stats.running++
-            break
-          case 'COMPLETED':
-            stats.completed++
-            break
-          case 'FAILED':
-            stats.failed++
-            break
-        }
-      })
-    }
-
-    return stats
   }
 
-  return data
+  const cutoff = getCutoffDate()
+
+  // Get current state metrics (pending, running) - no timeframe filter
+  const { data: currentTasks } = await supabase
+    .from('agent_tasks')
+    .select('status')
+    .eq('workspace_id', workspaceId)
+    .in('status', ['PENDING', 'CLAIMED', 'RUNNING'])
+
+  // Get historical metrics (completed, failed) - with optional timeframe filter
+  let historicalQuery = supabase
+    .from('agent_tasks')
+    .select('status')
+    .eq('workspace_id', workspaceId)
+    .in('status', ['COMPLETED', 'FAILED'])
+
+  if (cutoff) {
+    historicalQuery = historicalQuery.gte('completed_at', cutoff)
+  }
+
+  const { data: historicalTasks } = await historicalQuery
+
+  const stats = {
+    pending: 0,
+    running: 0,
+    completed: 0,
+    failed: 0,
+    total: 0,
+  }
+
+  // Count current state tasks
+  if (currentTasks) {
+    currentTasks.forEach(task => {
+      stats.total++
+      switch (task.status) {
+        case 'PENDING':
+          stats.pending++
+          break
+        case 'CLAIMED':
+        case 'RUNNING':
+          stats.running++
+          break
+      }
+    })
+  }
+
+  // Count historical tasks
+  if (historicalTasks) {
+    historicalTasks.forEach(task => {
+      stats.total++
+      switch (task.status) {
+        case 'COMPLETED':
+          stats.completed++
+          break
+        case 'FAILED':
+          stats.failed++
+          break
+      }
+    })
+  }
+
+  return stats
 }
 
 /**
