@@ -10,6 +10,7 @@ import { enqueueJob } from '@/lib/db/queries/background-jobs'
 import { createVote } from '@/lib/db/queries/votes'
 import { awardPoints } from '@/lib/db/queries/point-events'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
+import { createComment } from '@/lib/db/queries/review-comments'
 import { VoteSchema } from '@shared/validations/review'
 import { suggestionService } from '@shared/services/suggestion.service'
 import type { SuggestionReport } from '@shared/types'
@@ -274,4 +275,36 @@ export const rescoreSuggestion = authActionWithWorkspace
         error instanceof Error ? error.message : 'Unexpected error while rescoring suggestion.',
       )
     }
+  })
+
+// ============================================================================
+// COMMENTS
+// ============================================================================
+
+const AddCommentSchema = z.object({
+  candidateId: z.string().min(1),
+  dynamicFieldId: z.string().min(1),
+  content: z.string().min(1, 'Comment cannot be empty').max(200, 'Comment must be 200 characters or less'),
+})
+
+/**
+ * Add a comment to a candidate during review
+ */
+export const addComment = authActionWithWorkspace
+  .schema(AddCommentSchema)
+  .action(async ({ parsedInput: payload, ctx }) => {
+    // Verify candidate exists
+    const candidate = await findCandidateById(payload.candidateId, ctx.workspaceId)
+    if (!candidate) {
+      throw new Error('Candidate not found')
+    }
+
+    const comment = await createComment({
+      candidate_id: payload.candidateId,
+      content: payload.content.trim(),
+      dynamic_field_id: payload.dynamicFieldId,
+      author_id: ctx.userId,
+    }, ctx.workspaceId)
+
+    return { comment }
   })
