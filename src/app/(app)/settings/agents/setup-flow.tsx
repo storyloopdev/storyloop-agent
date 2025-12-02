@@ -1,17 +1,17 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/collapsible'
-import { Card, CardContent } from '@/components/card'
-import { ChevronDown, ChevronUp, Download, Key } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { CodeBlock } from '@/components/code-block'
 import { InfoBox } from '@/components/info-box'
 import { ApiKeyGenerator } from '@/components/api-key-generator'
-import { StepHeader } from '@/components/step-header'
+import { SettingsCard } from '@/components/settings-card'
 
 interface SetupFlowProps {
   apiUrl: string
@@ -65,37 +65,30 @@ Start-Service -Name "StoryloopAgent"`
   return (
     <div className="space-y-6">
       {/* Step 1: Generate API Key */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-start justify-between gap-4">
-            <StepHeader
-              step={1}
-              title="Generate an API Key"
-              description={existingKeyPrefix
-                ? `You have an existing key (${existingKeyPrefix}...). Generate a new one if needed.`
-                : 'Create a key to authenticate the agent with your workspace.'}
-            />
-            <ApiKeyGenerator
-              workspaceId={workspaceId}
-              variant="dialog"
-              buttonLabel="Generate Key"
-              defaultName="Agent key"
-              hideExpirationField
-              onKeyGenerated={(key) => setGeneratedKey(key.apiKey)}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsCard
+        title="1. Generate an API Key"
+        description={existingKeyPrefix
+          ? `You have an existing key (${existingKeyPrefix}...). Generate a new one if needed.`
+          : 'Create a key to authenticate the agent with your workspace.'}
+      >
+        <div className="flex items-center justify-end py-4">
+          <ApiKeyGenerator
+            workspaceId={workspaceId}
+            variant="dialog"
+            buttonLabel="Generate Key"
+            defaultName="Agent key"
+            hideExpirationField
+            onKeyGenerated={(key) => setGeneratedKey(key.apiKey)}
+          />
+        </div>
+      </SettingsCard>
 
       {/* Step 2: Install Agent */}
-      <Card>
-        <CardContent className="pt-6 space-y-4">
-          <StepHeader
-            step={2}
-            title="Run the install command"
-            description="Run this command in PowerShell (as Administrator) on your server:"
-          />
-
+      <SettingsCard
+        title="2. Run the install command"
+        description="Run this command in PowerShell (as Administrator) on your server."
+      >
+        <div className="py-4 space-y-4">
           {hasApiKey && (
             <InfoBox variant="success" showIcon>
               API key pre-populated in the command below
@@ -109,16 +102,15 @@ Start-Service -Name "StoryloopAgent"`
           />
 
           {!hasApiKey && (
-            <InfoBox variant="muted">
-              <Key className="h-4 w-4 inline mr-2" />
-              Replace <code className="font-mono text-xs">&lt;YOUR_API_KEY&gt;</code> with your generated key, or generate one above.
+            <InfoBox variant="muted" showIcon>
+              Generate an API key above, then run the command. The key will be automatically inserted.
             </InfoBox>
           )}
 
           {/* Advanced Installation (Collapsible) */}
           <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
             <CollapsibleTrigger asChild>
-              <button className="flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900 transition-colors">
+              <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
                 {showAdvanced ? (
                   <ChevronUp className="h-4 w-4" />
                 ) : (
@@ -128,13 +120,13 @@ Start-Service -Name "StoryloopAgent"`
               </button>
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-4">
-              <div className="border border-neutral-200 rounded-lg p-4 space-y-4 bg-neutral-50">
-                <div className="space-y-2 text-sm text-neutral-700">
+              <div className="border border-border/50 rounded-lg p-4 space-y-4 bg-muted/30">
+                <div className="space-y-2 text-sm text-muted-foreground">
                   <p>
                     1. Download:{' '}
                     <a
                       href={downloadUrl}
-                      className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                      className="text-primary hover:underline inline-flex items-center gap-1"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -146,7 +138,7 @@ Start-Service -Name "StoryloopAgent"`
                     2. Verify checksum:{' '}
                     <a
                       href={checksumUrl}
-                      className="text-blue-600 hover:underline"
+                      className="text-primary hover:underline"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -163,19 +155,23 @@ Start-Service -Name "StoryloopAgent"`
               </div>
             </CollapsibleContent>
           </Collapsible>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsCard>
 
       {/* Step 3: Verify */}
-      <Card>
-        <CardContent className="pt-6">
-          <StepHeader
-            step={3}
-            title="Verify connection"
-            description="Return to the Agents page. Once the agent starts, it will appear automatically within 30 seconds."
-          />
-        </CardContent>
-      </Card>
+      <SettingsCard
+        title="3. Verify connection"
+        description="Once the agent starts, the Dashboard will update automatically within 30 seconds."
+      >
+        <div className="py-4">
+          <Link
+            href="/settings/agents/dashboard"
+            className="text-sm text-primary hover:underline"
+          >
+            Go to Dashboard
+          </Link>
+        </div>
+      </SettingsCard>
     </div>
   )
 }

@@ -29,7 +29,7 @@ export default async function AgentInstallPage() {
   const existingKeyPrefix = dashboard.agent?.key_prefix ?? null
 
   return (
-    <Stack gap={6}>
+    <Stack gap={6} maxWidth="narrow">
       <PageHeader
         level="page"
         title="Agent Installation"
