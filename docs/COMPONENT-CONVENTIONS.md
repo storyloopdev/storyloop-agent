@@ -181,13 +181,19 @@ export function NavButton({ href, children }) {
 }
 ```
 
-### Pattern 4: Server Action Invocation from Client Components
+### Pattern 4: Imperative Actions with useAction
 
-Use `useAction` from `next-safe-action/hooks` when client components need to invoke server actions with loading states:
+Use `useAction` from `next-safe-action/hooks` for **button clicks** that trigger server actions (not form submissions):
 
 ```tsx
 // health-check.tsx (client)
 'use client'
+
+/**
+ * HealthCheck - Client Component
+ *
+ * Must be client: uses useAction hook for imperative button click handling.
+ */
 
 import { useAction } from 'next-safe-action/hooks'
 import { checkConnection } from './actions'
@@ -213,11 +219,244 @@ export function HealthCheck() {
 }
 ```
 
+**When to use `useAction`:**
+- "Test connection" buttons
+- Toggle/refresh actions
+- Any button click that isn't a form submission
+
 **Key points:**
 - `status === 'executing'` indicates the action is in progress (use for spinners)
 - `result.data` contains the action's return value on success
 - `result.serverError` contains error message if the action threw
 - Actions without input schemas are called with `execute()` (no arguments)
+
+### Pattern 5: Form Submissions with useActionState
+
+Use `useActionState` (React 19) for **form submissions** with progressive enhancement:
+
+```tsx
+// workspace-settings.tsx (client)
+'use client'
+
+/**
+ * WorkspaceSettings - Client Component
+ *
+ * Must be client: uses useActionState hook for form state management
+ * and useRouter for page refresh after successful update.
+ *
+ * Uses Next.js recommended pattern: useActionState + form action
+ */
+
+import { useActionState, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { updateWorkspaceAction, type UpdateWorkspaceState } from './actions'
+
+const initialState: UpdateWorkspaceState = {
+  success: false,
+  message: undefined,
+}
+
+export function WorkspaceSettings({ initialName }: { initialName: string }) {
+  const router = useRouter()
+  const [currentName, setCurrentName] = useState(initialName)
+
+  const [state, formAction, isPending] = useActionState(
+    updateWorkspaceAction,
+    initialState
+  )
+
+  // Refresh page after successful update
+  useEffect(() => {
+    if (state.success) {
+      router.refresh()
+    }
+  }, [state.success, router])
+
+  const hasChanges = currentName.trim() !== initialName
+
+  return (
+    <form action={formAction} noValidate>
+      <input
+        name="name"
+        defaultValue={initialName}
+        onChange={(e) => setCurrentName(e.target.value)}
+        disabled={isPending}
+      />
+      {state.message && (
+        <div className={state.success ? 'success' : 'error'}>
+          {state.message}
+        </div>
+      )}
+      <button type="submit" disabled={isPending || !hasChanges}>
+        {isPending ? 'Saving...' : 'Save'}
+      </button>
+    </form>
+  )
+}
+```
+
+**Server action wrapper pattern** (required for next-safe-action + useActionState):
+
+```tsx
+// actions.ts
+'use server'
+
+import { authAction } from '@/lib/actions'
+
+export type UpdateWorkspaceState = {
+  success: boolean
+  message?: string
+  name?: string
+}
+
+// Base action with middleware (ctx.userId, ctx.workspaceId)
+const updateWorkspaceActionBase = authAction
+  .schema(z.object({ name: z.string().min(1) }))
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Business logic with ctx.workspaceId
+    return { success: true, message: 'Updated', name: data.name }
+  })
+
+// Form wrapper for useActionState (extracts FormData, normalizes response)
+export async function updateWorkspaceAction(
+  _prevState: UpdateWorkspaceState,
+  formData: FormData
+): Promise<UpdateWorkspaceState> {
+  const name = formData.get('name')
+  if (typeof name !== 'string' || !name.trim()) {
+    return { success: false, message: 'Name is required' }
+  }
+
+  const result = await updateWorkspaceActionBase({ name: name.trim() })
+
+  if (result?.serverError) {
+    return { success: false, message: result.serverError }
+  }
+  if (result?.data) {
+    return result.data
+  }
+  return { success: false, message: 'An unexpected error occurred' }
+}
+```
+
+**When to use `useActionState`:**
+- Save/Create/Update forms
+- Any form submission that persists data
+
+**Key points:**
+- `isPending` from useActionState provides pending state (no `status` check needed)
+- Form uses `action={formAction}` for progressive enhancement
+- Inputs use `name` attributes for FormData extraction
+- Use `defaultValue` + `onChange` to track changes for hasChanges calculation
+
+### Pattern 6: Hybrid Pattern (useActionState + useAction)
+
+When a form has **both** a Save button and a Test button, combine the patterns:
+
+```tsx
+// openai-settings.tsx (client)
+'use client'
+
+/**
+ * OpenAISettings - Client Component
+ *
+ * Must be client: uses useActionState for form state management (Save)
+ * and useAction for imperative test connection (Test button).
+ *
+ * Uses Next.js recommended hybrid pattern:
+ * - useActionState + form action for Save (progressive enhancement)
+ * - useAction for Test connection (imperative button click)
+ */
+
+import { useActionState, useEffect, useState } from 'react'
+import { useAction } from 'next-safe-action/hooks'
+import {
+  updateOpenAIConnection,
+  testOpenAIConnection,
+  type UpdateOpenAIConnectionState,
+} from './actions'
+
+const initialState: UpdateOpenAIConnectionState = {
+  success: false,
+  message: undefined,
+}
+
+export function OpenAISettings({ config }) {
+  // Track input values for hasChanges and test action
+  const [endpoint, setEndpoint] = useState(config?.endpoint || '')
+  const [apiKey, setApiKey] = useState('')
+
+  // useActionState for Save (form submission)
+  const [state, formAction, isPending] = useActionState(
+    updateOpenAIConnection,
+    initialState
+  )
+
+  // useAction for Test (button click)
+  const { execute: executeTest, status: testStatus } = useAction(
+    testOpenAIConnection,
+    {
+      onSuccess: ({ data }) => { /* handle success */ },
+      onError: ({ error }) => { /* handle error */ },
+    }
+  )
+
+  const handleTest = () => {
+    executeTest({ endpoint, apiKey })
+  }
+
+  const isTesting = testStatus === 'executing'
+  const hasChanges = endpoint !== config?.endpoint || apiKey.length > 0
+
+  return (
+    <form action={formAction} noValidate>
+      <input
+        name="endpoint"
+        value={endpoint}
+        onChange={(e) => setEndpoint(e.target.value)}
+        disabled={isPending}
+      />
+      <input
+        name="apiKey"
+        value={apiKey}
+        onChange={(e) => setApiKey(e.target.value)}
+        disabled={isPending}
+      />
+
+      {state.message && <div>{state.message}</div>}
+
+      <button
+        type="button"
+        onClick={handleTest}
+        disabled={isTesting || isPending || !endpoint}
+      >
+        {isTesting ? 'Testing...' : 'Test connection'}
+      </button>
+      <button type="submit" disabled={!hasChanges || isPending}>
+        {isPending ? 'Saving...' : 'Save'}
+      </button>
+    </form>
+  )
+}
+```
+
+**When to use the hybrid pattern:**
+- Forms with both Save and Test/Validate buttons
+- Settings pages with connection testing
+
+**Key points:**
+- Use controlled inputs (`value` + `onChange`) when you need values for both actions
+- Test button is `type="button"` with `onClick` (uses `useAction`)
+- Save button is `type="submit"` (uses form's `action` via `useActionState`)
+
+## Pattern Decision Guide
+
+| Scenario | Pattern | Hook |
+|----------|---------|------|
+| Form with Save button only | Pattern 5 | `useActionState` |
+| Button click (Test, Refresh, Toggle) | Pattern 4 | `useAction` |
+| Form with Save + Test buttons | Pattern 6 | Both hooks |
+| Server form with pending indicator | Pattern 2 | `useFormStatus` |
 
 ## Component Documentation
 

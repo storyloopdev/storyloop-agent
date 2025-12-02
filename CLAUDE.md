@@ -568,9 +568,20 @@ The review interface supports multiple keyboard shortcuts (registered in `Review
 
 ### State Management
 
-- **Server state**: Next.js Server Actions with `useTransition` for pending states
-- **Client state**: `useState` for current candidate and error messages
-- **No global state library**: All state is local to `ReviewClient` or passed via props
+- **Form submissions**: Use `useActionState` (React 19) with form action wrapper for progressive enhancement
+- **Button clicks**: Use `useAction` from next-safe-action for imperative actions (Test, Refresh, Toggle)
+- **Hybrid forms**: Combine both hooks when form has Save + Test buttons
+- **Client state**: `useState` for tracking input changes, UI state, and validation
+- **No global state library**: All state is local to components or passed via props
+
+**Pattern Decision:**
+| Scenario | Hook |
+|----------|------|
+| Form with Save button | `useActionState` |
+| Button click (Test, Toggle) | `useAction` |
+| Form with Save + Test | Both hooks |
+
+See [COMPONENT-CONVENTIONS.md](docs/COMPONENT-CONVENTIONS.md) for detailed patterns and examples.
 
 ## Path Aliases
 
