@@ -224,8 +224,8 @@ function Sidebar({
         data-slot="sidebar-container"
         className={cn(
           "fixed top-14 z-10 hidden h-[calc(100svh-3.5rem)] w-(--sidebar-width) overflow-y-auto transition-[width] duration-200 ease-linear md:flex",
-          // Position based on side prop
-          "group-data-[side=left]:left-0 group-data-[side=right]:right-0",
+          // Position based on side prop (right side has small offset for scrollbar)
+          "group-data-[side=left]:left-0 group-data-[side=right]:right-4",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
