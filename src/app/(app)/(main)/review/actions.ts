@@ -7,10 +7,12 @@ import { getCandidateById, getNextCandidate } from '@shared/feed'
 import { findCandidateById, updateCandidate } from '@/lib/db/queries/candidates'
 import { createReviewAction } from '@/lib/db/queries/review-actions'
 import { enqueueJob } from '@/lib/db/queries/background-jobs'
-import { createVote } from '@/lib/db/queries/votes'
+import { createVote, findVote } from '@/lib/db/queries/votes'
 import { awardPoints } from '@/lib/db/queries/point-events'
+import { updateUserStreak, checkAndAwardAchievements, type UserAchievement } from '@/lib/db/queries/analytics'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
 import { createComment } from '@/lib/db/queries/review-comments'
+import { trackVoteEvent } from '@/lib/tinybird'
 import { VoteSchema } from '@shared/validations/review'
 import { suggestionService } from '@shared/services/suggestion.service'
 import type { SuggestionReport } from '@shared/types'
@@ -45,6 +47,12 @@ export const voteYes = authActionWithWorkspace
       throw new Error('Field mismatch for candidate')
     }
 
+    // Check if user has already voted on this candidate
+    const existingVote = await findVote(payload.candidateId, ctx.userId, ctx.workspaceId)
+    if (existingVote) {
+      throw new Error('You have already voted on this candidate')
+    }
+
     const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
 
     // Create vote record
@@ -53,6 +61,16 @@ export const voteYes = authActionWithWorkspace
       resolution: 'YES',
       reviewer_id: ctx.userId,
     }, ctx.workspaceId)
+
+    // Track analytics event (fire-and-forget)
+    trackVoteEvent({
+      workspace_id: ctx.workspaceId,
+      user_id: ctx.userId,
+      candidate_id: payload.candidateId,
+      field_type: candidate.field,
+      resolution: 'YES',
+      suggestion_score: candidate.suggestion_score,
+    })
 
     await createReviewAction({
       candidateId: payload.candidateId,
@@ -95,6 +113,10 @@ export const voteYes = authActionWithWorkspace
       }, ctx.workspaceId)
     }
 
+    // Update user streak and check achievements
+    const streakData = await updateUserStreak(ctx.workspaceId, ctx.userId)
+    const newAchievements = await checkAndAwardAchievements(ctx.workspaceId, ctx.userId)
+
     // Get next candidate (extract from discriminated union)
     const result = await getNextCandidate(ctx.workspaceId)
     const nextCandidate = result.status === 'success' ? result.candidate : null
@@ -102,6 +124,8 @@ export const voteYes = authActionWithWorkspace
     return {
       nextCandidate,
       pointsAwarded: pointEvent ? suggestionVotePoints : 0,
+      currentStreak: streakData.current_streak,
+      newAchievements: newAchievements as UserAchievement[],
     }
   })
 
@@ -124,6 +148,12 @@ export const voteNo = authActionWithWorkspace
       throw new Error('Field mismatch for candidate')
     }
 
+    // Check if user has already voted on this candidate
+    const existingVote = await findVote(payload.candidateId, ctx.userId, ctx.workspaceId)
+    if (existingVote) {
+      throw new Error('You have already voted on this candidate')
+    }
+
     const suggestionReport = (candidate.suggestion_report as SuggestionReport | null) ?? null
 
     // Create vote record
@@ -132,6 +162,16 @@ export const voteNo = authActionWithWorkspace
       resolution: 'NO',
       reviewer_id: ctx.userId,
     }, ctx.workspaceId)
+
+    // Track analytics event (fire-and-forget)
+    trackVoteEvent({
+      workspace_id: ctx.workspaceId,
+      user_id: ctx.userId,
+      candidate_id: payload.candidateId,
+      field_type: candidate.field,
+      resolution: 'NO',
+      suggestion_score: candidate.suggestion_score,
+    })
 
     // Update candidate status
     await updateCandidate(payload.candidateId, {
@@ -158,18 +198,20 @@ export const voteNo = authActionWithWorkspace
       metadata: { dynamicFieldId: candidateDynamicFieldId, resolution: 'NO' },
     }, ctx.workspaceId)
 
-    if (suggestionReport) {
-      // Enqueue background job for suggestion generation
-      // Worker process will poll and process this job
-      await enqueueJob({
-        jobType: 'SUGGESTION',
-        payload: {
-          candidateId: candidate.id,
-          triggeredBy: ctx.userId,
-        },
-        workspaceId: ctx.workspaceId,
-      })
-    }
+    // Enqueue background job for suggestion generation
+    // NO vote always triggers suggestion - whether first time or regeneration
+    await enqueueJob({
+      jobType: 'SUGGESTION',
+      payload: {
+        candidateId: candidate.id,
+        triggeredBy: ctx.userId,
+      },
+      workspaceId: ctx.workspaceId,
+    })
+
+    // Update user streak and check achievements
+    const streakData = await updateUserStreak(ctx.workspaceId, ctx.userId)
+    const newAchievements = await checkAndAwardAchievements(ctx.workspaceId, ctx.userId)
 
     // Get next candidate (extract from discriminated union)
     const result = await getNextCandidate(ctx.workspaceId)
@@ -178,6 +220,8 @@ export const voteNo = authActionWithWorkspace
     return {
       nextCandidate,
       pointsAwarded: pointEvent ? suggestionVotePoints : 0,
+      currentStreak: streakData.current_streak,
+      newAchievements: newAchievements as UserAchievement[],
     }
   })
 

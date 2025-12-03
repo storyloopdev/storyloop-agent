@@ -178,26 +178,31 @@ export async function enrichCandidateWithAdoData(
   const title = extractFieldValue(workItem, 'System.Title') || candidate.title
 
   // 9. Extract field content for review
-  let fieldContent = ''
+  let liveFieldContent = ''
   if (fieldConfig) {
-    fieldContent = extractFieldContentAsMarkdown(
+    liveFieldContent = extractFieldContentAsMarkdown(
       workItem,
       fieldConfig.adoReferenceName,
       fieldConfig.type
     )
   }
 
-  // 10. Extract metadata for context panel
+  // 10. Use live content if available, otherwise fall back to stored content
+  // This handles cases where ADO field was cleared after sync - we still serve the stored value
+  const fieldContent = liveFieldContent.trim() ? liveFieldContent : candidate.fieldContent
+  const activeFieldValue = liveFieldContent.trim() ? liveFieldContent : candidate.activeFieldValue
+
+  // 11. Extract metadata for context panel
   const context = extractMetadataContext(workItem, metadataFields)
 
-  // 11. Return enriched candidate
+  // 12. Return enriched candidate
   return {
     success: true,
     candidate: {
       ...candidate,
       title,
       fieldContent,
-      activeFieldValue: fieldContent,
+      activeFieldValue,
       context,
     },
   }

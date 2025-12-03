@@ -4,7 +4,6 @@ import {
   getWeightedRandomCandidates,
   selectLeastViewedCandidate,
   incrementViewCount,
-  markCandidateAsExcluded,
 } from '@/lib/db/queries/candidates'
 import { getReviewFieldsConfig } from '@/lib/db/queries/settings'
 import { getConfiguredFieldIds } from '@shared/review-fields'
@@ -36,9 +35,6 @@ export type GetNextCandidateResult =
   | { status: 'success'; candidate: ReviewCandidate }
   | { status: 'empty'; reason: 'no_fields_configured' | 'no_pending_candidates' }
   | { status: 'error'; error: string }
-
-/** Maximum candidates to check for empty content (defensive, prevents infinite loops) */
-const MAX_EMPTY_CHECK_ATTEMPTS = 10
 
 /** Number of candidates to sample for power-of-two-choices selection */
 const QUEUE_SAMPLE_SIZE = 5
@@ -104,11 +100,9 @@ function computeSimpleHash(content: string): string {
  * Uses a fair distribution algorithm:
  * 1. Lottery Scheduling: Weighted random selection (suggestions + votes = more tickets)
  * 2. Power of Two Choices: From K samples, pick least-viewed to distribute load
- * 3. Safety Check: Skip candidates with empty content (defensive)
  *
- * Note: Exclusions are now evaluated at sync-time in sync.service.ts.
- * Candidates matching exclusion rules are never created, so we don't need
- * to check exclusions here anymore.
+ * Exclusions are evaluated at sync-time in sync.service.ts. Once a candidate
+ * is in the queue, it should be served regardless of what ADO returns.
  *
  * Returns a discriminated union to allow the review page to distinguish between:
  * - success: A candidate is ready for review
@@ -126,51 +120,35 @@ export async function getNextCandidate(workspaceId: string): Promise<GetNextCand
 
     const enabledFieldIds = getConfiguredFieldIds(reviewFields)
 
-    let attempts = 0
+    // Step 1: Lottery Scheduling - Get K weighted random candidates
+    const candidates = await getWeightedRandomCandidates(workspaceId, enabledFieldIds, QUEUE_SAMPLE_SIZE)
 
-    while (attempts < MAX_EMPTY_CHECK_ATTEMPTS) {
-      attempts++
-
-      // Step 1: Lottery Scheduling - Get K weighted random candidates
-      const candidates = await getWeightedRandomCandidates(workspaceId, enabledFieldIds, QUEUE_SAMPLE_SIZE)
-
-      if (candidates.length === 0) {
-        return { status: 'empty', reason: 'no_pending_candidates' }
-      }
-
-      // Step 2: Power of Two Choices - Select candidate with lowest view count
-      const selectedCandidate = selectLeastViewedCandidate(candidates)
-      if (!selectedCandidate) {
-        continue // Shouldn't happen, but handle gracefully
-      }
-
-      // Step 3: Map and enrich with live data from Azure DevOps
-      const mappedCandidate = mapCandidateToReview(selectedCandidate as CandidateWithDynamicFields)
-      const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
-
-      if (!enrichResult.success) {
-        console.error('Failed to enrich candidate:', enrichResult.error)
-        // Continue with unenriched candidate - let the UI handle display
-      }
-
-      const enrichedCandidate = enrichResult.candidate
-
-      // Step 4: Safety check for empty content (defensive - shouldn't happen with sync-time exclusions)
-      const hasContent = enrichedCandidate.activeFieldValue?.trim()
-      if (!hasContent) {
-        await markCandidateAsExcluded(selectedCandidate.id, workspaceId, 'Field content is empty')
-        continue
-      }
-
-      // Step 5: Increment view count for distribution tracking
-      await incrementViewCount(selectedCandidate.id, workspaceId)
-
-      // Success - return the enriched candidate
-      return { status: 'success', candidate: enrichedCandidate }
+    if (candidates.length === 0) {
+      return { status: 'empty', reason: 'no_pending_candidates' }
     }
 
-    // Exhausted max attempts checking for empty content - unusual but return empty
-    return { status: 'empty', reason: 'no_pending_candidates' }
+    // Step 2: Power of Two Choices - Select candidate with lowest view count
+    const selectedCandidate = selectLeastViewedCandidate(candidates)
+    if (!selectedCandidate) {
+      return { status: 'empty', reason: 'no_pending_candidates' }
+    }
+
+    // Step 3: Map and enrich with live data from Azure DevOps
+    const mappedCandidate = mapCandidateToReview(selectedCandidate as CandidateWithDynamicFields)
+    const enrichResult = await enrichCandidateWithAdoData(mappedCandidate, workspaceId)
+
+    if (!enrichResult.success) {
+      console.error('Failed to enrich candidate:', enrichResult.error)
+      // Continue with unenriched candidate - let the UI handle display
+    }
+
+    const enrichedCandidate = enrichResult.candidate
+
+    // Step 4: Increment view count for distribution tracking
+    await incrementViewCount(selectedCandidate.id, workspaceId)
+
+    // Success - return the enriched candidate
+    return { status: 'success', candidate: enrichedCandidate }
   } catch (error) {
     console.error('Failed to load next candidate', error)
     return {
