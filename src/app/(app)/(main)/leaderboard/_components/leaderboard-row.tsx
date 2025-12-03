@@ -1,5 +1,5 @@
-import type { LeaderboardEntry } from '@/lib/db/queries/point-events'
 import { Avatar } from '@/components/avatar'
+import type { LeaderboardEntry } from '@/lib/db/queries/point-events'
 import { Text } from '@/components/typography'
 import { Inline } from '@/components/layout'
 import { cn } from '@/lib/utils'
