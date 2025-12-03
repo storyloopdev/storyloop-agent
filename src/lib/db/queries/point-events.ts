@@ -2,10 +2,32 @@ import { createServerSupabaseClient, createSupabaseAdminClient } from '@/lib/sup
 import type { Database} from '../database.types'
 
 type PointEvent = Database['public']['Tables']['point_events']['Row']
-type PointEventInsert = Database['public']['Tables']['point_events']['Insert']
 type Json = Database['public']['Tables']['point_events']['Row']['metadata']
 
 export type PointEventType = 'SUGGESTION_VOTE' | 'SUGGESTION_APPROVED' | 'FIRST_APPROVAL'
+
+/**
+ * Leaderboard entry with enriched user data and ranking info
+ */
+export interface LeaderboardEntry {
+  rank: number
+  userId: string
+  username: string
+  name: string | null
+  totalPoints: number
+  eventCount: number
+  percentOfLeader: number
+  gapToFirst: number
+}
+
+/**
+ * Result from enriched leaderboard query
+ */
+export interface EnrichedLeaderboardResult {
+  leaders: LeaderboardEntry[]
+  currentUser: LeaderboardEntry | null
+  leaderGapToSecond: number | null
+}
 
 /**
  * Award points to a user (workspace-scoped)
@@ -264,4 +286,135 @@ export async function getPointStatsByType(workspaceId: string): Promise<
     eventType,
     ...stats,
   }))
+}
+
+/**
+ * Get enriched leaderboard with usernames, gaps, and current user position
+ * Returns top N leaders plus current user's position if outside top N
+ */
+export async function getEnrichedLeaderboard(
+  workspaceId: string,
+  currentUserId: string,
+  options: {
+    period?: 'week' | 'month' | 'alltime'
+    limit?: number
+  } = {}
+): Promise<EnrichedLeaderboardResult> {
+  const { period = 'alltime', limit = 10 } = options
+  const supabase = createSupabaseAdminClient()
+
+  // Build query with filters
+  let query = supabase
+    .from('point_events')
+    .select('user_id, point_value')
+    .eq('workspace_id', workspaceId)
+
+  if (period !== 'alltime') {
+    const now = new Date()
+    let startDate: Date
+
+    if (period === 'week') {
+      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+    } else { // month
+      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+    }
+
+    query = query.gte('awarded_at', startDate.toISOString())
+  }
+
+  const { data, error } = await query
+
+  if (error) {
+    throw new Error(`Failed to get leaderboard: ${error.message}`)
+  }
+
+  // Group by user and sum points
+  const userPoints = new Map<string, { totalPoints: number; eventCount: number }>()
+
+  for (const event of data) {
+    const existing = userPoints.get(event.user_id) || { totalPoints: 0, eventCount: 0 }
+    userPoints.set(event.user_id, {
+      totalPoints: existing.totalPoints + event.point_value,
+      eventCount: existing.eventCount + 1,
+    })
+  }
+
+  // Convert to array and sort
+  const sortedUsers = Array.from(userPoints.entries())
+    .map(([userId, stats]) => ({
+      userId,
+      ...stats,
+    }))
+    .sort((a, b) => b.totalPoints - a.totalPoints)
+
+  // Get the leader's points for percentage calculation
+  const leaderPoints = sortedUsers[0]?.totalPoints ?? 0
+  const secondPlacePoints = sortedUsers[1]?.totalPoints ?? 0
+  const leaderGapToSecond = leaderPoints > 0 ? leaderPoints - secondPlacePoints : null
+
+  // Fetch user info for top N + current user if needed
+  const topUsers = sortedUsers.slice(0, limit)
+  const currentUserRankIndex = sortedUsers.findIndex(u => u.userId === currentUserId)
+  const currentUserInTop = currentUserRankIndex >= 0 && currentUserRankIndex < limit
+
+  // Collect all user IDs we need to fetch
+  const userIdsToFetch = new Set(topUsers.map(u => u.userId))
+  if (!currentUserInTop && currentUserRankIndex >= 0) {
+    userIdsToFetch.add(currentUserId)
+  }
+
+  // Fetch user metadata for all needed users
+  const userInfoMap = new Map<string, { username: string; name: string | null }>()
+
+  for (const userId of userIdsToFetch) {
+    const { data: userData } = await supabase.auth.admin.getUserById(userId)
+    if (userData?.user) {
+      const metadata = userData.user.user_metadata as { username?: string; name?: string } | undefined
+      userInfoMap.set(userId, {
+        username: metadata?.username ?? userData.user.email?.split('@')[0] ?? 'Unknown',
+        name: metadata?.name ?? null,
+      })
+    }
+  }
+
+  // Build enriched leaders array
+  const leaders: LeaderboardEntry[] = topUsers.map((user, index) => {
+    const userInfo = userInfoMap.get(user.userId) ?? { username: 'Unknown', name: null }
+    return {
+      rank: index + 1,
+      userId: user.userId,
+      username: userInfo.username,
+      name: userInfo.name,
+      totalPoints: user.totalPoints,
+      eventCount: user.eventCount,
+      percentOfLeader: leaderPoints > 0 ? Math.round((user.totalPoints / leaderPoints) * 100) : 0,
+      gapToFirst: leaderPoints - user.totalPoints,
+    }
+  })
+
+  // Build current user entry if not in top N
+  let currentUser: LeaderboardEntry | null = null
+  if (!currentUserInTop && currentUserRankIndex >= 0) {
+    const userData = sortedUsers[currentUserRankIndex]
+    const userInfo = userInfoMap.get(currentUserId) ?? { username: 'Unknown', name: null }
+    currentUser = {
+      rank: currentUserRankIndex + 1,
+      userId: currentUserId,
+      username: userInfo.username,
+      name: userInfo.name,
+      totalPoints: userData.totalPoints,
+      eventCount: userData.eventCount,
+      percentOfLeader: leaderPoints > 0 ? Math.round((userData.totalPoints / leaderPoints) * 100) : 0,
+      gapToFirst: leaderPoints - userData.totalPoints,
+    }
+  } else if (currentUserInTop) {
+    // Current user is in top N, find them in leaders
+    currentUser = leaders.find(l => l.userId === currentUserId) ?? null
+  }
+
+  return {
+    leaders,
+    currentUser,
+    leaderGapToSecond,
+  }
 }

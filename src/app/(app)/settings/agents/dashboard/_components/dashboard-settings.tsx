@@ -7,13 +7,23 @@
  * Displays agent health status, activity visualization, and task metrics.
  */
 
+import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { SettingsCard } from '@/components/settings-card'
 import { MetricCard } from '@/components/metric-card'
 import { ActivityLine, type ActivityPoint } from '@/components/activity-line'
+import { SegmentedControl } from '@/components/segmented-control'
 import type { AgentStatus } from '@/lib/db/types/agent.types'
+import type { MetricTimeframe } from '@/lib/db/queries/agent-tasks'
 import { RefreshButton } from './refresh-button'
 import { StatusPoller } from './status-poller'
+
+const TIMEFRAME_OPTIONS = [
+  { value: '24h', label: '24h' },
+  { value: '7d', label: '7d' },
+  { value: '30d', label: '30d' },
+  { value: 'all', label: 'All' },
+]
 
 interface DashboardSettingsProps {
   status: AgentStatus
@@ -27,6 +37,7 @@ interface DashboardSettingsProps {
     total: number
   }
   activityData: ActivityPoint[]
+  timeframe: MetricTimeframe
 }
 
 const statusConfig: Record<AgentStatus, { dot: string; label: string }> = {
@@ -56,8 +67,17 @@ export function DashboardSettings({
   keyPrefix,
   taskStats,
   activityData,
+  timeframe,
 }: DashboardSettingsProps) {
+  const router = useRouter()
+  const pathname = usePathname()
   const config = statusConfig[status]
+
+  const handleTimeframeChange = (value: string) => {
+    const params = new URLSearchParams()
+    params.set('timeframe', value)
+    router.push(`${pathname}?${params.toString()}`)
+  }
 
   // Awaiting connection state - show simplified UI with polling
   if (status === 'awaiting_connection') {
@@ -137,32 +157,53 @@ export function DashboardSettings({
           )}
         </div>
 
-        {/* Metrics Section */}
-        <div
-          className="grid grid-cols-4 gap-3 py-4"
-          role="group"
-          aria-label="Task statistics"
-        >
-          <MetricCard
-            value={taskStats.pending}
-            label="Pending"
-            variant="neutral"
-          />
-          <MetricCard
-            value={taskStats.running}
-            label="Running"
-            variant="neutral"
-          />
-          <MetricCard
-            value={taskStats.completed}
-            label="Completed"
-            variant="success"
-          />
-          <MetricCard
-            value={taskStats.failed}
-            label="Failed"
-            variant={taskStats.failed > 0 ? 'error' : 'neutral'}
-          />
+        {/* Metrics Section - Split into Queue and Throughput */}
+        <div className="py-4" role="group" aria-label="Task statistics">
+          <div className="flex gap-6">
+            {/* Queue Section - Current state, no timeframe */}
+            <div className="flex-1">
+              <div className="flex items-center h-6 mb-2">
+                <span className="text-xs font-medium text-muted-foreground">Queue</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <MetricCard
+                  value={taskStats.pending}
+                  label="Pending"
+                  variant="neutral"
+                />
+                <MetricCard
+                  value={taskStats.running}
+                  label="Running"
+                  variant="neutral"
+                />
+              </div>
+            </div>
+
+            {/* Throughput Section - Historical, with timeframe */}
+            <div className="flex-1">
+              <div className="flex items-center justify-between h-6 mb-2">
+                <span className="text-xs font-medium text-muted-foreground">Throughput</span>
+                <SegmentedControl
+                  options={TIMEFRAME_OPTIONS}
+                  value={timeframe}
+                  onChange={handleTimeframeChange}
+                  className="text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <MetricCard
+                  value={taskStats.completed}
+                  label="Completed"
+                  variant="success"
+                />
+                <MetricCard
+                  value={taskStats.failed}
+                  label="Failed"
+                  variant={taskStats.failed > 0 ? 'error' : 'neutral'}
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </SettingsCard>
     </>

@@ -24,17 +24,6 @@ export function NavLinks({ canViewSettings }: NavLinksProps) {
       >
         Review
       </Link>
-      <Link
-        href="/leaderboard"
-        className={cn(
-          'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-          pathname.startsWith('/leaderboard')
-            ? 'bg-accent text-accent-foreground'
-            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-        )}
-      >
-        Leaderboard
-      </Link>
       {canViewSettings && (
         <Link
           href="/settings"

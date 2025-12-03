@@ -1,14 +1,12 @@
-import { Suspense } from 'react'
-import { getLeaderboard } from '@/lib/db/queries/point-events'
+import { getEnrichedLeaderboard } from '@/lib/db/queries/point-events'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { requireAuth } from '@/lib/auth/guards'
-import LeaderboardTable from './leaderboard-table'
-import PeriodSelector, { type Period } from './period-selector'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/card'
-import { PageHeader } from '@/components/page-header'
-import { Stack, Grid, Inline } from '@/components/layout'
-import { Heading, Text } from '@/components/typography'
-import { LeaderboardSkeleton } from './_components/leaderboard-skeleton'
+import { Stack } from '@/components/layout'
+import { LeaderboardHeader, type Period } from './_components/leaderboard-header'
+import { LeaderboardList } from './_components/leaderboard-list'
+import { LeaderboardFooter } from './_components/leaderboard-footer'
+import { LeaderboardEmptyState } from './_components/empty-state'
+import { LeaderboardCard } from './_components/leaderboard-card'
 
 export const metadata = {
   title: 'Leaderboard | Storyloop',
@@ -16,79 +14,55 @@ export const metadata = {
 }
 
 interface LeaderboardPageProps {
-  searchParams: {
+  searchParams: Promise<{
     period?: string
-  }
+  }>
 }
 
 export default async function LeaderboardPage({ searchParams }: LeaderboardPageProps) {
-  await requireAuth()
+  const session = await requireAuth()
   const workspaceId = await getCurrentWorkspaceId()
 
   if (!workspaceId) {
     throw new Error('No workspace context')
   }
 
-  // Parse and validate period from URL
-  const period = (searchParams.period === 'week' || searchParams.period === 'month' || searchParams.period === 'alltime'
-    ? searchParams.period
+  const params = await searchParams
+  const period = (params.period === 'week' || params.period === 'month' || params.period === 'alltime'
+    ? params.period
     : 'alltime') as Period
 
-  // Fetch leaderboard based on period
-  const leaders = await getLeaderboard(workspaceId, {
-    period,
-    limit: 100,
-  })
-
-  // Calculate stats from leaders
-  const stats = {
-    totalPoints: leaders.reduce((sum, l) => sum + l.totalPoints, 0),
-    uniqueUsers: leaders.length,
-    eventsByType: {
-      SUGGESTION_VOTE: leaders.reduce((sum, l) => sum + l.eventCount, 0),
-    },
-  }
-
-  return (
-    <Stack gap={6}>
-      <PageHeader
-        level="page"
-        title="Leaderboard"
-        description="Top contributors ranked by review participation"
-      />
-
-      <Grid cols={3} gap={4}>
-        <StatCard label="Total Points Awarded" value={stats.totalPoints} />
-        <StatCard label="Active Contributors" value={stats.uniqueUsers} />
-        <StatCard label="Total Reviews" value={stats.eventsByType.SUGGESTION_VOTE} />
-      </Grid>
-
-      <Card>
-        <CardHeader>
-          <Inline justify="between">
-            <CardTitle>Rankings</CardTitle>
-            <PeriodSelector currentPeriod={period} />
-          </Inline>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<LeaderboardSkeleton />}>
-            <LeaderboardTable leaders={leaders} />
-          </Suspense>
-        </CardContent>
-      </Card>
-    </Stack>
+  const { leaders, currentUser } = await getEnrichedLeaderboard(
+    workspaceId,
+    session.user.id,
+    { period, limit: 10 }
   )
-}
 
-function StatCard({ label, value }: { label: string; value: number }) {
+  const isCurrentUserInList = currentUser ? currentUser.rank <= 10 : false
+  const hasNoContributors = leaders.length === 0
+
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <Text variant="muted">{label}</Text>
-      </CardHeader>
-      <CardContent>
-        <Heading level="page">{value}</Heading>
-      </CardContent>
-    </Card>
+    <Stack gap={4} align="center" className="min-h-full px-4 py-6">
+      <Stack gap={4} className="w-full max-w-xl">
+        <LeaderboardHeader currentPeriod={period} />
+
+        <LeaderboardCard>
+          {hasNoContributors ? (
+            <LeaderboardEmptyState />
+          ) : (
+            <>
+              <LeaderboardList
+                entries={leaders}
+                currentUserId={session.user.id}
+              />
+
+              {currentUser && !isCurrentUserInList && (
+                <LeaderboardFooter currentUser={currentUser} />
+              )}
+            </>
+          )}
+        </LeaderboardCard>
+      </Stack>
+    </Stack>
   )
 }

@@ -1,11 +1,8 @@
 import Link from 'next/link'
-import { TrophyIcon } from 'lucide-react'
 import { WorkspacePermissions, type WorkspaceRole } from '@/lib/permissions'
 import { SignOutButton } from './sign-out-button'
 import { NavLinks } from './nav-links'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { getUserPointSummary } from '@/lib/db/queries/point-events'
-import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 
 interface TopBarProps {
   workspaces?: Array<{
@@ -29,20 +26,9 @@ export async function TopBar({
 }: TopBarProps) {
   const canViewSettings = WorkspacePermissions.canViewSettings(userWorkspaceRole)
 
-  // Fetch user and points data server-side
+  // Fetch user data server-side
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
-
-  let totalPoints: number | null = null
-  if (user) {
-    const workspaceId = await getCurrentWorkspaceId()
-    if (workspaceId) {
-      const summary = await getUserPointSummary(user.id, workspaceId, {
-        includeRecentEvents: false,
-      })
-      totalPoints = summary.totalPoints
-    }
-  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -59,12 +45,6 @@ export async function TopBar({
         <div className="flex flex-1 items-center justify-end gap-3">
           {user && (
             <>
-              {totalPoints !== null && (
-                <div className="hidden items-center gap-1.5 text-sm text-muted-foreground sm:flex">
-                  <TrophyIcon className="h-4 w-4 text-amber-600" />
-                  <span className="font-medium tabular-nums text-foreground">{totalPoints.toLocaleString()}</span>
-                </div>
-              )}
               {(user.user_metadata?.username || user.user_metadata?.name) && (
                 <div className="hidden items-center gap-1 text-sm text-muted-foreground sm:flex">
                   {user.user_metadata?.username ? (

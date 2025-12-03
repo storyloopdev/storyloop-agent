@@ -1,5 +1,5 @@
 // Icon names as strings - mapped to components in settings-sidebar.tsx
-export type IconName = 'settings' | 'server' | 'key' | 'bot' | 'users' | 'building' | 'mail'
+export type IconName = 'settings' | 'server' | 'key' | 'bot' | 'users' | 'building' | 'mail' | 'cog'
 
 export interface NavItem {
   href: string
@@ -56,11 +56,19 @@ export const adminNavConfig: NavGroup[] = [
         children: [
           { href: '/settings/agents/dashboard', label: 'Dashboard' },
           { href: '/settings/agents/install', label: 'Installation' },
-          { href: '/settings/agents/workers', label: 'Workers' },
           { href: '/settings/agents/configuration', label: 'Configuration' },
-          { href: '/settings/agents/exclusions', label: 'Exclusions' },
           { href: '/settings/agents/actions', label: 'Actions' },
           { href: '/settings/agents/logs', label: 'Logs' },
+        ],
+      },
+      {
+        href: '/settings/workers',
+        label: 'Workers',
+        icon: 'cog',
+        children: [
+          { href: '/settings/workers/configuration', label: 'Configuration' },
+          { href: '/settings/workers/exclusions', label: 'Exclusions' },
+          { href: '/settings/workers/actions', label: 'Actions' },
         ],
       },
       { href: '/settings/api-keys', label: 'API Keys', icon: 'key' },

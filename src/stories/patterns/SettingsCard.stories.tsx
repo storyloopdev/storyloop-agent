@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { useState } from 'react'
 import { SettingsCard } from '@/components/settings-card'
 import { SettingsRow } from '@/components/settings-row'
 import { Input } from '@/components/input'
@@ -79,8 +80,12 @@ export const WithTitleAndDescription: Story = {
 
 export const ComposedWithRows: Story = {
   args: {
-    children: (
-      <>
+    children: null,
+  },
+  render: function ComposedWithRowsExample() {
+    const [syncEnabled, setSyncEnabled] = useState(false)
+    return (
+      <SettingsCard>
         <SettingsRow label="Organization">
           <Input placeholder="your-organization" />
         </SettingsRow>
@@ -88,10 +93,10 @@ export const ComposedWithRows: Story = {
           <Input placeholder="MyProject" />
         </SettingsRow>
         <SettingsRow label="Enable sync">
-          <Switch />
+          <Switch checked={syncEnabled} onCheckedChange={setSyncEnabled} />
         </SettingsRow>
-      </>
-    ),
+      </SettingsCard>
+    )
   },
 }
 

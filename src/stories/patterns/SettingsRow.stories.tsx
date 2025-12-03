@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { useState } from 'react'
 import { SettingsRow } from '@/components/settings-row'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
@@ -113,12 +114,26 @@ export const ActionButtons: Story = {
 export const WithSwitch: Story = {
   args: {
     label: 'Enable notifications',
-    description: 'Receive email notifications for review activity',
-    children: <Switch />,
+    children: null,
+  },
+  render: function WithSwitchExample() {
+    const [enabled, setEnabled] = useState(false)
+    return (
+      <SettingsRow
+        label="Enable notifications"
+        description="Receive email notifications for review activity"
+      >
+        <Switch checked={enabled} onCheckedChange={setEnabled} />
+      </SettingsRow>
+    )
   },
 }
 
 export const SettingsForm: Story = {
+  args: {
+    label: 'Settings Form',
+    children: null,
+  },
   render: () => (
     <div>
       <SettingsRow

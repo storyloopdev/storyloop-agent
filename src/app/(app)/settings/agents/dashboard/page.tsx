@@ -5,12 +5,26 @@ import { Stack } from '@/components/layout'
 import { InfoBox } from '@/components/info-box'
 import Link from 'next/link'
 import { DashboardSettings } from './_components/dashboard-settings'
+import type { MetricTimeframe } from '@/lib/db/queries/agent-tasks'
 
 export const dynamic = 'force-dynamic'
 
-export default async function DashboardPage() {
+interface DashboardPageProps {
+  searchParams: Promise<{ timeframe?: string }>
+}
+
+const VALID_TIMEFRAMES: MetricTimeframe[] = ['24h', '7d', '30d', 'all']
+
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const session = await requireWorkspaceAdmin()
-  const dashboard = await agentManagementService.getAgentDashboard(session.workspaceId)
+  const params = await searchParams
+
+  // Validate and default timeframe
+  const timeframe: MetricTimeframe = VALID_TIMEFRAMES.includes(params.timeframe as MetricTimeframe)
+    ? (params.timeframe as MetricTimeframe)
+    : '24h'
+
+  const dashboard = await agentManagementService.getAgentDashboard(session.workspaceId, timeframe)
 
   // Not configured - show setup prompt
   if (dashboard.status === 'not_configured') {
@@ -47,6 +61,7 @@ export default async function DashboardPage() {
         keyPrefix={dashboard.agent?.key_prefix}
         taskStats={dashboard.taskStats}
         activityData={dashboard.activityData}
+        timeframe={timeframe}
       />
     </Stack>
   )

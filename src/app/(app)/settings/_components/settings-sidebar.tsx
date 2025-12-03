@@ -8,7 +8,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Settings, Server, Key, Bot, Users, Building2, Mail } from 'lucide-react'
+import { Settings, Server, Key, Bot, Users, Building2, Mail, Cog } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
   Sidebar,
@@ -33,6 +33,7 @@ const iconMap: Record<IconName, LucideIcon> = {
   users: Users,
   building: Building2,
   mail: Mail,
+  cog: Cog,
 }
 
 interface SettingsSidebarProps {

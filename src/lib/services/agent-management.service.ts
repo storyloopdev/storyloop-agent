@@ -35,6 +35,7 @@ import {
   createFetcherTask,
   createSuggestionTask,
   createApplyTask,
+  type MetricTimeframe,
 } from '@/lib/db/queries/agent-tasks'
 
 import {
@@ -142,8 +143,10 @@ export class AgentManagementService {
 
   /**
    * Get agent dashboard statistics
+   * @param workspaceId - The workspace to get dashboard for
+   * @param timeframe - Optional timeframe for throughput metrics (completed/failed)
    */
-  async getAgentDashboard(workspaceId: string): Promise<{
+  async getAgentDashboard(workspaceId: string, timeframe?: MetricTimeframe): Promise<{
     agent: AgentKey | null
     status: AgentStatus
     lastHeartbeat: string | null
@@ -188,7 +191,7 @@ export class AgentManagementService {
     ] = await Promise.all([
       this.getAgentStatus(workspaceId),
       getAgentConfig(workspaceId),
-      getTaskStatistics(workspaceId),
+      getTaskStatistics(workspaceId, timeframe),
       getAgentActivitySummary(workspaceId, 24),
       getActivityLineData(workspaceId, 24),
       getRecentTasks(workspaceId, 10),
