@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { MetadataList } from '@/components/metadata-list'
+import { MetadataList } from '@/app/(auth)/invitations/_components/metadata-list'
 import { Stack } from '@/components/layout'
 import { Text } from '@/components/typography'
 import {
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 
 const meta = {
-  title: 'Components/MetadataList',
+  title: 'Invitations/MetadataList',
   component: MetadataList,
   parameters: {
     layout: 'centered',
