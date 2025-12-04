@@ -93,28 +93,32 @@ async function CostSummaryLoader({
   workspaceId: string
   dateRange: DateRange
 }) {
-  const [summary, trend] = await Promise.all([
-    fetchAIUsageSummary(workspaceId, dateRange),
-    fetchAIUsageTrend(workspaceId, dateRange),
-  ])
+  try {
+    const [summary, trend] = await Promise.all([
+      fetchAIUsageSummary(workspaceId, dateRange),
+      fetchAIUsageTrend(workspaceId, dateRange),
+    ])
 
-  // Calculate estimated cost from trend data
-  let estimatedCost = 0
-  for (const day of trend) {
-    const dayCost = await calculateAICost(
-      'gpt-4o',
-      day.prompt_tokens,
-      day.completion_tokens
+    // Calculate estimated cost from trend data
+    let estimatedCost = 0
+    for (const day of trend) {
+      const dayCost = await calculateAICost(
+        'gpt-4o',
+        day.prompt_tokens,
+        day.completion_tokens
+      )
+      estimatedCost += dayCost
+    }
+
+    return (
+      <CostSummaryCards
+        summary={summary}
+        estimatedCost={Math.round(estimatedCost * 100) / 100}
+      />
     )
-    estimatedCost += dayCost
+  } catch {
+    return <CostSummaryCards summary={null} estimatedCost={0} />
   }
-
-  return (
-    <CostSummaryCards
-      summary={summary}
-      estimatedCost={Math.round(estimatedCost * 100) / 100}
-    />
-  )
 }
 
 async function CostTrendLoader({
@@ -124,26 +128,30 @@ async function CostTrendLoader({
   workspaceId: string
   dateRange: DateRange
 }) {
-  const trend = await fetchAIUsageTrend(workspaceId, dateRange)
+  try {
+    const trend = await fetchAIUsageTrend(workspaceId, dateRange)
 
-  // Calculate cost for each day
-  const costTrend = await Promise.all(
-    trend.map(async (day) => {
-      const cost = await calculateAICost(
-        'gpt-4o',
-        day.prompt_tokens,
-        day.completion_tokens
-      )
-      return {
-        date: day.date,
-        cost,
-        requests: day.requests,
-        tokens: day.total_tokens,
-      }
-    })
-  )
+    // Calculate cost for each day
+    const costTrend = await Promise.all(
+      trend.map(async (day) => {
+        const cost = await calculateAICost(
+          'gpt-4o',
+          day.prompt_tokens,
+          day.completion_tokens
+        )
+        return {
+          date: day.date,
+          cost,
+          requests: day.requests,
+          tokens: day.total_tokens,
+        }
+      })
+    )
 
-  return <CostTrendChart data={costTrend} />
+    return <CostTrendChart data={costTrend} />
+  } catch {
+    return <CostTrendChart data={[]} />
+  }
 }
 
 async function ActiveUsersLoader({
@@ -153,14 +161,18 @@ async function ActiveUsersLoader({
   workspaceId: string
   dateRange: DateRange
 }) {
-  const trend = await fetchActiveUsersTrend(workspaceId, dateRange)
-  return (
-    <ActiveUsersChart
-      data={trend.map((d) => ({
-        date: d.date,
-        uniqueUsers: d.unique_users,
-        totalReviews: d.total_reviews,
-      }))}
-    />
-  )
+  try {
+    const trend = await fetchActiveUsersTrend(workspaceId, dateRange)
+    return (
+      <ActiveUsersChart
+        data={trend.map((d) => ({
+          date: d.date,
+          uniqueUsers: d.unique_users,
+          totalReviews: d.total_reviews,
+        }))}
+      />
+    )
+  } catch {
+    return <ActiveUsersChart data={[]} />
+  }
 }

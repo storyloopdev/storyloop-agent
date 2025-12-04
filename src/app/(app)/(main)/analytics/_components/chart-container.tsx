@@ -1,8 +1,10 @@
 import { cn } from '@shared/utils'
+import * as React from 'react'
 
 interface ChartContainerProps {
   title: string
   subtitle?: string
+  icon?: React.ReactNode
   children: React.ReactNode
   accentColor?: 'emerald' | 'amber' | 'red' | 'blue' | 'purple'
   insight?: string
@@ -18,18 +20,18 @@ const accentClasses = {
 }
 
 /**
- * ChartContainer - Dark gradient container for charts
+ * ChartContainer - Light card container for charts
  *
  * Matches the hero stats visual language with:
- * - Dark gradient background
- * - Subtle dot pattern overlay
- * - Blurred accent gradient
+ * - White background with shadow
+ * - Subtle accent gradient
  * - Title/subtitle header
  * - Optional insight footer
  */
 export function ChartContainer({
   title,
   subtitle,
+  icon,
   children,
   accentColor = 'blue',
   insight,
@@ -39,37 +41,38 @@ export function ChartContainer({
     <div
       className={cn(
         'relative overflow-hidden rounded-xl',
-        'bg-gradient-to-br from-zinc-800 via-zinc-800 to-zinc-700',
-        'border border-zinc-700',
+        'bg-brand-muted border border-zinc-100',
         'p-5 lg:p-6',
         className
       )}
     >
-      {/* Subtle dot pattern overlay */}
-      <div
-        className="absolute inset-0 opacity-[0.02] pointer-events-none"
-        style={{
-          backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
-          backgroundSize: '24px 24px',
-        }}
-      />
-
       {/* Blurred accent gradient */}
       <div
         className={cn(
           'absolute top-0 right-0 w-64 h-64 -translate-y-1/2 translate-x-1/3',
-          'rounded-full blur-3xl opacity-15 pointer-events-none',
+          'rounded-full blur-3xl opacity-5 pointer-events-none',
           accentClasses[accentColor]
         )}
       />
 
       {/* Content */}
       <div className="relative z-10">
-        {/* Header */}
-        <div className="mb-4">
-          <h3 className="text-sm font-semibold text-zinc-100">{title}</h3>
+        {/* Header with underline */}
+        <div className="mb-4 pb-3 border-b border-zinc-200">
+          <div className="flex items-center gap-2">
+            {icon && (
+              <span className="text-zinc-500">
+                {React.isValidElement(icon)
+                  ? React.cloneElement(icon, {
+                      className: cn('h-4 w-4', (icon.props as { className?: string }).className)
+                    } as React.HTMLAttributes<HTMLElement>)
+                  : icon}
+              </span>
+            )}
+            <h3 className="text-sm font-medium text-zinc-600 uppercase tracking-wide">{title}</h3>
+          </div>
           {subtitle && (
-            <p className="text-xs text-zinc-300 mt-0.5">{subtitle}</p>
+            <p className="text-xs text-zinc-600 mt-0.5">{subtitle}</p>
           )}
         </div>
 
@@ -78,7 +81,7 @@ export function ChartContainer({
 
         {/* Insight footer */}
         {insight && (
-          <p className="text-xs text-zinc-300 mt-4 pt-3 border-t border-zinc-600">
+          <p className="text-xs text-zinc-600 mt-4 pt-3 border-t border-zinc-200">
             {insight}
           </p>
         )}

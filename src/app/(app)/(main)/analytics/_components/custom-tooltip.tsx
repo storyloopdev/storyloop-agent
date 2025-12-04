@@ -45,10 +45,8 @@ export function CustomTooltip({
     <div
       className={cn(
         'relative overflow-hidden rounded-xl',
-        'bg-gradient-to-br from-zinc-900 to-zinc-800',
-        'border border-zinc-700/50',
+        'bg-white border border-zinc-300 shadow-lg',
         'px-3.5 py-2.5',
-        'shadow-xl shadow-black/30',
         className
       )}
     >
@@ -62,7 +60,7 @@ export function CustomTooltip({
 
       <div className="pl-2">
         {formattedLabel && (
-          <p className="text-xs text-zinc-400 mb-1.5 font-medium">
+          <p className="text-xs text-zinc-600 mb-1.5 font-medium">
             {formattedLabel}
           </p>
         )}
@@ -75,10 +73,10 @@ export function CustomTooltip({
             return (
               <div key={i} className="flex items-center gap-2.5">
                 <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0 ring-2 ring-white/10"
+                  className="h-2.5 w-2.5 rounded-full shrink-0 ring-2 ring-zinc-200"
                   style={{ backgroundColor: entry.color }}
                 />
-                <span className="text-sm font-semibold text-zinc-100 tabular-nums">
+                <span className="text-sm font-semibold text-zinc-900 tabular-nums">
                   {formattedValue}
                 </span>
               </div>

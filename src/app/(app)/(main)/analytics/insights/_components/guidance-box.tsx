@@ -17,15 +17,15 @@ export function GuidanceBox({ text, className }: GuidanceBoxProps) {
   return (
     <div
       className={cn(
-        'rounded-lg bg-amber-50/50 border border-amber-100 p-3',
+        'rounded-lg bg-warning-muted border border-warning-border p-3',
         className
       )}
     >
       <div className="flex items-start gap-2.5">
-        <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+        <Lightbulb className="h-4 w-4 text-warning shrink-0 mt-0.5" />
         <div className="space-y-0.5 min-w-0">
-          <Text variant="help" className="font-medium text-amber-900/80">Guidance</Text>
-          <Text variant="muted" className="text-amber-800/70 leading-relaxed">{text}</Text>
+          <Text variant="help" className="font-medium text-warning-foreground">Guidance</Text>
+          <Text variant="muted" className="text-warning-foreground/90 leading-relaxed">{text}</Text>
         </div>
       </div>
     </div>

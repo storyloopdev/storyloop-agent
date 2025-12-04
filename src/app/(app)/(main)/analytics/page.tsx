@@ -13,7 +13,8 @@ import type { DateRange } from '@/lib/api/analytics'
 import { HeroStats } from './_components/hero-stats'
 import { QualityTrendChart } from './_components/quality-trend-chart'
 import { FieldBreakdownChart } from './_components/field-breakdown-chart'
-import { LeaderboardContent } from './_components/leaderboard'
+import { Leaderboard } from '@/components/leaderboard'
+import { adaptAnalyticsLeaderboard } from '@/components/leaderboard-adapters'
 import {
   HeroStatsSkeleton,
   ChartSkeleton,
@@ -99,17 +100,21 @@ async function HeroStatsLoader({
   workspaceId: string
   dateRange: DateRange
 }) {
-  // Fetch both summary and trend data for the hero section
-  const [summary, trendData] = await Promise.all([
-    fetchAnalyticsSummary(workspaceId, dateRange),
-    fetchQualityTrend(workspaceId, dateRange),
-  ])
+  try {
+    // Fetch both summary and trend data for the hero section
+    const [summary, trendData] = await Promise.all([
+      fetchAnalyticsSummary(workspaceId, dateRange),
+      fetchQualityTrend(workspaceId, dateRange),
+    ])
 
-  if (!summary) {
+    if (!summary) {
+      return <HeroStatsEmpty />
+    }
+
+    return <HeroStats summary={summary} trendData={trendData} />
+  } catch {
     return <HeroStatsEmpty />
   }
-
-  return <HeroStats summary={summary} trendData={trendData} />
 }
 
 function HeroStatsEmpty() {
@@ -140,8 +145,12 @@ async function QualityTrendLoader({
   workspaceId: string
   dateRange: DateRange
 }) {
-  const trend = await fetchQualityTrend(workspaceId, dateRange)
-  return <QualityTrendChart data={trend} />
+  try {
+    const trend = await fetchQualityTrend(workspaceId, dateRange)
+    return <QualityTrendChart data={trend} />
+  } catch {
+    return <QualityTrendChart data={[]} />
+  }
 }
 
 async function FieldBreakdownLoader({
@@ -151,8 +160,12 @@ async function FieldBreakdownLoader({
   workspaceId: string
   dateRange: DateRange
 }) {
-  const breakdown = await fetchFieldBreakdown(workspaceId, dateRange)
-  return <FieldBreakdownChart data={breakdown} />
+  try {
+    const breakdown = await fetchFieldBreakdown(workspaceId, dateRange)
+    return <FieldBreakdownChart data={breakdown} />
+  } catch {
+    return <FieldBreakdownChart data={[]} />
+  }
 }
 
 async function LeaderboardLoader({
@@ -164,6 +177,11 @@ async function LeaderboardLoader({
   dateRange: DateRange
   currentUserId: string
 }) {
-  const users = await fetchUserEngagementWithNames(workspaceId, dateRange, 10)
-  return <LeaderboardContent users={users} currentUserId={currentUserId} />
+  try {
+    const users = await fetchUserEngagementWithNames(workspaceId, dateRange, 10)
+    const leaderboardUsers = adaptAnalyticsLeaderboard(users)
+    return <Leaderboard users={leaderboardUsers} currentUserId={currentUserId} title="Team Leaderboard" />
+  } catch {
+    return <Leaderboard users={[]} currentUserId={currentUserId} title="Team Leaderboard" />
+  }
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@shared/utils'
-import { TrendingUp, TrendingDown, Activity, Users, FileCheck, BarChart3 } from 'lucide-react'
+import { TrendingUp, TrendingDown, Activity, Users, FileCheck } from 'lucide-react'
 import { Sparkline } from './sparkline'
 import type { AnalyticsSummary, QualityTrendPoint } from '@/lib/api/analytics'
 import {
@@ -63,54 +63,33 @@ export function HeroStats({ summary, trendData }: HeroStatsProps) {
       {/* Hero Acceptance Rate Card */}
       <div className={cn(
         'lg:col-span-2 relative overflow-hidden rounded-xl',
-        'bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800',
-        'dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800',
-        'border border-zinc-800',
+        'bg-brand shadow-md',
         'p-6 lg:p-8'
       )}>
-        {/* Subtle pattern overlay */}
-        <div
-          className="absolute inset-0 opacity-[0.02]"
-          style={{
-            backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
-            backgroundSize: '24px 24px',
-          }}
-        />
-
-        {/* Gradient accent */}
-        <div className={cn(
-          'absolute top-0 right-0 w-96 h-96 -translate-y-1/2 translate-x-1/3',
-          'rounded-full blur-3xl opacity-20',
-          hasAcceptanceRate ? getAcceptanceBgColor(rate) : 'bg-zinc-500'
-        )} />
-
         <div className="relative z-10">
-          {/* Label */}
-          <div className="flex items-center gap-2 mb-4">
-            <Activity className="h-4 w-4 text-zinc-400" />
-            <span className="text-sm font-medium text-zinc-400 uppercase tracking-wide">
+          {/* Label with underline */}
+          <div className="flex items-center gap-2 mb-4 pb-2 border-b border-zinc-700/20">
+            <Activity className="h-4 w-4 text-zinc-700" />
+            <span className="text-sm font-medium text-zinc-700 uppercase tracking-wide">
               Acceptance Rate
             </span>
           </div>
 
           {/* Big number */}
           <div className="flex items-baseline gap-4 mb-4">
-            <span className={cn(
-              'text-6xl lg:text-7xl font-bold tracking-tight tabular-nums',
-              hasAcceptanceRate ? getAcceptanceRateColorBright(rate) : 'text-zinc-500'
-            )}>
+            <span className="text-6xl lg:text-7xl font-bold tracking-tight tabular-nums text-zinc-800">
               {hasAcceptanceRate ? `${rate}` : '—'}
             </span>
             {hasAcceptanceRate && (
-              <span className="text-3xl text-zinc-500 font-light">%</span>
+              <span className="text-3xl text-zinc-700 font-light">%</span>
             )}
 
             {/* Trend indicator */}
             {trend.direction !== 'neutral' && trend.value > 0 && (
               <div className={cn(
                 'flex items-center gap-1 px-2 py-1 rounded-full text-sm font-medium',
-                trend.direction === 'up' && 'bg-emerald-500/10 text-emerald-400',
-                trend.direction === 'down' && 'bg-red-500/10 text-red-400'
+                trend.direction === 'up' && 'bg-emerald-500/20 text-emerald-700',
+                trend.direction === 'down' && 'bg-red-500/20 text-red-700'
               )}>
                 {trend.direction === 'up' ? (
                   <TrendingUp className="h-3.5 w-3.5" />
@@ -131,13 +110,13 @@ export function HeroStats({ summary, trendData }: HeroStatsProps) {
                 data={sparklineData.slice().reverse()}
                 width={200}
                 height={40}
-                color={getAcceptanceChartColor(rate)}
+                color="#3F3F46"
               />
             </div>
           )}
 
           {/* Helper text */}
-          <p className="text-sm text-zinc-500">
+          <p className="text-base text-zinc-700 font-medium">
             {hasAcceptanceRate
               ? status === 'good'
                 ? 'Excellent quality - keep it up!'
@@ -155,7 +134,7 @@ export function HeroStats({ summary, trendData }: HeroStatsProps) {
         <StatCard
           icon={<FileCheck className="h-5 w-5" />}
           value={summary.total_reviews.toLocaleString()}
-          label="Total Reviews"
+          label="Total Votes"
           color="blue"
         />
         <StatCard
@@ -163,12 +142,6 @@ export function HeroStats({ summary, trendData }: HeroStatsProps) {
           value={summary.unique_reviewers.toLocaleString()}
           label="Active Reviewers"
           color="purple"
-        />
-        <StatCard
-          icon={<BarChart3 className="h-5 w-5" />}
-          value={summary.candidates_reviewed.toLocaleString()}
-          label="Items Reviewed"
-          color="cyan"
         />
       </div>
     </div>
@@ -184,26 +157,16 @@ interface StatCardProps {
 
 /** Secondary stat card with icon and value */
 function StatCard({ icon, value, label, color }: StatCardProps) {
-  const colors = STAT_CARD_COLORS[color]
-
   return (
-    <div className={cn(
-      'flex-1 flex items-center gap-4 p-4 rounded-xl',
-      'bg-card border transition-all duration-200',
-      'hover:shadow-md hover:border-primary/20',
-      'ring-1 ring-transparent hover:ring-primary/10'
-    )}>
-      <div className={cn(
-        'flex h-10 w-10 items-center justify-center rounded-lg',
-        colors.bg
-      )}>
-        <span className={colors.icon}>{icon}</span>
+    <div className="flex-1 flex items-center gap-4 p-4 rounded-xl bg-brand-muted border border-zinc-100">
+      <div className="flex h-10 w-10 items-center justify-center">
+        <span className="text-zinc-600">{icon}</span>
       </div>
       <div>
-        <div className="text-2xl font-bold tabular-nums tracking-tight">
+        <div className="text-2xl font-bold tabular-nums tracking-tight text-zinc-900">
           {value}
         </div>
-        <div className="text-sm text-muted-foreground">{label}</div>
+        <div className="text-sm text-zinc-500 uppercase tracking-wide">{label}</div>
       </div>
     </div>
   )

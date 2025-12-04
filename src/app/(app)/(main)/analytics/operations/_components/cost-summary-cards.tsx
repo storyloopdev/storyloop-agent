@@ -50,9 +50,9 @@ function SummaryCard({ value, label, highlight }: SummaryCardProps) {
         <div
           className={`text-2xl font-semibold tabular-nums ${
             highlight === 'warning'
-              ? 'text-amber-500'
+              ? 'text-warning'
               : highlight === 'error'
-                ? 'text-red-500'
+                ? 'text-error'
                 : 'text-foreground'
           }`}
         >

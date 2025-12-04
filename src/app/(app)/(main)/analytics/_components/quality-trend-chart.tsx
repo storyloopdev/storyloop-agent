@@ -26,8 +26,8 @@ export function QualityTrendChart({ data }: QualityTrendChartProps) {
   if (data.length === 0) {
     return (
       <ChartContainer
-        title="Acceptance Rate Trend"
-        subtitle="Daily acceptance rate over time"
+        title="Trend"
+        icon={<TrendingUp />}
         accentColor="blue"
       >
         <ChartEmptyState
@@ -54,8 +54,8 @@ export function QualityTrendChart({ data }: QualityTrendChartProps) {
 
   return (
     <ChartContainer
-      title="Acceptance Rate Trend"
-      subtitle="Daily acceptance rate over time"
+      title="Trend"
+      icon={<TrendingUp />}
       accentColor={accentColor}
       insight={insight}
     >

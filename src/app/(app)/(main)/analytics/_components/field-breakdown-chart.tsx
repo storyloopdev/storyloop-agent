@@ -12,25 +12,25 @@ interface FieldBreakdownChartProps {
   data: FieldBreakdown[]
 }
 
-// Brighter colors for dark background
+// Warm categorical colors harmonized with peachy brand
 const FIELD_CONFIG: Record<
   string,
   { label: string; color: string; bgColor: string }
 > = {
   TITLE: {
     label: 'Title',
-    color: 'bg-blue-400',
-    bgColor: 'bg-blue-400/20',
+    color: 'bg-[var(--field-title)]',
+    bgColor: 'bg-[var(--field-title)]/20',
   },
   DESCRIPTION: {
     label: 'Description',
-    color: 'bg-emerald-400',
-    bgColor: 'bg-emerald-400/20',
+    color: 'bg-[var(--field-description)]',
+    bgColor: 'bg-[var(--field-description)]/20',
   },
   ACCEPTANCE_CRITERIA: {
     label: 'Acceptance Criteria',
-    color: 'bg-amber-400',
-    bgColor: 'bg-amber-400/20',
+    color: 'bg-[var(--field-acceptance)]',
+    bgColor: 'bg-[var(--field-acceptance)]/20',
   },
 }
 
@@ -44,8 +44,8 @@ export function FieldBreakdownChart({ data }: FieldBreakdownChartProps) {
   if (data.length === 0) {
     return (
       <ChartContainer
-        title="Quality by Field"
-        subtitle="Acceptance rate per field type"
+        title="By Field"
+        icon={<BarChart3 />}
         accentColor="purple"
       >
         <ChartEmptyState
@@ -62,8 +62,8 @@ export function FieldBreakdownChart({ data }: FieldBreakdownChartProps) {
 
   return (
     <ChartContainer
-      title="Quality by Field"
-      subtitle="Acceptance rate per field type"
+      title="By Field"
+      icon={<BarChart3 />}
       accentColor="purple"
     >
       <Stack gap={4}>
@@ -113,14 +113,14 @@ function FieldBar({
   return (
     <div className="group">
       <Inline justify="between" className="mb-2">
-        <span className="text-sm font-medium text-zinc-200">
+        <span className="text-sm font-medium text-zinc-700">
           {label}
         </span>
         <Inline gap={2}>
           <span className={cn('text-sm font-semibold tabular-nums', getAcceptanceRateColorBright(acceptanceRate))}>
             {acceptanceRate}%
           </span>
-          <span className="text-sm tabular-nums text-zinc-400">
+          <span className="text-sm tabular-nums text-zinc-500">
             ({total})
           </span>
         </Inline>

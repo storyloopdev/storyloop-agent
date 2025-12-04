@@ -31,12 +31,12 @@ export default async function AnalyticsLayout({
       style={{ '--sidebar-width': '18rem' } as React.CSSProperties}
     >
       {/* Main content area */}
-      <SidebarInset className="flex flex-1 flex-col p-6 bg-transparent">
+      <SidebarInset className="flex flex-1 flex-col p-6 bg-peachy-cream">
         {children}
       </SidebarInset>
 
       {/* Right-docked sidebar */}
-      <Sidebar side="right" className="border-l border-border/40">
+      <Sidebar side="right">
         <Suspense fallback={null}>
           <AnalyticsSidebar isAdmin={isAdmin} />
         </Suspense>

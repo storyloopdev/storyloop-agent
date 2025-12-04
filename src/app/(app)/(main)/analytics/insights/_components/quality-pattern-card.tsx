@@ -9,9 +9,9 @@ import { cn } from '@shared/utils'
  * Pattern type to border color mapping
  */
 const PATTERN_BORDER_COLORS: Record<string, string> = {
-  VAGUE_LANGUAGE: 'border-l-amber-400',
-  MISSING_CONTEXT: 'border-l-orange-400',
-  TOO_BROAD: 'border-l-red-400',
+  VAGUE_LANGUAGE: 'border-l-warning',
+  MISSING_CONTEXT: 'border-l-warning',
+  TOO_BROAD: 'border-l-error',
   UNTESTABLE: 'border-l-purple-400',
   IMPLEMENTATION_DETAIL: 'border-l-blue-400',
   MISSING_ACCEPTANCE_CRITERIA: 'border-l-pink-400',
@@ -49,8 +49,8 @@ export function QualityPatternCard({ pattern }: QualityPatternCardProps) {
 
       {pattern.guidance_text && (
         <div className="mt-3 flex items-start gap-2">
-          <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-          <Text variant="help" className="text-amber-700">
+          <Lightbulb className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+          <Text variant="help" className="text-warning-foreground">
             {pattern.guidance_text}
           </Text>
         </div>
