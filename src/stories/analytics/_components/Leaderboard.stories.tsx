@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { LeaderboardContent } from '@/app/(app)/(main)/analytics/_components/leaderboard'
+import { Leaderboard } from '@/components/leaderboard'
+import { adaptAnalyticsLeaderboard } from '@/components/leaderboard-adapters'
 import type { EnrichedUserEngagement } from '@/lib/api/analytics/server'
 
 // Helper to create complete mock user data
@@ -43,13 +44,13 @@ const mockLowQuality: EnrichedUserEngagement[] = [
 
 const meta = {
   title: 'Analytics/Leaderboard',
-  component: LeaderboardContent,
+  component: Leaderboard,
   parameters: {
     layout: 'padded',
     docs: {
       description: {
         component:
-          'Team ranking display for analytics dashboard. Unified list with accent styling for top 3 positions (gold/silver/bronze left borders, trophy/medal icons). Scales gracefully from 1 to 100 users.',
+          'Unified leaderboard component with Trophy/Medal icons for top 3 positions, gold/silver/bronze styling, and quality metrics. Used across analytics and points-based views.',
       },
     },
   },
@@ -64,22 +65,27 @@ const meta = {
   argTypes: {
     users: {
       control: 'object',
-      description: 'Array of user engagement data',
+      description: 'Array of leaderboard user data',
     },
     currentUserId: {
       control: 'text',
       description: 'ID of the current user for highlighting',
     },
+    title: {
+      control: 'text',
+      description: 'Leaderboard title',
+    },
   },
-} satisfies Meta<typeof LeaderboardContent>
+} satisfies Meta<typeof Leaderboard>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
   args: {
-    users: mockUsers,
+    users: adaptAnalyticsLeaderboard(mockUsers),
     currentUserId: 'other',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -93,8 +99,9 @@ export const CurrentUserHighlighted: Story = {
     },
   },
   args: {
-    users: mockUsers,
+    users: adaptAnalyticsLeaderboard(mockUsers),
     currentUserId: 'u4',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -108,8 +115,9 @@ export const CurrentUserIsFirst: Story = {
     },
   },
   args: {
-    users: mockUsers,
+    users: adaptAnalyticsLeaderboard(mockUsers),
     currentUserId: 'u1',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -123,8 +131,9 @@ export const TopThreeOnly: Story = {
     },
   },
   args: {
-    users: mockUsers.slice(0, 3),
+    users: adaptAnalyticsLeaderboard(mockUsers.slice(0, 3)),
     currentUserId: 'other',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -138,8 +147,9 @@ export const SingleUser: Story = {
     },
   },
   args: {
-    users: mockUsers.slice(0, 1),
+    users: adaptAnalyticsLeaderboard(mockUsers.slice(0, 1)),
     currentUserId: 'other',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -153,8 +163,9 @@ export const LowQualityScores: Story = {
     },
   },
   args: {
-    users: mockLowQuality,
+    users: adaptAnalyticsLeaderboard(mockLowQuality),
     currentUserId: 'other',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -168,14 +179,15 @@ export const MixedQuality: Story = {
     },
   },
   args: {
-    users: [
+    users: adaptAnalyticsLeaderboard([
       createMockUser('u1', 'Top Performer', 120, 96),
       createMockUser('u2', 'Good Quality', 85, 82),
       createMockUser('u3', 'Needs Improvement', 60, 68),
       createMockUser('u4', 'Below Target', 45, 55),
       createMockUser('u5', 'Critical', 30, 38),
-    ],
+    ]),
     currentUserId: 'u3',
+    title: 'Team Leaderboard',
   },
 }
 
@@ -191,17 +203,19 @@ export const Empty: Story = {
   args: {
     users: [],
     currentUserId: 'other',
+    title: 'Team Leaderboard',
   },
 }
 
 export const LongNames: Story = {
   name: 'Long Names (Truncation)',
   args: {
-    users: [
+    users: adaptAnalyticsLeaderboard([
       createMockUser('u1', 'Alexandria Bartholomew-Richardson III', 89, 94),
       createMockUser('u2', 'Christopher Wellington-Smythe', 75, 88),
       createMockUser('u3', "Jennifer O'Connor-MacDonald", 72, 82),
-    ],
+    ]),
     currentUserId: 'u2',
+    title: 'Team Leaderboard',
   },
 }

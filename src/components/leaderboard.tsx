@@ -1,57 +1,84 @@
 import { Text } from '@/components/typography'
 import { Inline } from '@/components/layout'
 import { Users, Trophy, Medal, TrendingUp } from 'lucide-react'
-import type { EnrichedUserEngagement } from '@/lib/api/analytics/server'
 import { cn } from '@shared/utils'
-import { getAcceptanceRateColor, ACCEPTANCE_THRESHOLDS } from '@/lib/utils/acceptance-rate'
 
-// Visual constants
+// =============================================================================
+// Types
+// =============================================================================
+
+export interface LeaderboardMetric {
+  value: number | string
+  label: string
+  colorClass?: string
+}
+
+export interface LeaderboardUser {
+  rank: number
+  userId: string
+  name: string
+  username?: string
+  primaryMetric: LeaderboardMetric
+  secondaryMetric: LeaderboardMetric
+  badges?: string[]
+}
+
+export interface LeaderboardProps {
+  users: LeaderboardUser[]
+  currentUserId?: string
+  title?: string
+}
+
+// =============================================================================
+// Visual Constants
+// =============================================================================
+
 const RANK_STYLES = {
   gold: {
-    bg: 'bg-amber-50 dark:bg-amber-950/40',
-    border: 'border-l-[6px] border-l-amber-500 dark:border-l-amber-400',
-    shadow: 'shadow-[inset_-1px_0_0_0] shadow-amber-500/10 dark:shadow-amber-400/10',
-    badgeGradient: 'from-amber-400 to-amber-500',
-    badgeShadow: 'shadow-md shadow-amber-200/50 dark:shadow-amber-900/30',
-    ring: 'ring-amber-400',
-    textColor: 'text-amber-700 dark:text-amber-400',
+    bg: 'bg-peachy-cream',
+    border: 'border-l-[6px] border-l-brand',
+    shadow: 'shadow-[inset_-1px_0_0_0] shadow-brand/10',
+    badgeGradient: 'from-peachy-gold to-brand',
+    badgeShadow: 'shadow-md shadow-brand/30',
+    ring: 'ring-brand',
+    textColor: 'text-zinc-700',
   },
   silver: {
-    bg: 'bg-slate-50 dark:bg-slate-800/40',
-    border: 'border-l-[5px] border-l-slate-400 dark:border-l-slate-300',
-    shadow: 'shadow-[inset_-1px_0_0_0] shadow-slate-400/10 dark:shadow-slate-300/10',
+    bg: 'bg-[#FAF7F4]',
+    border: 'border-l-[5px] border-l-slate-400',
+    shadow: 'shadow-[inset_-1px_0_0_0] shadow-slate-400/10',
     badgeGradient: 'from-slate-300 to-slate-400',
-    badgeShadow: 'shadow-sm shadow-slate-200/60 dark:shadow-slate-800/60',
+    badgeShadow: 'shadow-sm shadow-slate-200/60',
     ring: 'ring-slate-400',
-    textColor: 'text-foreground',
+    textColor: 'text-zinc-800',
   },
   bronze: {
-    bg: 'bg-orange-50 dark:bg-orange-950/40',
-    border: 'border-l-[5px] border-l-orange-500 dark:border-l-orange-400',
-    shadow: 'shadow-[inset_-1px_0_0_0] shadow-orange-500/10 dark:shadow-orange-400/10',
-    badgeGradient: 'from-orange-400 to-orange-500',
-    badgeShadow: 'shadow-sm shadow-orange-200/50 dark:shadow-orange-900/30',
-    ring: 'ring-orange-400',
-    textColor: 'text-foreground',
+    bg: 'bg-[#FAF7F4]',
+    border: 'border-l-[5px] border-l-[oklch(0.68_0.15_35)]',  // Warm coral
+    shadow: 'shadow-[inset_-1px_0_0_0] shadow-[oklch(0.68_0.15_35)]/10',
+    badgeGradient: 'from-[oklch(0.70_0.14_40)] to-[oklch(0.65_0.16_30)]',  // Warm gradient
+    badgeShadow: 'shadow-sm shadow-[oklch(0.68_0.15_35)]/30',
+    ring: 'ring-[oklch(0.68_0.15_35)]',
+    textColor: 'text-zinc-800',
   },
 } as const
 
 const STAT_LABEL_CLASSES = 'text-[10px] uppercase tracking-wider text-muted-foreground font-medium'
 
-interface LeaderboardContentProps {
-  users: EnrichedUserEngagement[]
-  currentUserId?: string
-}
+// =============================================================================
+// Main Component
+// =============================================================================
 
-export function LeaderboardContent({
+export function Leaderboard({
   users,
   currentUserId,
-}: LeaderboardContentProps) {
+  title = 'Team Leaderboard',
+}: LeaderboardProps) {
   if (users.length === 0) {
     return (
       <div className="rounded-xl border bg-card">
         <div className="px-5 py-4 border-b">
-          <h3 className="text-sm font-semibold">Team Leaderboard</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
         </div>
         <div className="flex flex-col items-center justify-center gap-3 text-center py-12">
           <div className="rounded-full bg-muted p-3">
@@ -74,18 +101,17 @@ export function LeaderboardContent({
       <div className="px-6 py-4 border-b bg-gradient-to-r from-transparent to-muted/20">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold">Team Leaderboard</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
         </div>
       </div>
 
       {/* Rows */}
       <div className="divide-y divide-border/50">
-        {users.map((user, index) => (
+        {users.map((user) => (
           <LeaderboardRow
-            key={user.user_id}
+            key={user.userId}
             user={user}
-            rank={index + 1}
-            isCurrentUser={user.user_id === currentUserId}
+            isCurrentUser={user.userId === currentUserId}
           />
         ))}
       </div>
@@ -93,38 +119,40 @@ export function LeaderboardContent({
   )
 }
 
+// =============================================================================
+// Row Component
+// =============================================================================
+
 function LeaderboardRow({
   user,
-  rank,
   isCurrentUser,
 }: {
-  user: EnrichedUserEngagement
-  rank: number
+  user: LeaderboardUser
   isCurrentUser: boolean
 }) {
-  const isTop3 = rank <= 3
+  const isTop3 = user.rank <= 3
 
   if (isTop3) {
-    return <TopThreeRow user={user} rank={rank} isCurrentUser={isCurrentUser} />
+    return <TopThreeRow user={user} isCurrentUser={isCurrentUser} />
   }
 
-  return <RegularRow user={user} rank={rank} isCurrentUser={isCurrentUser} />
+  return <RegularRow user={user} isCurrentUser={isCurrentUser} />
 }
 
-/** Top 3 row with enhanced styling */
+// =============================================================================
+// Top 3 Row
+// =============================================================================
+
 function TopThreeRow({
   user,
-  rank,
   isCurrentUser,
 }: {
-  user: EnrichedUserEngagement
-  rank: number
+  user: LeaderboardUser
   isCurrentUser: boolean
 }) {
-  const styleKey = rank === 1 ? 'gold' : rank === 2 ? 'silver' : 'bronze'
+  const styleKey = user.rank === 1 ? 'gold' : user.rank === 2 ? 'silver' : 'bronze'
   const styles = RANK_STYLES[styleKey]
-  const isFirst = rank === 1
-  const showQualityBadge = user.acceptance_rate != null && user.acceptance_rate >= ACCEPTANCE_THRESHOLDS.good
+  const isFirst = user.rank === 1
 
   return (
     <div
@@ -138,19 +166,19 @@ function TopThreeRow({
       <Inline gap={4} align="center">
         {/* Rank badge */}
         <div className="flex-shrink-0">
-          <RankBadge rank={rank} prominent />
+          <RankBadge rank={user.rank} prominent />
         </div>
 
         {/* Avatar */}
         <div className="flex-shrink-0">
           <TopAvatar
             name={user.name}
-            rank={rank}
+            rank={user.rank}
             isCurrentUser={isCurrentUser}
           />
         </div>
 
-        {/* Name and optional quality badge */}
+        {/* Name and optional badges */}
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
             <span
@@ -168,9 +196,9 @@ function TopThreeRow({
               </span>
             )}
           </div>
-          {showQualityBadge && (
+          {user.badges && user.badges.length > 0 && (
             <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-              High quality
+              {user.badges[0]}
             </span>
           )}
         </div>
@@ -178,16 +206,16 @@ function TopThreeRow({
         {/* Stats */}
         <div className="flex items-center gap-6 flex-shrink-0">
           <StatColumn
-            value={user.total_reviews}
-            label="reviews"
+            value={user.secondaryMetric.value}
+            label={user.secondaryMetric.label}
             large={isFirst}
             colorClass={isFirst ? styles.textColor : undefined}
           />
           <StatColumn
-            value={user.acceptance_rate != null ? `${user.acceptance_rate}%` : '—'}
-            label="quality"
+            value={user.primaryMetric.value}
+            label={user.primaryMetric.label}
             large={isFirst}
-            colorClass={user.acceptance_rate != null ? getAcceptanceRateColor(user.acceptance_rate) : 'text-muted-foreground'}
+            colorClass={user.primaryMetric.colorClass}
           />
         </div>
       </Inline>
@@ -195,14 +223,15 @@ function TopThreeRow({
   )
 }
 
-/** Regular row for positions 4+ */
+// =============================================================================
+// Regular Row (4+)
+// =============================================================================
+
 function RegularRow({
   user,
-  rank,
   isCurrentUser,
 }: {
-  user: EnrichedUserEngagement
-  rank: number
+  user: LeaderboardUser
   isCurrentUser: boolean
 }) {
   return (
@@ -210,15 +239,15 @@ function RegularRow({
       className={cn(
         'px-6 py-3.5 transition-colors',
         isCurrentUser
-          ? 'bg-blue-50/70 dark:bg-blue-950/30'
-          : 'hover:bg-muted/30'
+          ? 'bg-blue-50/70'
+          : 'hover:bg-[#FAF7F4]/50'
       )}
     >
       <Inline gap={3} align="center">
         {/* Rank number */}
         <div className="w-8 flex-shrink-0 text-center">
           <span className="text-sm font-medium tabular-nums text-muted-foreground">
-            {rank}
+            {user.rank}
           </span>
         </div>
 
@@ -246,10 +275,10 @@ function RegularRow({
         <div className="flex items-center gap-4 flex-shrink-0">
           <div className="text-right">
             <span className="text-sm font-semibold tabular-nums text-foreground">
-              {user.total_reviews}
+              {user.secondaryMetric.value}
             </span>
             <Text as="span" variant="help" className="ml-1">
-              reviews
+              {user.secondaryMetric.label}
             </Text>
           </div>
 
@@ -257,12 +286,10 @@ function RegularRow({
             <span
               className={cn(
                 'text-sm font-medium tabular-nums',
-                user.acceptance_rate != null
-                  ? getAcceptanceRateColor(user.acceptance_rate)
-                  : 'text-muted-foreground'
+                user.primaryMetric.colorClass || 'text-foreground'
               )}
             >
-              {user.acceptance_rate != null ? `${user.acceptance_rate}%` : '—'}
+              {user.primaryMetric.value}
             </span>
           </div>
         </div>
@@ -271,7 +298,10 @@ function RegularRow({
   )
 }
 
-/** Stat column for top 3 rows */
+// =============================================================================
+// Sub-Components
+// =============================================================================
+
 function StatColumn({
   value,
   label,
@@ -299,7 +329,6 @@ function StatColumn({
   )
 }
 
-/** Medal/trophy badges for top 3 */
 function RankBadge({ rank, prominent }: { rank: number; prominent?: boolean }) {
   const styleKey = rank === 1 ? 'gold' : rank === 2 ? 'silver' : 'bronze'
   const styles = RANK_STYLES[styleKey]
@@ -322,7 +351,6 @@ function RankBadge({ rank, prominent }: { rank: number; prominent?: boolean }) {
   )
 }
 
-/** Larger avatars for top 3 with rings */
 function TopAvatar({
   name,
   rank,
@@ -355,7 +383,6 @@ function TopAvatar({
   )
 }
 
-/** Standard avatar for positions 4+ */
 function RegularAvatar({
   name,
   isCurrentUser,
@@ -380,7 +407,9 @@ function RegularAvatar({
   )
 }
 
-// Utility functions
+// =============================================================================
+// Utilities
+// =============================================================================
 
 function getInitials(name: string): string {
   return name
