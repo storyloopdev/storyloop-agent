@@ -7,11 +7,20 @@
  * Benefits:
  * - No client-side JS (smaller bundle)
  * - No API route overhead
- * - Automatic request deduplication via Next.js fetch cache
- * - Type-safe with proper error handling
+ * - Persistent caching via unstable_cache (5 min TTL)
+ * - Type-safe with graceful error handling
  */
 
 import 'server-only'
+
+import { unstable_cache } from 'next/cache'
+
+import {
+  isCircuitOpen,
+  recordSuccess,
+  recordFailure,
+} from './circuit-breaker'
+import { checkTinybirdRateLimit } from './rate-limiter'
 
 import type {
   DateRange,
@@ -57,6 +66,19 @@ async function fetchTinybird<T>(
   endpoint: string,
   params: Record<string, string>
 ): Promise<T[]> {
+  // Check application-wide rate limit first (proactive protection)
+  const rateLimit = await checkTinybirdRateLimit()
+  if (!rateLimit.allowed) {
+    throw new Error(
+      `Tinybird daily limit reached (resets at ${rateLimit.resetAt.toLocaleTimeString()})`
+    )
+  }
+
+  // Check circuit breaker - fail fast if we've seen 429s recently
+  if (isCircuitOpen()) {
+    throw new Error('Analytics temporarily unavailable (rate limited)')
+  }
+
   const { host, token } = getTinybirdConfig()
 
   const searchParams = new URLSearchParams(params)
@@ -67,16 +89,16 @@ async function fetchTinybird<T>(
     headers: {
       Authorization: `Bearer ${token}`,
     },
-    // Cache for 30 seconds, same as API route
-    next: { revalidate: 30 },
+    // Disable fetch-level cache - using unstable_cache at function level instead
+    cache: 'no-store',
   })
 
   if (!response.ok) {
-    const errorText = await response.text()
-    console.error(`[Analytics Server] Tinybird error for ${endpoint}:`, errorText)
+    recordFailure(response.status)
     throw new Error(`Analytics query failed: ${endpoint} (${response.status})`)
   }
 
+  recordSuccess()
   const data: TinybirdResponse<T> = await response.json()
   return data.data
 }
@@ -85,55 +107,68 @@ async function fetchTinybird<T>(
 // Analytics Summary
 // =============================================================================
 
-export async function fetchAnalyticsSummary(
-  workspaceId: string,
-  dateRange: DateRange = '30D'
-): Promise<AnalyticsSummary | null> {
-  const data = await fetchTinybird<AnalyticsSummary>('analytics_summary', {
-    workspace_id: workspaceId,
-    start_date: getDateRangeStart(dateRange),
-  })
-  return data[0] ?? null
-}
+export const fetchAnalyticsSummary = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D'
+  ): Promise<AnalyticsSummary | null> => {
+    const data = await fetchTinybird<AnalyticsSummary>('analytics_summary', {
+      workspace_id: workspaceId,
+      start_date: getDateRangeStart(dateRange),
+    })
+    return data[0] ?? null
+  },
+  ['tinybird', 'analytics-summary'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
 // =============================================================================
 // Quality Trend
 // =============================================================================
 
-export async function fetchQualityTrend(
-  workspaceId: string,
-  dateRange: DateRange = '30D',
-  limit = 30
-): Promise<QualityTrendPoint[]> {
-  return fetchTinybird<QualityTrendPoint>('quality_trend', {
-    workspace_id: workspaceId,
-    start_date: getDateRangeStart(dateRange),
-    limit: String(limit),
-  })
-}
+export const fetchQualityTrend = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D',
+    limit = 30
+  ): Promise<QualityTrendPoint[]> => {
+    return fetchTinybird<QualityTrendPoint>('quality_trend', {
+      workspace_id: workspaceId,
+      start_date: getDateRangeStart(dateRange),
+      limit: String(limit),
+    })
+  },
+  ['tinybird', 'quality-trend'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
 // =============================================================================
 // Field Breakdown
 // =============================================================================
 
-export async function fetchFieldBreakdown(
-  workspaceId: string,
-  dateRange: DateRange = '30D'
-): Promise<FieldBreakdown[]> {
-  return fetchTinybird<FieldBreakdown>('field_breakdown', {
-    workspace_id: workspaceId,
-    start_date: getDateRangeStart(dateRange),
-  })
-}
+export const fetchFieldBreakdown = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D'
+  ): Promise<FieldBreakdown[]> => {
+    return fetchTinybird<FieldBreakdown>('field_breakdown', {
+      workspace_id: workspaceId,
+      start_date: getDateRangeStart(dateRange),
+    })
+  },
+  ['tinybird', 'field-breakdown'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
 // =============================================================================
 // User Engagement (Leaderboard)
 // =============================================================================
 
-export async function fetchUserEngagement(
+// Internal uncached version for composition
+async function _fetchUserEngagement(
   workspaceId: string,
-  dateRange: DateRange = '30D',
-  limit = 50
+  dateRange: DateRange,
+  limit: number
 ): Promise<UserEngagement[]> {
   return fetchTinybird<UserEngagement>('user_engagement', {
     workspace_id: workspaceId,
@@ -141,6 +176,18 @@ export async function fetchUserEngagement(
     limit: String(limit),
   })
 }
+
+export const fetchUserEngagement = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D',
+    limit = 50
+  ): Promise<UserEngagement[]> => {
+    return _fetchUserEngagement(workspaceId, dateRange, limit)
+  },
+  ['tinybird', 'user-engagement'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
 // =============================================================================
 // Enriched User Engagement (with real names)
@@ -151,27 +198,32 @@ export interface EnrichedUserEngagement extends UserEngagement {
   email: string
 }
 
-export async function fetchUserEngagementWithNames(
-  workspaceId: string,
-  dateRange: DateRange = '30D',
-  limit = 50
-): Promise<EnrichedUserEngagement[]> {
-  const [engagement, members] = await Promise.all([
-    fetchUserEngagement(workspaceId, dateRange, limit),
-    listWorkspaceMembers(workspaceId),
-  ])
+export const fetchUserEngagementWithNames = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D',
+    limit = 50
+  ): Promise<EnrichedUserEngagement[]> => {
+    // Use uncached internal function to avoid nested caching
+    const [engagement, members] = await Promise.all([
+      _fetchUserEngagement(workspaceId, dateRange, limit),
+      listWorkspaceMembers(workspaceId),
+    ])
 
-  // Create lookup map for O(1) access
-  const memberMap = new Map(
-    members.map((m) => [m.userId, { name: m.name, email: m.email }])
-  )
+    // Create lookup map for O(1) access
+    const memberMap = new Map(
+      members.map((m) => [m.userId, { name: m.name, email: m.email }])
+    )
 
-  return engagement.map((user) => ({
-    ...user,
-    name: memberMap.get(user.user_id)?.name || 'Unknown User',
-    email: memberMap.get(user.user_id)?.email || '',
-  }))
-}
+    return engagement.map((user) => ({
+      ...user,
+      name: memberMap.get(user.user_id)?.name || 'Unknown User',
+      email: memberMap.get(user.user_id)?.email || '',
+    }))
+  },
+  ['tinybird', 'user-engagement-with-names'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
 // =============================================================================
 // Achievements (Supabase-based, not Tinybird)
@@ -304,53 +356,49 @@ function calculateProgress(
 // AI Usage (Operations Dashboard)
 // =============================================================================
 
-export async function fetchAIUsageSummary(
-  workspaceId: string,
-  dateRange: DateRange = '30D'
-): Promise<AIUsageSummary | null> {
-  try {
+export const fetchAIUsageSummary = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D'
+  ): Promise<AIUsageSummary | null> => {
     const data = await fetchTinybird<AIUsageSummary>('ai_usage_summary', {
       workspace_id: workspaceId,
       start_date: getDateRangeStart(dateRange),
     })
     return data[0] ?? null
-  } catch (error) {
-    // AI usage might not have data yet - return null instead of throwing
-    console.warn('[Analytics Server] AI usage summary fetch failed:', error)
-    return null
-  }
-}
+  },
+  ['tinybird', 'ai-usage-summary'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
-export async function fetchAIUsageTrend(
-  workspaceId: string,
-  dateRange: DateRange = '30D',
-  limit = 90
-): Promise<AIUsageTrendPoint[]> {
-  try {
-    return await fetchTinybird<AIUsageTrendPoint>('ai_usage_trend', {
+export const fetchAIUsageTrend = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D',
+    limit = 90
+  ): Promise<AIUsageTrendPoint[]> => {
+    return fetchTinybird<AIUsageTrendPoint>('ai_usage_trend', {
       workspace_id: workspaceId,
       start_date: getDateRangeStart(dateRange),
       limit: String(limit),
     })
-  } catch (error) {
-    console.warn('[Analytics Server] AI usage trend fetch failed:', error)
-    return []
-  }
-}
+  },
+  ['tinybird', 'ai-usage-trend'],
+  { revalidate: 300, tags: ['analytics'] }
+)
 
-export async function fetchActiveUsersTrend(
-  workspaceId: string,
-  dateRange: DateRange = '30D',
-  limit = 90
-): Promise<ActiveUsersTrendPoint[]> {
-  try {
-    return await fetchTinybird<ActiveUsersTrendPoint>('active_users_trend', {
+export const fetchActiveUsersTrend = unstable_cache(
+  async (
+    workspaceId: string,
+    dateRange: DateRange = '30D',
+    limit = 90
+  ): Promise<ActiveUsersTrendPoint[]> => {
+    return fetchTinybird<ActiveUsersTrendPoint>('active_users_trend', {
       workspace_id: workspaceId,
       start_date: getDateRangeStart(dateRange),
       limit: String(limit),
     })
-  } catch (error) {
-    console.warn('[Analytics Server] Active users trend fetch failed:', error)
-    return []
-  }
-}
+  },
+  ['tinybird', 'active-users-trend'],
+  { revalidate: 300, tags: ['analytics'] }
+)
