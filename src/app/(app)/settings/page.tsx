@@ -6,6 +6,6 @@ export const dynamic = 'force-dynamic'
 export default async function SettingsPage() {
   await requireWorkspaceAdmin()
 
-  // Redirect to first settings tab (Azure DevOps) - better UX than showing a landing page
-  redirect('/settings/ado')
+  // Redirect to agents dashboard - ADO setup happens during onboarding
+  redirect('/settings/agents/dashboard')
 }
