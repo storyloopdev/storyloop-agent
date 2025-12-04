@@ -217,24 +217,24 @@ export function OpenAIStep({ workspaceId: _workspaceId, initialConfig, onComplet
           {/* Show "already configured" summary if configured and not editing */}
           {isConfigured && !isEditing ? (
             <>
-              <div className="rounded-xl border border-green-300/60 bg-green-50/80 p-5">
+              <div className="rounded-xl border border-success-border bg-success-muted p-5">
                 <div className="flex items-start gap-3 mb-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 flex-shrink-0">
-                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-success-muted flex-shrink-0">
+                    <CheckCircle2 className="h-5 w-5 text-success" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-green-800 mb-1">Azure OpenAI Configured</h3>
-                    <p className="text-sm text-green-600/90">
+                    <h3 className="font-semibold text-success-foreground mb-1">Azure OpenAI Configured</h3>
+                    <p className="text-sm text-success-foreground/90">
                       Connected to {suggestionEndpoint}
                     </p>
                   </div>
                 </div>
-                <div className="pt-2 border-t border-green-200/60">
+                <div className="pt-2 border-t border-success-border">
                   <Button
                     variant="outline"
                     onClick={() => setIsEditing(true)}
                     size="sm"
-                    className="border-green-300/60 text-green-700 hover:bg-green-100/50"
+                    className="border-success-border text-success-foreground hover:bg-success-muted"
                   >
                     Edit Configuration
                   </Button>

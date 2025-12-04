@@ -225,7 +225,7 @@ export function ADOConnectionStep({ workspaceId: _workspaceId, initialConfig, on
               <div className="rounded-xl border border-neutral-200 bg-neutral-50/50 p-5">
                 <div className="flex items-start gap-3 mb-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 flex-shrink-0">
-                    <CheckCircle2 className="h-5 w-5 text-green-600/70" />
+                    <CheckCircle2 className="h-5 w-5 text-success" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-neutral-900 mb-1">Azure DevOps Connected</h3>

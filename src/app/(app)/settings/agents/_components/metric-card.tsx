@@ -22,14 +22,14 @@ const metricCardVariants = cva(
   }
 )
 
-// Inline indicator dot next to label
+// Inline indicator dot next to label (uses theme colors)
 const indicatorVariants = cva('inline-block h-1.5 w-1.5 rounded-full mr-1.5', {
   variants: {
     variant: {
       neutral: '',
-      success: 'bg-emerald-500',
-      warning: 'bg-amber-500',
-      error: 'bg-red-500',
+      success: 'bg-success',
+      warning: 'bg-warning',
+      error: 'bg-error',
     },
   },
   defaultVariants: {

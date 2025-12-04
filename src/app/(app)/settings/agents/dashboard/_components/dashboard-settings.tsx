@@ -41,9 +41,9 @@ interface DashboardSettingsProps {
 }
 
 const statusConfig: Record<AgentStatus, { dot: string; label: string }> = {
-  online: { dot: 'bg-green-500', label: 'Online' },
-  offline: { dot: 'bg-red-500', label: 'Offline' },
-  awaiting_connection: { dot: 'bg-amber-500', label: 'Awaiting connection' },
+  online: { dot: 'bg-success', label: 'Online' },
+  offline: { dot: 'bg-error', label: 'Offline' },
+  awaiting_connection: { dot: 'bg-warning', label: 'Awaiting connection' },
   not_configured: { dot: 'bg-neutral-400', label: 'Not configured' },
 }
 
@@ -88,7 +88,7 @@ export function DashboardSettings({
           <div className="py-4" role="status" aria-live="polite">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                <span className="h-2.5 w-2.5 rounded-full bg-warning" />
                 <div>
                   <span className="text-sm font-medium">Awaiting connection</span>
                   {keyPrefix && (

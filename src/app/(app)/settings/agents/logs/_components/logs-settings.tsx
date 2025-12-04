@@ -45,9 +45,9 @@ const SEVERITY_OPTIONS = [
 function getSeverityStyles(severity: SignalSeverity | null): string {
   switch (severity) {
     case 'error':
-      return 'border-l-red-400 text-red-600'
+      return 'border-l-error text-error'
     case 'warn':
-      return 'border-l-amber-400 text-amber-600'
+      return 'border-l-warning text-warning'
     case 'info':
       return 'border-l-blue-400 text-blue-600'
     case 'debug':

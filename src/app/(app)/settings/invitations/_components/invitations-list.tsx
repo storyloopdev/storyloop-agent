@@ -123,9 +123,9 @@ export function InvitationsList({ invitations }: InvitationsListProps) {
                     <span
                       className={`text-sm ${
                         expiryInfo.variant === 'destructive'
-                          ? 'text-red-600 font-medium'
+                          ? 'text-error font-medium'
                           : expiryInfo.variant === 'secondary'
-                            ? 'text-amber-600 font-medium'
+                            ? 'text-warning font-medium'
                             : 'text-muted-foreground'
                       }`}
                     >
