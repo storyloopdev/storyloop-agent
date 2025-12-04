@@ -1,6 +1,6 @@
 'use client'
 
-import { AreaChart } from '@/components/charts'
+import { AreaChart } from '../../_components/area-chart'
 import { Text } from '@/components/typography'
 import { DollarSign } from 'lucide-react'
 

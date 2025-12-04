@@ -1,7 +1,7 @@
 'use client'
 
-import { AreaChart } from '@/components/charts'
-import { ChartContainer } from '@/components/chart-container'
+import { AreaChart } from './area-chart'
+import { ChartContainer } from './chart-container'
 import { ChartEmptyState } from '@/components/empty-state'
 import { TrendingUp } from 'lucide-react'
 import type { QualityTrendPoint } from '@/lib/api/analytics'

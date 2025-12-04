@@ -3,7 +3,7 @@
 import { cn } from '@shared/utils'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
-import { Sparkline } from './charts/sparkline'
+import { Sparkline } from '@/app/(app)/(main)/analytics/_components/sparkline'
 
 const metricCardVariants = cva(
   'text-center py-3 px-2 transition-all duration-200',

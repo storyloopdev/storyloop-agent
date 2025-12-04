@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { ChartContainer } from '@/components/chart-container'
+import { ChartContainer } from '@/app/(app)/(main)/analytics/_components/chart-container'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Charts/ChartContainer',
+  title: 'Analytics/ChartContainer',
   component: ChartContainer,
   parameters: {
     layout: 'padded',

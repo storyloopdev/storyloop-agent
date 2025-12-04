@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { CustomTooltip } from '@/components/charts/custom-tooltip'
+import { CustomTooltip } from '@/app/(app)/(main)/analytics/_components/custom-tooltip'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Charts/ChartTooltip',
+  title: 'Analytics/ChartTooltip',
   component: CustomTooltip,
   parameters: {
     layout: 'centered',

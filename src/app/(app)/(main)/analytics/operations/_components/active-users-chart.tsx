@@ -1,6 +1,6 @@
 'use client'
 
-import { BarChart } from '@/components/charts'
+import { BarChart } from '../../_components/bar-chart'
 import { Text } from '@/components/typography'
 import { Users } from 'lucide-react'
 

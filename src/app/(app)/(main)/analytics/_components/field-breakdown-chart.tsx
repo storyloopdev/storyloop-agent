@@ -1,7 +1,7 @@
 'use client'
 
 import { Stack, Inline } from '@/components/layout'
-import { ChartContainer } from '@/components/chart-container'
+import { ChartContainer } from './chart-container'
 import { ChartEmptyState } from '@/components/empty-state'
 import { BarChart3 } from 'lucide-react'
 import type { FieldBreakdown } from '@/lib/api/analytics'

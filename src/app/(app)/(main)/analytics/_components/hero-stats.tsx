@@ -2,7 +2,7 @@
 
 import { cn } from '@shared/utils'
 import { TrendingUp, TrendingDown, Activity, Users, FileCheck, BarChart3 } from 'lucide-react'
-import { Sparkline } from '@/components/charts/sparkline'
+import { Sparkline } from './sparkline'
 import type { AnalyticsSummary, QualityTrendPoint } from '@/lib/api/analytics'
 import {
   getAcceptanceStatus,
