@@ -79,7 +79,7 @@ export function CreateWorkspaceDialog({
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="name">
-                Workspace name <span className="text-red-500" aria-label="required">*</span>
+                Workspace name <span className="text-error" aria-label="required">*</span>
               </Label>
               <Input
                 id="name"

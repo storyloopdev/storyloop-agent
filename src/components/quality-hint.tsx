@@ -56,7 +56,7 @@ export function QualityHint({
     <div
       className={cn(
         'rounded-lg border p-3',
-        severityLevel === 'high' && 'border-amber-500/50 bg-amber-500/5',
+        severityLevel === 'high' && 'border-warning-border bg-warning-muted',
         severityLevel === 'medium' && 'border-yellow-500/50 bg-yellow-500/5',
         severityLevel === 'low' && 'border-blue-500/50 bg-blue-500/5',
         className
@@ -67,7 +67,7 @@ export function QualityHint({
         <AlertTriangle
           className={cn(
             'h-4 w-4 mt-0.5 flex-shrink-0',
-            severityLevel === 'high' && 'text-amber-500',
+            severityLevel === 'high' && 'text-warning',
             severityLevel === 'medium' && 'text-yellow-500',
             severityLevel === 'low' && 'text-blue-500'
           )}
@@ -184,7 +184,7 @@ export function QualityIndicator({
       onClick={onClick}
       className={cn(
         'inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors',
-        severityLevel === 'high' && 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20',
+        severityLevel === 'high' && 'bg-warning-muted text-warning hover:bg-warning-muted',
         severityLevel === 'medium' && 'bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20',
         severityLevel === 'low' && 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20'
       )}

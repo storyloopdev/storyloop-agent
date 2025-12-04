@@ -36,11 +36,11 @@ export function StreakIndicator({
 
   // Flame color intensifies with streak length
   const flameColor = currentStreak >= 30
-    ? 'text-orange-500'
+    ? 'text-brand'
     : currentStreak >= 7
-      ? 'text-orange-400'
+      ? 'text-brand/80'
       : currentStreak >= 3
-        ? 'text-amber-400'
+        ? 'text-warning'
         : 'text-muted-foreground'
 
   if (currentStreak === 0) {

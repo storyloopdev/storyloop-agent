@@ -58,8 +58,8 @@ export function AchievementToast({
     <div
       className={cn(
         'fixed bottom-4 right-4 z-50 max-w-sm',
-        'bg-gradient-to-r from-amber-500/10 to-orange-500/10',
-        'border border-amber-500/30 rounded-lg shadow-lg',
+        'bg-gradient-to-r from-warning-muted to-brand-muted',
+        'border border-warning-border rounded-lg shadow-lg',
         'transform transition-all duration-300',
         isLeaving ? 'translate-x-full opacity-0' : 'translate-x-0 opacity-100'
       )}
@@ -71,8 +71,8 @@ export function AchievementToast({
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-500" />
-              <span className="text-xs font-medium text-amber-500 uppercase tracking-wide">
+              <Trophy className="h-4 w-4 text-warning" />
+              <span className="text-xs font-medium text-warning uppercase tracking-wide">
                 Achievement Unlocked!
               </span>
             </div>
