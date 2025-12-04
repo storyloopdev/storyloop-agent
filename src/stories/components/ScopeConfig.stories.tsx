@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { ScopeConfig } from '@/components/scope-config'
+import { ScopeConfig } from '@/app/(app)/settings/_components/scope-config'
 import type { ScopeRule } from '@shared/scope-config'
 
 // No-op callback for stories
 const noop = () => {}
 
 const meta = {
-  title: 'Components/ScopeConfig',
+  title: 'Settings/ScopeConfig',
   component: ScopeConfig,
   parameters: {
     layout: 'centered',

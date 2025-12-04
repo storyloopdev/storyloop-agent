@@ -1,0 +1,39 @@
+DESCRIPTION >
+    Daily AI usage trend for cost tracking and charting.
+    Returns per-day token usage and request counts.
+
+NODE daily_aggregation
+SQL >
+    %
+    SELECT
+        toDate(timestamp) as date,
+        workspace_id,
+        count() as requests,
+        countIf(status = 'success') as successful,
+        countIf(status = 'error') as failed,
+        sum(prompt_tokens) as prompt_tokens,
+        sum(completion_tokens) as completion_tokens,
+        sum(total_tokens) as total_tokens,
+        round(avg(latency_ms), 0) as avg_latency_ms
+    FROM ai_usage_events
+    WHERE workspace_id = {{String(workspace_id, required=True)}}
+      AND timestamp >= {{DateTime(start_date, '2024-01-01 00:00:00')}}
+    GROUP BY date, workspace_id
+    ORDER BY date DESC
+
+NODE endpoint
+SQL >
+    %
+    SELECT
+        date,
+        requests,
+        successful,
+        failed,
+        prompt_tokens,
+        completion_tokens,
+        total_tokens,
+        avg_latency_ms
+    FROM daily_aggregation
+    LIMIT {{Int32(limit, 90)}}
+
+TYPE endpoint

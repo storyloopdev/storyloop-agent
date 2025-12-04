@@ -4,7 +4,7 @@ import { Switch } from '@/components/switch'
 import { Stack, Inline } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Switch',
+  title: 'Components/Form/Switch',
   component: Switch,
   parameters: {
     layout: 'centered',

@@ -30,7 +30,7 @@ const mockCurrentUserOutside: LeaderboardEntry = {
 }
 
 const meta = {
-  title: 'Components/LeaderboardList',
+  title: 'Leaderboard/LeaderboardList',
   component: LeaderboardList,
   parameters: {
     layout: 'padded',

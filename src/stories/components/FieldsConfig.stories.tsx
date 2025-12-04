@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { FieldsConfig, type FieldsConfigVariant, type BaseFieldConfig, type BaseFieldSearchResult } from '@/components/fields-config'
+import { FieldsConfig, type FieldsConfigVariant, type BaseFieldConfig, type BaseFieldSearchResult } from '@/app/(app)/settings/_components/fields-config'
 
 // Sample variant configurations
 const reviewVariant: FieldsConfigVariant = {
@@ -58,7 +58,7 @@ const resultToConfig = (result: BaseFieldSearchResult, existingFields: BaseField
 })
 
 const meta: Meta<typeof FieldsConfig> = {
-  title: 'Components/FieldsConfig',
+  title: 'Settings/FieldsConfig',
   component: FieldsConfig,
   parameters: {
     layout: 'centered',

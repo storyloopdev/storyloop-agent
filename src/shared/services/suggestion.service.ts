@@ -27,6 +27,7 @@ import type { SuggestionReport } from '../types'
 import type { ADOConfig } from '../ado-client'
 import { serviceHealthService } from './service-health.service'
 import { classifyError } from '../resilience/error-classifier'
+import { trackAIUsageEvent } from '@/lib/tinybird/events'
 
 const DEFAULT_API_VERSION = sharedEnv.azureOpenAiApiVersion
 const DEFAULT_TIMEOUT_MS = 30000
@@ -303,6 +304,7 @@ export class SuggestionService {
 
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs)
+    const startTime = Date.now()
 
     try {
       const response = await fetch(
@@ -338,6 +340,19 @@ export class SuggestionService {
       // Record successful API call
       await serviceHealthService.recordSuccess(workspaceId, 'azure_openai')
 
+      // Track AI usage for cost monitoring
+      const usage = completion?.usage as { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined
+      trackAIUsageEvent({
+        workspace_id: workspaceId,
+        candidate_id: candidateId,
+        model_deployment: suggestionConfig.deployment,
+        prompt_tokens: usage?.prompt_tokens ?? 0,
+        completion_tokens: usage?.completion_tokens ?? 0,
+        total_tokens: usage?.total_tokens ?? 0,
+        latency_ms: Date.now() - startTime,
+        status: 'success',
+      })
+
       return {
         status: 'scored',
         hash,
@@ -350,6 +365,19 @@ export class SuggestionService {
       if (error instanceof Error && error.name === 'AbortError') {
         const classified = classifyError(error)
         const failureResult = await serviceHealthService.recordFailure(workspaceId, 'azure_openai', classified)
+
+        // Track AI usage for error monitoring
+        trackAIUsageEvent({
+          workspace_id: workspaceId,
+          candidate_id: candidateId,
+          model_deployment: suggestionConfig.deployment,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          total_tokens: 0,
+          latency_ms: Date.now() - startTime,
+          status: 'error',
+          error_type: 'timeout',
+        })
 
         // Auto-disable affected workers on permanent errors
         if (failureResult.workerDisabled && failureResult.disabledWorkers) {
@@ -368,6 +396,19 @@ export class SuggestionService {
       const headers = error instanceof HttpError ? error.headers : undefined
       const classified = classifyError(error, httpStatus, headers)
       const failureResult = await serviceHealthService.recordFailure(workspaceId, 'azure_openai', classified)
+
+      // Track AI usage for error monitoring
+      trackAIUsageEvent({
+        workspace_id: workspaceId,
+        candidate_id: candidateId,
+        model_deployment: suggestionConfig.deployment,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: 0,
+        latency_ms: Date.now() - startTime,
+        status: 'error',
+        error_type: classified.category || 'unknown',
+      })
 
       // Auto-disable affected workers on permanent errors (401, 403, 404)
       if (failureResult.workerDisabled && failureResult.disabledWorkers) {

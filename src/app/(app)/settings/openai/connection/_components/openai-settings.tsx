@@ -19,8 +19,8 @@ import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
 import { RevealableInput } from '@/components/revealable-input'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import {
   updateOpenAIConnection,
   testOpenAIConnection,

@@ -32,7 +32,7 @@ const mockCurrentUserOutside: LeaderboardEntry = {
 }
 
 const meta: Meta = {
-  title: 'Patterns/Leaderboard',
+  title: 'Leaderboard/Composition',
   parameters: {
     layout: 'padded',
     docs: {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { ExclusionsConfig } from '@/components/exclusions-config'
+import { ExclusionsConfig } from '@/app/(app)/settings/_components/exclusions-config'
 import type { ExclusionConfig } from '@shared/exclusions'
 import type { ReviewFieldConfig } from '@shared/review-fields'
 
@@ -47,7 +47,7 @@ const sampleExclusions: ExclusionConfig[] = [
 ]
 
 const meta: Meta<typeof ExclusionsConfig> = {
-  title: 'Components/ExclusionsConfig',
+  title: 'Settings/ExclusionsConfig',
   component: ExclusionsConfig,
   parameters: {
     layout: 'centered',

@@ -3,7 +3,7 @@ import { Notification } from '@/components/notification'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Notification',
+  title: 'Components/Feedback/Notification',
   component: Notification,
   parameters: {
     layout: 'centered',

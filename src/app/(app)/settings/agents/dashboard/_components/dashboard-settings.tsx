@@ -9,7 +9,7 @@
 
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { SettingsCard } from '@/components/settings-card'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
 import { MetricCard } from '@/components/metric-card'
 import { ActivityLine, type ActivityPoint } from '@/components/activity-line'
 import { SegmentedControl } from '@/components/segmented-control'

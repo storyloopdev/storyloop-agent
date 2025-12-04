@@ -4,7 +4,7 @@ import { FilterChip, FilterChipGroup } from '@/components/filter-chip'
 import { Stack, Inline } from '@/components/layout'
 
 const meta = {
-  title: 'Components/FilterChip',
+  title: 'Components/Data Display/FilterChip',
   component: FilterChip,
   parameters: {
     layout: 'centered',

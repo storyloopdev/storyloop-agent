@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { SettingsSection } from '@/components/settings-section'
+import { SettingsSection } from '@/app/(app)/settings/_components/settings-section'
 import { Stack } from '@/components/layout'
 import { Text } from '@/components/typography'
 import { Input } from '@/components/input'
@@ -8,7 +8,7 @@ import { Button } from '@/components/button'
 import { Switch } from '@/components/switch'
 
 const meta = {
-  title: 'Patterns/SettingsSection',
+  title: 'Settings/SettingsSection',
   component: SettingsSection,
   parameters: {
     layout: 'padded',

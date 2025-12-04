@@ -3,7 +3,7 @@ import { CodeBlock } from '@/components/code-block'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/CodeBlock',
+  title: 'Components/Data Display/CodeBlock',
   component: CodeBlock,
   parameters: {
     layout: 'centered',

@@ -3,7 +3,7 @@ import { Badge } from '@/components/badge'
 import { Inline } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Badge',
+  title: 'Components/Feedback/Badge',
   component: Badge,
   parameters: {
     layout: 'centered',

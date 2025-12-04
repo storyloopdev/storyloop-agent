@@ -4,7 +4,7 @@ import { Stack, Inline } from '@/components/layout'
 import { Card, CardHeader, CardContent } from '@/components/card'
 
 const meta = {
-  title: 'Components/Skeleton',
+  title: 'Components/Feedback/Skeleton',
   component: Skeleton,
   parameters: {
     layout: 'centered',

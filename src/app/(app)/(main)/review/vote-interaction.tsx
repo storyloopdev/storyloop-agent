@@ -13,11 +13,13 @@
  * - Manages vote submission interaction
  */
 
-import { useCallback, useTransition } from 'react'
+import { useCallback, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import VoteControls from './_components/vote-controls'
-import { useVote, useReviewKeyboardShortcuts } from '@/hooks'
+import { useVote, useReviewKeyboardShortcuts, type VoteSuccessData } from '@/hooks'
+import { AchievementToastContainer } from '@/components/achievement-toast'
 import type { ReviewCandidate } from '@shared/types'
+import type { UserAchievement } from '@/lib/db/queries/analytics'
 
 interface VoteInteractionProps {
   candidate: ReviewCandidate
@@ -26,6 +28,7 @@ interface VoteInteractionProps {
 export function VoteInteraction({ candidate }: VoteInteractionProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [newAchievements, setNewAchievements] = useState<UserAchievement[]>([])
 
   // Vote handling
   const {
@@ -33,7 +36,12 @@ export function VoteInteraction({ candidate }: VoteInteractionProps) {
     isPending: isVoting,
     error: voteError,
   } = useVote({
-    onVoteSuccess: () => {
+    onVoteSuccess: (data: VoteSuccessData) => {
+      // Show new achievements
+      if (data.newAchievements.length > 0) {
+        setNewAchievements(data.newAchievements)
+      }
+
       // Let server component refetch the next candidate
       startTransition(() => {
         router.refresh()
@@ -60,11 +68,17 @@ export function VoteInteraction({ candidate }: VoteInteractionProps) {
   )
 
   return (
-    <VoteControls
-      isPending={isVoting || isPending}
-      onVote={handleVote}
-      candidate={candidate}
-      errorMessage={voteError}
-    />
+    <>
+      <VoteControls
+        isPending={isVoting || isPending}
+        onVote={handleVote}
+        candidate={candidate}
+        errorMessage={voteError}
+      />
+      <AchievementToastContainer
+        achievements={newAchievements}
+        onAllDismissed={() => setNewAchievements([])}
+      />
+    </>
   )
 }

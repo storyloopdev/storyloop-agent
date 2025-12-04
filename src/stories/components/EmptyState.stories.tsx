@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/empty-state'
 import { Inbox, Users, Key, FileQuestion, Plus, Mail } from 'lucide-react'
 
 const meta = {
-  title: 'Components/EmptyState',
+  title: 'Components/Utility/EmptyState',
   component: EmptyState,
   parameters: {
     layout: 'centered',

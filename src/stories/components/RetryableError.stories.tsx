@@ -3,7 +3,7 @@ import { RetryableError } from '@/components/retryable-error'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/RetryableError',
+  title: 'Components/Feedback/RetryableError',
   component: RetryableError,
   parameters: {
     layout: 'padded',

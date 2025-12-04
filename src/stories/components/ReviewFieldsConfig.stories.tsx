@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { ReviewFieldsConfig } from '@/components/review-fields-config'
+import { ReviewFieldsConfig } from '@/app/(app)/settings/_components/review-fields-config'
 import type { ReviewFieldConfig } from '@shared/review-fields'
 
 const meta = {
-  title: 'Components/ReviewFieldsConfig',
+  title: 'Settings/ReviewFieldsConfig',
   component: ReviewFieldsConfig,
   parameters: {
     layout: 'centered',

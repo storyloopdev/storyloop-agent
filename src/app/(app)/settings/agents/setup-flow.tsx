@@ -11,7 +11,7 @@ import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { CodeBlock } from '@/components/code-block'
 import { InfoBox } from '@/components/info-box'
 import { ApiKeyGenerator } from '@/components/api-key-generator'
-import { SettingsCard } from '@/components/settings-card'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
 
 interface SetupFlowProps {
   apiUrl: string

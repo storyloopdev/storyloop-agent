@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/card'
 import { Heading } from '@/components/typography/heading'
 
 const meta = {
-  title: 'Components/SavingIndicator',
+  title: 'Components/Feedback/SavingIndicator',
   component: SavingIndicator,
   parameters: {
     layout: 'centered',

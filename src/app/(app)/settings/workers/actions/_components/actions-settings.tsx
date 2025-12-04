@@ -9,8 +9,8 @@
 
 import { useAction } from 'next-safe-action/hooks'
 import { Button } from '@/components/button'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { triggerTaskAction } from '@/app/(app)/settings/agents/actions'

@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
 import { Switch } from '@/components/switch'
 
 const meta = {
-  title: 'Patterns/SettingsCard',
+  title: 'Settings/SettingsCard',
   component: SettingsCard,
   parameters: {
     layout: 'padded',

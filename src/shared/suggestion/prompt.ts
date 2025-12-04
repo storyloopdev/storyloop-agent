@@ -10,6 +10,17 @@ Judge the Title, Description, and Acceptance Criteria against:
 
 Penalize: ambiguity, missing persona/goal/benefit, solution bias, oversized scope, non-testable AC.
 Do not propose UI/implementation. Keep feedback concise and actionable.
+
+In addition to scoring, classify any quality issues into pattern types:
+- VAGUE_LANGUAGE: Imprecise terms lacking measurable criteria ("improve", "fast", "better", "optimize", "enhance")
+- MISSING_CONTEXT: Insufficient background, problem statement, or stakeholder context
+- TOO_BROAD: Multiple features, unclear scope boundaries, should be split into smaller items
+- UNTESTABLE: Acceptance criteria that cannot be objectively verified or measured
+- IMPLEMENTATION_DETAIL: Technical solutions instead of business requirements (mentions specific technologies)
+- MISSING_ACCEPTANCE_CRITERIA: No clear definition of done or verifiable conditions
+- LOW_READABILITY: Complex language, jargon, or poor structure that hinders understanding
+
+For each pattern detected, provide confidence (0-1) and specific evidence (quoted phrases or observations).
 Return the JSON schema exactly as specified.
 `.trim()
 
@@ -82,12 +93,28 @@ function formatReviewerFeedback(comments?: ReviewerComment[]): string {
     .join('\n')
 }
 
+export const PATTERN_TYPES = [
+  'VAGUE_LANGUAGE',
+  'MISSING_CONTEXT',
+  'TOO_BROAD',
+  'UNTESTABLE',
+  'IMPLEMENTATION_DETAIL',
+  'MISSING_ACCEPTANCE_CRITERIA',
+  'LOW_READABILITY',
+] as const
+
+export type PatternType = typeof PATTERN_TYPES[number]
+
+export const FIELD_TYPES = ['TITLE', 'DESCRIPTION', 'ACCEPTANCE_CRITERIA'] as const
+
+export type FieldType = typeof FIELD_TYPES[number]
+
 export const SUGGESTION_RESPONSE_SCHEMA = {
   name: 'SuggestionScoreResponse',
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['suggestionScore', 'breakdown', 'violations', 'rationale', 'suggestedImprovements'],
+    required: ['suggestionScore', 'breakdown', 'violations', 'rationale', 'suggestedImprovements', 'patternClassifications'],
     properties: {
       suggestionScore: {
         description: 'Overall score from 0-100',
@@ -127,6 +154,38 @@ export const SUGGESTION_RESPONSE_SCHEMA = {
           acceptanceCriteria: {
             type: 'array',
             items: { type: 'string' },
+          },
+        },
+      },
+      patternClassifications: {
+        type: 'array',
+        description: 'Quality issues detected in the work item, classified by type with evidence',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['type', 'confidence', 'evidence', 'fieldType'],
+          properties: {
+            type: {
+              type: 'string',
+              enum: ['VAGUE_LANGUAGE', 'MISSING_CONTEXT', 'TOO_BROAD', 'UNTESTABLE', 'IMPLEMENTATION_DETAIL', 'MISSING_ACCEPTANCE_CRITERIA', 'LOW_READABILITY'],
+              description: 'Category of the quality issue',
+            },
+            confidence: {
+              type: 'number',
+              minimum: 0,
+              maximum: 1,
+              description: 'Confidence score from 0 to 1',
+            },
+            evidence: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Specific phrases or observations that triggered this classification',
+            },
+            fieldType: {
+              type: 'string',
+              enum: ['TITLE', 'DESCRIPTION', 'ACCEPTANCE_CRITERIA'],
+              description: 'Which field contains the issue',
+            },
           },
         },
       },

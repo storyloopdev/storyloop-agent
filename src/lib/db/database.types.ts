@@ -465,6 +465,271 @@ export type Database = {
           },
         ]
       }
+      quality_patterns: {
+        Row: {
+          id: string
+          workspace_id: string
+          pattern_type: string
+          pattern_name: string
+          description: string | null
+          occurrence_count: number
+          last_seen_at: string | null
+          field_distribution: Json
+          guidance_text: string | null
+          example_candidate_ids: string[]
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          pattern_type: string
+          pattern_name: string
+          description?: string | null
+          occurrence_count?: number
+          last_seen_at?: string | null
+          field_distribution?: Json
+          guidance_text?: string | null
+          example_candidate_ids?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          pattern_type?: string
+          pattern_name?: string
+          description?: string | null
+          occurrence_count?: number
+          last_seen_at?: string | null
+          field_distribution?: Json
+          guidance_text?: string | null
+          example_candidate_ids?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quality_patterns_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_achievements: {
+        Row: {
+          id: string
+          workspace_id: string
+          user_id: string
+          achievement_type: string
+          achievement_name: string
+          achievement_description: string | null
+          earned_at: string
+          metadata: Json | null
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          user_id: string
+          achievement_type: string
+          achievement_name: string
+          achievement_description?: string | null
+          earned_at?: string
+          metadata?: Json | null
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          user_id?: string
+          achievement_type?: string
+          achievement_name?: string
+          achievement_description?: string | null
+          earned_at?: string
+          metadata?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_achievements_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_daily_metrics: {
+        Row: {
+          id: string
+          workspace_id: string
+          user_id: string
+          metric_date: string
+          reviews_completed: number
+          yes_votes: number
+          no_votes: number
+          current_streak: number
+          longest_streak: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          user_id: string
+          metric_date: string
+          reviews_completed?: number
+          yes_votes?: number
+          no_votes?: number
+          current_streak?: number
+          longest_streak?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          user_id?: string
+          metric_date?: string
+          reviews_completed?: number
+          yes_votes?: number
+          no_votes?: number
+          current_streak?: number
+          longest_streak?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_daily_metrics_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_streaks: {
+        Row: {
+          id: string
+          workspace_id: string
+          user_id: string
+          current_streak: number
+          streak_start_date: string | null
+          last_activity_date: string | null
+          longest_streak: number
+          longest_streak_start: string | null
+          longest_streak_end: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          user_id: string
+          current_streak?: number
+          streak_start_date?: string | null
+          last_activity_date?: string | null
+          longest_streak?: number
+          longest_streak_start?: string | null
+          longest_streak_end?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          user_id?: string
+          current_streak?: number
+          streak_start_date?: string | null
+          last_activity_date?: string | null
+          longest_streak?: number
+          longest_streak_start?: string | null
+          longest_streak_end?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_streaks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_daily_metrics: {
+        Row: {
+          id: string
+          workspace_id: string
+          metric_date: string
+          total_reviews: number
+          yes_votes: number
+          no_votes: number
+          acceptance_rate: number | null
+          title_reviews: number
+          title_yes_votes: number
+          description_reviews: number
+          description_yes_votes: number
+          acceptance_criteria_reviews: number
+          acceptance_criteria_yes_votes: number
+          unique_reviewers: number
+          suggestions_shown: number
+          suggestions_accepted: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          metric_date: string
+          total_reviews?: number
+          yes_votes?: number
+          no_votes?: number
+          acceptance_rate?: number | null
+          title_reviews?: number
+          title_yes_votes?: number
+          description_reviews?: number
+          description_yes_votes?: number
+          acceptance_criteria_reviews?: number
+          acceptance_criteria_yes_votes?: number
+          unique_reviewers?: number
+          suggestions_shown?: number
+          suggestions_accepted?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          metric_date?: string
+          total_reviews?: number
+          yes_votes?: number
+          no_votes?: number
+          acceptance_rate?: number | null
+          title_reviews?: number
+          title_yes_votes?: number
+          description_reviews?: number
+          description_yes_votes?: number
+          acceptance_criteria_reviews?: number
+          acceptance_criteria_yes_votes?: number
+          unique_reviewers?: number
+          suggestions_shown?: number
+          suggestions_accepted?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_daily_metrics_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candidates: {
         Row: {
           acceptance_criteria: string | null
@@ -493,6 +758,7 @@ export type Database = {
           title: string | null
           updated_at: string
           view_count: number
+          vote_count: number
           workspace_id: string
         }
         Insert: {
@@ -522,6 +788,7 @@ export type Database = {
           title?: string | null
           updated_at?: string
           view_count?: number
+          vote_count?: number
           workspace_id: string
         }
         Update: {
@@ -551,6 +818,7 @@ export type Database = {
           title?: string | null
           updated_at?: string
           view_count?: number
+          vote_count?: number
           workspace_id?: string
         }
         Relationships: [
@@ -1087,6 +1355,7 @@ export type Database = {
           title: string | null
           updated_at: string
           view_count: number
+          vote_count: number
           workspace_id: string
         }[]
         SetofOptions: {

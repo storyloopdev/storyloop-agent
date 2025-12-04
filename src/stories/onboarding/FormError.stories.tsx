@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { FormError } from '@/components/form-error'
+import { FormError } from '@/app/(onboarding)/onboarding/_components/form-error'
 import { Stack } from '@/components/layout'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
 
 const meta = {
-  title: 'Components/FormError',
+  title: 'Onboarding/FormError',
   component: FormError,
   parameters: {
     layout: 'centered',

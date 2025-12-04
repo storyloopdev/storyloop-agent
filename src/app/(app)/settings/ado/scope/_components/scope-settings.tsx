@@ -6,10 +6,10 @@ import type { ScopeRule } from '@shared/scope-config'
 import type { WorkItemTypeRule } from '@shared/work-item-type-config'
 
 import { SavingIndicator } from '@/components/saving-indicator'
-import { ScopeConfig } from '@/components/scope-config'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
-import { WorkItemTypeConfig } from '@/components/work-item-type-config'
+import { ScopeConfig } from '@/app/(app)/settings/_components/scope-config'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
+import { WorkItemTypeConfig } from '@/app/(app)/settings/_components/work-item-type-config'
 import { updateWorkItemTypeRulesAction, updateScopeRulesAction } from '../../../actions'
 
 interface ScopeSettingsProps {

@@ -1,4 +1,4 @@
-import { StepNumber } from '@/components/step-number'
+import { StepNumber } from './step-number'
 import { Heading } from '@/components/typography/heading'
 import { Text } from '@/components/typography/text'
 

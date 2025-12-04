@@ -8,9 +8,17 @@
 import { useCallback, useState, useTransition } from 'react'
 import type { ReviewCandidate, VoteResolution } from '@shared/types'
 import { voteYes, voteNo } from '@/app/(app)/(main)/review/actions'
+import type { UserAchievement } from '@/lib/db/queries/analytics'
+
+export interface VoteSuccessData {
+  nextCandidate: ReviewCandidate | null
+  pointsAwarded: number
+  currentStreak: number
+  newAchievements: UserAchievement[]
+}
 
 export interface UseVoteOptions {
-  onVoteSuccess?: (nextCandidate: ReviewCandidate | null, pointsAwarded: number) => void
+  onVoteSuccess?: (data: VoteSuccessData) => void
   onVoteError?: (error: string) => void
 }
 
@@ -57,9 +65,16 @@ export function useVote(options: UseVoteOptions = {}): UseVoteReturn {
 
             const nextCandidate = response.data.nextCandidate
             const pointsAwarded = response.data.pointsAwarded || 0
+            const currentStreak = response.data.currentStreak || 0
+            const newAchievements = response.data.newAchievements || []
 
-            // Call success callback
-            onVoteSuccess?.(nextCandidate, pointsAwarded)
+            // Call success callback with all data
+            onVoteSuccess?.({
+              nextCandidate,
+              pointsAwarded,
+              currentStreak,
+              newAchievements,
+            })
           } else if (response?.serverError) {
             const errorMsg = response.serverError || 'Unable to capture your vote. Please try again.'
             setError(errorMsg)

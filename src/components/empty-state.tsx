@@ -99,4 +99,42 @@ export function EmptyState({
   )
 }
 
+/**
+ * ChartEmptyState - Compact empty state for chart areas
+ */
+interface ChartEmptyStateProps {
+  icon: React.ReactNode
+  title: string
+  description?: string
+  height?: number
+}
 
+export function ChartEmptyState({
+  icon,
+  title,
+  description,
+  height = 200,
+}: ChartEmptyStateProps) {
+  return (
+    <div
+      className="flex flex-col items-center justify-center text-center gap-2"
+      style={{ height }}
+    >
+      <div className="rounded-full bg-muted/50 p-2.5">
+        {React.isValidElement(icon)
+          ? React.cloneElement(icon, {
+              className: cn('h-4 w-4 text-muted-foreground', (icon.props as { className?: string }).className)
+            } as React.HTMLAttributes<HTMLElement>)
+          : icon}
+      </div>
+      <div>
+        <p className="text-sm font-medium text-muted-foreground">{title}</p>
+        {description && (
+          <p className="text-xs text-muted-foreground/70 mt-0.5 max-w-[200px]">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

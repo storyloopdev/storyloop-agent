@@ -16,8 +16,8 @@ import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import { InfoBox } from '@/components/info-box'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import {
   updateWorkspaceAction,
   type UpdateWorkspaceState,

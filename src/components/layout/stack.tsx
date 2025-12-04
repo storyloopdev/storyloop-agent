@@ -25,6 +25,7 @@ const stackVariants = cva('flex flex-col', {
     },
     maxWidth: {
       none: '',
+      compact: 'max-w-2xl mx-auto', // 672px - for focused content like review
       narrow: 'max-w-3xl mx-auto', // 768px - for form-based settings pages
       medium: 'max-w-5xl mx-auto', // 1024px
       large: 'max-w-6xl mx-auto', // 1152px - for data-heavy views like logs

@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { StepHeader } from '@/components/step-header'
+import { StepHeader } from '@/app/(onboarding)/onboarding/_components/step-header'
 import { Stack } from '@/components/layout'
 import { Card, CardContent } from '@/components/card'
 
 const meta = {
-  title: 'Components/StepHeader',
+  title: 'Onboarding/StepHeader',
   component: StepHeader,
   parameters: {
     layout: 'centered',

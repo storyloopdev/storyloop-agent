@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 
-import { FieldsConfig, type FieldsConfigVariant } from '@/components/fields-config'
+import { FieldsConfig, type FieldsConfigVariant } from '@/app/(app)/settings/_components/fields-config'
 import {
   MAX_METADATA_FIELDS,
   MIN_SEARCH_CHARS,

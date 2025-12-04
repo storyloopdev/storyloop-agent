@@ -13,6 +13,30 @@ export interface SuggestionBreakdown {
   acceptanceCriteria: number
 }
 
+/**
+ * Pattern types for quality issues detected by NLP analysis
+ */
+export type PatternType =
+  | 'VAGUE_LANGUAGE'
+  | 'MISSING_CONTEXT'
+  | 'TOO_BROAD'
+  | 'UNTESTABLE'
+  | 'IMPLEMENTATION_DETAIL'
+  | 'MISSING_ACCEPTANCE_CRITERIA'
+  | 'LOW_READABILITY'
+
+export type FieldType = 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
+
+/**
+ * A classified quality issue detected by the LLM
+ */
+export interface PatternClassification {
+  type: PatternType
+  confidence: number // 0-1
+  evidence: string[] // Specific phrases or observations
+  fieldType: FieldType
+}
+
 export interface SuggestionReport {
   suggestionScore: number
   breakdown: SuggestionBreakdown
@@ -23,6 +47,8 @@ export interface SuggestionReport {
     description: string | null
     acceptanceCriteria: string[]
   }
+  /** NLP-based quality pattern classifications */
+  patternClassifications?: PatternClassification[]
 }
 
 export interface Candidate {

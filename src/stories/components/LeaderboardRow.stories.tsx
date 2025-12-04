@@ -12,7 +12,7 @@ const mockEntries: Record<string, LeaderboardEntry> = {
 }
 
 const meta = {
-  title: 'Components/LeaderboardRow',
+  title: 'Leaderboard/LeaderboardRow',
   component: LeaderboardRow,
   parameters: {
     layout: 'padded',

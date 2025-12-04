@@ -19,6 +19,7 @@ import FieldSection from './_components/field-section'
 import ContextPanel from './_components/context-panel'
 import { MobileContextSheet } from './_components/mobile-context-sheet'
 import { ApprovalIndicator } from './_components/approval-indicator'
+import { ReviewStatsBar } from './_components/review-stats-bar'
 import type { ReviewCandidate } from '@shared/types'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 
@@ -41,9 +42,12 @@ export function ReviewLayout({
     <SidebarProvider defaultOpen={true} style={{ '--sidebar-width': '18rem' } as React.CSSProperties}>
       {/* Main content - transparent bg so only card has white background */}
       <SidebarInset className="flex flex-1 flex-col items-center py-6 px-4 bg-transparent">
-        {/* Mobile: Context trigger */}
-        <div className="w-full max-w-2xl mb-4 flex items-center justify-end lg:hidden">
-          <MobileContextSheet candidate={candidate} metadataFields={metadataFields} />
+        {/* Mobile: Context trigger + Stats bar */}
+        <div className="w-full max-w-2xl mb-4 flex items-center justify-between">
+          <ReviewStatsBar />
+          <div className="lg:hidden">
+            <MobileContextSheet candidate={candidate} metadataFields={metadataFields} />
+          </div>
         </div>
 
         {/* Main review card */}

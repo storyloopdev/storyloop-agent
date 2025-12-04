@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { FormSection } from '@/components/form-section'
+import { FormSection } from '@/app/(onboarding)/onboarding/_components/form-section'
 import { Stack } from '@/components/layout'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
@@ -8,7 +8,7 @@ import { Switch } from '@/components/switch'
 import { Text } from '@/components/typography'
 
 const meta = {
-  title: 'Components/FormSection',
+  title: 'Onboarding/FormSection',
   component: FormSection,
   parameters: {
     layout: 'padded',

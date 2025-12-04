@@ -5,7 +5,7 @@
  * with client islands for interactive actions only.
  */
 
-import { SettingsCard } from '@/components/settings-card'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
 import {
   Table,
   TableBody,

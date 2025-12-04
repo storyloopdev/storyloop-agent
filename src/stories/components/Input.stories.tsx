@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Input } from '@/components/input'
 
 const meta = {
-  title: 'Components/Input',
+  title: 'Components/Form/Input',
   component: Input,
   parameters: {
     layout: 'centered',

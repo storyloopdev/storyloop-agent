@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { Switch } from '@/components/switch'
 import { SegmentedControl } from '@/components/segmented-control'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import { updateAgentConfigAction, toggleAgentAction } from '../../actions'
 
 interface ConfigurationSettingsProps {

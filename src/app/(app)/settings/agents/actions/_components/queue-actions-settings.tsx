@@ -11,8 +11,8 @@ import { useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/button'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import {
   AlertDialog,
   AlertDialogAction,

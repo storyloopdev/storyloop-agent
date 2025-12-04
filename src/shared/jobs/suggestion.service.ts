@@ -3,6 +3,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/server'
 import { buildSuggestionFields, buildSuggestionSlug } from '@shared/suggestions/suggestion-builder'
 import { fetchWorkItemById } from '@shared/ado/fetch-by-id'
 import { getAdoConfiguration } from '@/lib/db/queries/settings'
+import { recordPatternsFromReport } from '@/lib/db/queries/analytics'
 import { decrypt } from '@shared/crypto/encryption'
 import type { SuggestionReport } from '@shared/types'
 import { suggestionService } from '@shared/services/suggestion.service'
@@ -236,6 +237,27 @@ async function generateSuggestionReport(
     suggestion_report: evaluation.report as unknown as Json,
     suggestion_updated_at: evaluation.completedAt.toISOString(),
   }, workspaceId)
+
+  // Record NLP-detected quality patterns for analytics
+  if (evaluation.report.patternClassifications?.length) {
+    try {
+      await recordPatternsFromReport(
+        workspaceId,
+        candidate.id,
+        evaluation.report.patternClassifications
+      )
+      log(logger, 'debug', `Recorded ${evaluation.report.patternClassifications.length} quality patterns`, {
+        workerId,
+        candidateId: candidate.id,
+      })
+    } catch (patternError) {
+      // Don't fail the suggestion if pattern recording fails
+      log(logger, 'warn', 'Failed to record quality patterns', {
+        workerId,
+        error: patternError instanceof Error ? patternError.message : String(patternError),
+      })
+    }
+  }
 
   return evaluation.report
 }

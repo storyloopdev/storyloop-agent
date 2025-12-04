@@ -1,7 +1,7 @@
 'use client'
 
 import { useAction } from 'next-safe-action/hooks'
-import { ExclusionsConfig } from '@/components/exclusions-config'
+import { ExclusionsConfig } from '@/app/(app)/settings/_components/exclusions-config'
 import { updateFilterExclusionsAction } from '../actions'
 import type { ExclusionConfig } from '@shared/exclusions'
 import type { ReviewFieldConfig } from '@shared/review-fields'

@@ -1,9 +1,9 @@
 'use client'
 
 import { useAction } from 'next-safe-action/hooks'
-import { ExclusionsConfig } from '@/components/exclusions-config'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { ExclusionsConfig } from '@/app/(app)/settings/_components/exclusions-config'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import { updateFilterExclusionsAction } from '../../actions'
 import type { ExclusionConfig } from '@shared/exclusions'
 import type { ReviewFieldConfig } from '@shared/review-fields'

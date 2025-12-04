@@ -3,7 +3,7 @@ import { InfoBox } from '@/components/info-box'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/InfoBox',
+  title: 'Components/Utility/InfoBox',
   component: InfoBox,
   parameters: {
     layout: 'padded',

@@ -1,0 +1,23 @@
+DESCRIPTION >
+    Raw vote events from review sessions. Each vote (YES/NO) is recorded
+    with full context for analytics queries.
+
+SCHEMA >
+    `timestamp` DateTime DEFAULT now(),
+    `event_id` String,
+    `workspace_id` String,
+    `user_id` String,
+    `candidate_id` String,
+    `field_type` LowCardinality(String),
+    `resolution` LowCardinality(String),
+    `suggestion_score` Nullable(Float32),
+    `time_spent_ms` Nullable(UInt32),
+    `session_id` Nullable(String)
+
+ENGINE MergeTree
+ENGINE_PARTITION_KEY toYYYYMM(timestamp)
+ENGINE_SORTING_KEY timestamp, workspace_id, user_id
+ENGINE_TTL timestamp + INTERVAL 365 DAY
+
+TOKEN vote_events_append APPEND
+TOKEN vote_events_read READ

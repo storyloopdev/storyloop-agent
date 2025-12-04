@@ -1,0 +1,22 @@
+DESCRIPTION >
+    AI usage summary for operations dashboard.
+    Returns key metrics: requests, tokens, latency, errors.
+
+NODE summary
+SQL >
+    %
+    SELECT
+        count() as total_requests,
+        countIf(status = 'success') as successful_requests,
+        countIf(status = 'error') as failed_requests,
+        sum(prompt_tokens) as total_prompt_tokens,
+        sum(completion_tokens) as total_completion_tokens,
+        sum(total_tokens) as total_tokens,
+        round(avg(latency_ms), 0) as avg_latency_ms,
+        quantile(0.95)(latency_ms) as p95_latency_ms,
+        uniqExact(candidate_id) as candidates_processed
+    FROM ai_usage_events
+    WHERE workspace_id = {{String(workspace_id, required=True)}}
+      AND timestamp >= {{DateTime(start_date, '2024-01-01 00:00:00')}}
+
+TYPE endpoint

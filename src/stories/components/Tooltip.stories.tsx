@@ -5,7 +5,7 @@ import { Inline } from '@/components/layout'
 import { HelpCircle, Info, Settings, Copy } from 'lucide-react'
 
 const meta = {
-  title: 'Components/Tooltip',
+  title: 'Components/Feedback/Tooltip',
   component: Tooltip,
   parameters: {
     layout: 'centered',

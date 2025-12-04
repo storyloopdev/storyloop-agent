@@ -12,6 +12,8 @@ const textVariants = cva('', {
       secondary: 'text-sm text-muted-foreground',
       muted: 'text-sm text-muted-foreground',
       help: 'text-xs text-muted-foreground',
+      /** Very small text for dense UI elements (10px) */
+      micro: 'text-[10px] text-muted-foreground',
       error: 'text-sm text-destructive',
       success: 'text-sm text-green-600',
     },
