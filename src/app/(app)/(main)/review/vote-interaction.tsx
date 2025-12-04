@@ -17,7 +17,7 @@ import { useCallback, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import VoteControls from './_components/vote-controls'
 import { useVote, useReviewKeyboardShortcuts, type VoteSuccessData } from '@/hooks'
-import { AchievementToastContainer } from '@/components/achievement-toast'
+import { AchievementToastContainer } from './_components/achievement-toast'
 import type { ReviewCandidate } from '@shared/types'
 import type { UserAchievement } from '@/lib/db/queries/analytics'
 
