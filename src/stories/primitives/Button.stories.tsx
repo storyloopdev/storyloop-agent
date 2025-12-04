@@ -4,7 +4,7 @@ import { Inline } from '@/components/layout'
 import { Mail, Loader2, ArrowRight } from 'lucide-react'
 
 const meta = {
-  title: 'Components/Form/Button',
+  title: 'Primitives/Button',
   component: Button,
   parameters: {
     layout: 'centered',

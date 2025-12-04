@@ -14,7 +14,7 @@ import { Text } from '@/components/typography'
 import { Label } from '@/components/label'
 
 const meta = {
-  title: 'Components/Card',
+  title: 'Primitives/Card',
   component: Card,
   parameters: {
     layout: 'padded',

@@ -141,7 +141,7 @@ const minutesAgo = (mins: number) => new Date(now.getTime() - mins * 60 * 1000).
 const hoursAgo = (hrs: number) => new Date(now.getTime() - hrs * 60 * 60 * 1000).toISOString()
 
 const meta = {
-  title: 'Agents/LogEntry (Pattern)',
+  title: 'Settings/Agents/LogEntry (Pattern)',
   component: LogEntryRow,
   parameters: {
     layout: 'padded',

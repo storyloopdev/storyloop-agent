@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ActivityLine, type ActivityPoint } from '@/app/(app)/settings/agents/_components/activity-line'
 
 const meta: Meta<typeof ActivityLine> = {
-  title: 'Agents/ActivityLine',
+  title: 'Settings/Agents/ActivityLine',
   component: ActivityLine,
   tags: ['autodocs'],
   parameters: {

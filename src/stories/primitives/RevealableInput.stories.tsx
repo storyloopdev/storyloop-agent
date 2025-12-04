@@ -3,7 +3,7 @@ import { RevealableInput } from '@/components/revealable-input'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Form/RevealableInput',
+  title: 'Primitives/RevealableInput',
   component: RevealableInput,
   parameters: {
     layout: 'centered',

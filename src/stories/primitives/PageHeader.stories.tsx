@@ -4,7 +4,7 @@ import { Button } from '@/components/button'
 import { Plus, Settings } from 'lucide-react'
 
 const meta = {
-  title: 'Patterns/PageHeader',
+  title: 'Primitives/PageHeader',
   component: PageHeader,
   parameters: {
     layout: 'padded',

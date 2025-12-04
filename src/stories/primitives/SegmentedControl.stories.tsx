@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { SegmentedControl } from '@/components/segmented-control'
 
 const meta = {
-  title: 'Components/Form/SegmentedControl',
+  title: 'Primitives/SegmentedControl',
   component: SegmentedControl,
   parameters: {
     layout: 'centered',

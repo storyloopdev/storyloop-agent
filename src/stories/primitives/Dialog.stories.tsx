@@ -15,7 +15,7 @@ import { Stack } from '@/components/layout'
 import { Key } from 'lucide-react'
 
 const meta = {
-  title: 'Components/Dialog/Dialog',
+  title: 'Primitives/Dialog',
   component: Dialog,
   parameters: {
     layout: 'centered',

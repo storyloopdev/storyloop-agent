@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { SiteFooter } from '@/components/site-footer'
 
 const meta = {
-  title: 'Components/SiteFooter',
+  title: 'Primitives/SiteFooter',
   component: SiteFooter,
   parameters: {
     layout: 'fullscreen',

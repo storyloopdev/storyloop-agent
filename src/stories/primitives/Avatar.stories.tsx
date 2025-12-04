@@ -3,7 +3,7 @@ import { Avatar } from '@/components/avatar'
 import { Inline } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Data Display/Avatar',
+  title: 'Primitives/Avatar',
   component: Avatar,
   parameters: {
     layout: 'centered',

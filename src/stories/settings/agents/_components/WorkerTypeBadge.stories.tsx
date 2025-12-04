@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { WorkerTypeBadge } from '@/app/(app)/settings/agents/_components/worker-type-badge'
 
 const meta: Meta<typeof WorkerTypeBadge> = {
-  title: 'Agents/WorkerTypeBadge',
+  title: 'Settings/Agents/WorkerTypeBadge',
   component: WorkerTypeBadge,
   parameters: {
     layout: 'centered',

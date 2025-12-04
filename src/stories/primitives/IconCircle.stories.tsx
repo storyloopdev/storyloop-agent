@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 const meta = {
-  title: 'Components/Data Display/IconCircle',
+  title: 'Primitives/IconCircle',
   component: IconCircle,
   parameters: {
     layout: 'centered',

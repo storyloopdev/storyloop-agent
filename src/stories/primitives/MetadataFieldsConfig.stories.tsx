@@ -4,7 +4,7 @@ import { MetadataFieldsConfig } from '@/components/metadata-fields-config'
 import type { MetadataFieldConfig } from '@shared/metadata-fields'
 
 const meta = {
-  title: 'Components/Config/MetadataFieldsConfig',
+  title: 'Primitives/MetadataFieldsConfig',
   component: MetadataFieldsConfig,
   parameters: {
     layout: 'centered',

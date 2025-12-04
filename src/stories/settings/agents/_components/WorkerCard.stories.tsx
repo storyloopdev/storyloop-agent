@@ -68,7 +68,7 @@ function WorkerCardMock({
 }
 
 const meta = {
-  title: 'Agents/WorkerCard',
+  title: 'Settings/Agents/WorkerCard',
   component: WorkerCardMock,
   parameters: {
     layout: 'padded',
