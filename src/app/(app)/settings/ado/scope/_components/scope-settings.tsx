@@ -5,7 +5,7 @@ import { useAction } from 'next-safe-action/hooks'
 import type { ScopeRule } from '@shared/scope-config'
 import type { WorkItemTypeRule } from '@shared/work-item-type-config'
 
-import { SavingIndicator } from '@/components/saving-indicator'
+import { SavingIndicator } from '@/app/(app)/settings/_components/saving-indicator'
 import { ScopeConfig } from '@/app/(app)/settings/_components/scope-config'
 import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
 import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'

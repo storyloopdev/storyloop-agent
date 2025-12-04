@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { RetryableError } from '@/components/retryable-error'
+import { RetryableError } from '@/app/(app)/settings/_components/retryable-error'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Feedback/RetryableError',
+  title: 'Settings/RetryableError',
   component: RetryableError,
   parameters: {
     layout: 'padded',

@@ -7,7 +7,7 @@ import type { MetadataFieldConfig } from '@shared/metadata-fields'
 
 import { MetadataFieldsConfig } from '@/components/metadata-fields-config'
 import { ReviewFieldsConfig } from '@/app/(app)/settings/_components/review-fields-config'
-import { SavingIndicator } from '@/components/saving-indicator'
+import { SavingIndicator } from '@/app/(app)/settings/_components/saving-indicator'
 import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
 import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import { MAX_REVIEW_FIELDS } from '@shared/review-fields'

@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { SavingIndicator } from '@/components/saving-indicator'
+import { SavingIndicator } from '@/app/(app)/settings/_components/saving-indicator'
 import { Card, CardContent } from '@/components/card'
 import { Heading } from '@/components/typography/heading'
 
 const meta = {
-  title: 'Components/Feedback/SavingIndicator',
+  title: 'Settings/SavingIndicator',
   component: SavingIndicator,
   parameters: {
     layout: 'centered',
