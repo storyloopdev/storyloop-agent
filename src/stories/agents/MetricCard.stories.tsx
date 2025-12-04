@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { MetricCard } from '@/components/metric-card'
+import { MetricCard } from '@/app/(app)/settings/agents/_components/metric-card'
 
 const meta = {
-  title: 'Components/Data Display/MetricCard',
+  title: 'Settings/Agents/MetricCard',
   component: MetricCard,
   parameters: {
     layout: 'padded',

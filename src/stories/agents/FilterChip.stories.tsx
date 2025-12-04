@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
-import { FilterChip, FilterChipGroup } from '@/components/filter-chip'
+import { FilterChip, FilterChipGroup } from '@/app/(app)/settings/agents/_components/filter-chip'
 import { Stack, Inline } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Data Display/FilterChip',
+  title: 'Settings/Agents/FilterChip',
   component: FilterChip,
   parameters: {
     layout: 'centered',

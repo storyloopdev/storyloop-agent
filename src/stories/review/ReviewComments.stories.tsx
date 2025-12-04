@@ -8,7 +8,7 @@ import { Stack } from '@/components/layout'
 // ============================================================================
 
 const meta = {
-  title: 'Components/ReviewComments/CommentItem',
+  title: 'Review/Comments',
   component: CommentItem,
   parameters: {
     layout: 'padded',

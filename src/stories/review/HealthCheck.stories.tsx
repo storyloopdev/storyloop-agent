@@ -251,7 +251,7 @@ function HealthCheckDisplay({
 }
 
 const meta = {
-  title: 'Components/HealthCheck',
+  title: 'Review/HealthCheck',
   component: HealthCheckDisplay,
   parameters: {
     layout: 'centered',

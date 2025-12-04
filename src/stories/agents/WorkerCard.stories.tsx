@@ -15,7 +15,7 @@ interface WorkerCardProps {
 
 // Import Switch component for the mock
 import { Switch } from '@/components/switch'
-import { WorkerTypeBadge } from '@/components/worker-type-badge'
+import { WorkerTypeBadge } from '@/app/(app)/settings/agents/_components/worker-type-badge'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@shared/utils'
 
@@ -68,7 +68,7 @@ function WorkerCardMock({
 }
 
 const meta = {
-  title: 'Components/WorkerCard',
+  title: 'Agents/WorkerCard',
   component: WorkerCardMock,
   parameters: {
     layout: 'padded',

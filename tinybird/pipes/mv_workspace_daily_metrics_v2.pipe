@@ -1,6 +1,6 @@
 DESCRIPTION >
     Materialized view that pre-aggregates daily metrics per workspace.
-    Updates automatically as new vote events are ingested.
+    Updates automatically as new vote events are ingested. (v2 pointing to corrected schema)
 
 NODE aggregate
 SQL >

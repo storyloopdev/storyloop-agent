@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { ApiKeyGenerator } from '@/components/api-key-generator'
+import { ApiKeyGenerator } from '@/app/(app)/settings/agents/_components/api-key-generator'
 
 const meta = {
-  title: 'Components/ApiKeyGenerator',
+  title: 'Agents/ApiKeyGenerator',
   component: ApiKeyGenerator,
   parameters: {
     layout: 'padded',

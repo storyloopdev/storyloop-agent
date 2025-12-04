@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { CodeBlock } from '@/components/code-block'
+import { CodeBlock } from '@/app/(app)/settings/agents/_components/code-block'
 import { Stack } from '@/components/layout'
 
 const meta = {
-  title: 'Components/Data Display/CodeBlock',
+  title: 'Settings/Agents/CodeBlock',
   component: CodeBlock,
   parameters: {
     layout: 'centered',
