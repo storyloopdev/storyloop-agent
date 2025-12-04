@@ -82,9 +82,14 @@ export const registerAgentAction = adminAction
  */
 export const toggleAgentAction = adminAction
   .schema(ToggleAgentSchema)
-  .action(async ({ parsedInput: data }) => {
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     await agentManagementService.setAgentEnabled(
-      data.workspaceId,
+      ctx.workspaceId,
       data.enabled
     )
 
@@ -102,8 +107,13 @@ export const toggleAgentAction = adminAction
 export const triggerTaskAction = adminAction
   .schema(TriggerTaskSchema)
   .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     const taskId = await agentManagementService.triggerManualTask(
-      data.workspaceId,
+      ctx.workspaceId,
       data.taskType,
       ctx.userId
     )
@@ -121,9 +131,14 @@ export const triggerTaskAction = adminAction
  */
 export const retryFailedTasksAction = adminAction
   .schema(RetryFailedTasksSchema)
-  .action(async ({ parsedInput: data }) => {
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     const count = await agentManagementService.retryFailedTasksForType(
-      data.workspaceId,
+      ctx.workspaceId,
       data.taskType
     )
 
@@ -141,8 +156,13 @@ export const retryFailedTasksAction = adminAction
 export const updateAgentConfigAction = adminAction
   .schema(UpdateConfigSchema)
   .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     await agentManagementService.updateAgentConfiguration(
-      data.workspaceId,
+      ctx.workspaceId,
       ctx.userId,
       {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -168,6 +188,11 @@ export const updateAgentConfigAction = adminAction
 export const updateWorkerStateAction = adminAction
   .schema(UpdateWorkerStateSchema)
   .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     // Start with the current list of enabled workers
     let enabledWorkers = [...data.currentEnabledWorkers]
 
@@ -183,7 +208,7 @@ export const updateWorkerStateAction = adminAction
 
     // Update configuration with the new list
     await agentManagementService.updateAgentConfiguration(
-      data.workspaceId,
+      ctx.workspaceId,
       ctx.userId,
       {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -216,8 +241,13 @@ const DEFAULT_WORKER_SETTINGS: WorkerSettings = {
 export const updateWorkerSettingsAction = adminAction
   .schema(UpdateWorkerSettingsSchema)
   .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     // Get current config to retrieve existing worker_settings
-    const config = await getAgentConfig(data.workspaceId)
+    const config = await getAgentConfig(ctx.workspaceId)
     const currentSettings = config?.worker_settings || DEFAULT_WORKER_SETTINGS
 
     // Merge the new settings for the specific worker
@@ -230,7 +260,7 @@ export const updateWorkerSettingsAction = adminAction
     }
 
     // Update the worker settings in the database
-    await updateWorkerSettings(data.workspaceId, updatedSettings, ctx.userId)
+    await updateWorkerSettings(ctx.workspaceId, updatedSettings, ctx.userId)
 
     revalidatePath('/settings/agents')
 

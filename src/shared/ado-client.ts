@@ -106,6 +106,34 @@ export interface FetchWorkItemsOptions {
 }
 
 /**
+ * Validates WIQL string values to prevent injection
+ * WIQL doesn't support parameterized queries, so we must whitelist allowed characters
+ *
+ * @param value - The value to validate
+ * @param fieldName - The field name for error messages
+ * @param maxLength - Maximum allowed length
+ * @throws Error if validation fails
+ */
+function validateWiqlValue(value: string, fieldName: string, maxLength: number = 500): void {
+  if (!value || value.trim().length === 0) {
+    throw new Error(`${fieldName} cannot be empty`)
+  }
+
+  if (value.length > maxLength) {
+    throw new Error(`${fieldName} exceeds maximum length of ${maxLength}`)
+  }
+
+  // Allow: alphanumeric, spaces, backslashes, hyphens, underscores, periods, forward slashes
+  // These are safe characters for ADO area paths, project names, and work item types
+  const safePattern = /^[\w\s\\/.-]+$/
+  if (!safePattern.test(value)) {
+    throw new Error(
+      `${fieldName} contains invalid characters. Only alphanumeric, spaces, and /-_.\\  are allowed`
+    )
+  }
+}
+
+/**
  * Builds the WIQL work item type clause for filtering by type
  * Defaults to 'User Story' for backwards compatibility
  */
@@ -117,12 +145,14 @@ function buildWorkItemTypeClause(workItemTypeRules?: WorkItemTypeRule[]): string
 
   // Single type - use simple equals
   if (workItemTypeRules.length === 1) {
+    validateWiqlValue(workItemTypeRules[0].name, 'Work item type', 100)
     const escapedName = workItemTypeRules[0].name.replace(/'/g, "''")
     return `[System.WorkItemType] = '${escapedName}'`
   }
 
   // Multiple types - use IN clause
   const escapedNames = workItemTypeRules.map((rule) => {
+    validateWiqlValue(rule.name, 'Work item type', 100)
     const escapedName = rule.name.replace(/'/g, "''")
     return `'${escapedName}'`
   })
@@ -140,6 +170,8 @@ function buildScopeClause(scopeRules?: ScopeRule[]): string {
   }
 
   const conditions = scopeRules.map((rule) => {
+    // Validate path to prevent injection
+    validateWiqlValue(rule.path, 'Area path', 500)
     // Escape single quotes in path
     const escapedPath = rule.path.replace(/'/g, "''")
     if (rule.operator === 'EQUALS') {
@@ -174,11 +206,17 @@ export async function fetchWorkItemsFromADO(
   const fieldsToFetch = buildFieldList(reviewFields ?? [])
 
   try {
+    // Validate project name to prevent injection
+    validateWiqlValue(project, 'Project name', 200)
+
     // Step 1: Query for work items (using WIQL - Work Item Query Language)
     // Filter by configured work item types (defaults to User Story)
     // If scope rules are provided, filter by area path(s) with appropriate operator
     const workItemTypeClause = buildWorkItemTypeClause(workItemTypeRules)
     const scopeClause = buildScopeClause(scopeRules)
+
+    // Escape single quotes in project name
+    const escapedProject = project.replace(/'/g, "''")
 
     const queryResponse = await fetch(
       `https://dev.azure.com/${organization}/${project}/_apis/wit/wiql?api-version=7.1`,
@@ -194,7 +232,7 @@ export async function fetchWorkItemsFromADO(
           query: `
             SELECT [System.Id]
             FROM WorkItems
-            WHERE [System.TeamProject] = '${project}'
+            WHERE [System.TeamProject] = '${escapedProject}'
               AND ${workItemTypeClause}
               AND [System.State] NOT IN ('New', 'Closed', 'Removed')
               ${scopeClause}
@@ -317,6 +355,13 @@ const turndownService = new TurndownService({
   headingStyle: 'atx',
   codeBlockStyle: 'fenced',
   bulletListMarker: '-',
+})
+
+// Remove style and script tags completely (don't convert to text)
+// Confluence and other tools embed CSS in <style> tags within HTML content
+turndownService.addRule('removeStyleAndScript', {
+  filter: ['style', 'script'],
+  replacement: () => '',
 })
 
 function htmlToMarkdown(html: string): string {

@@ -6,12 +6,10 @@ import { cn } from '@shared/utils'
 import { toast as sonnerToast } from 'sonner'
 
 export type NotificationType = 'error' | 'success' | 'warning' | 'info'
-export type NotificationMode = 'inline' | 'toast'
 
 interface NotificationProps {
   type: NotificationType
   message: string
-  mode?: NotificationMode
   id?: string
   className?: string
 }
@@ -72,45 +70,28 @@ const notificationConfig: Record<
 }
 
 /**
- * Unified notification component supporting both inline and toast modes
- * 
+ * Inline notification component for persistent feedback (form errors, warnings, info).
+ * For toast notifications (action feedback), use the `notify` helper functions instead.
+ *
  * @example
  * // Inline notification (for form errors, persistent feedback)
- * <Notification type="error" message="Email is required" mode="inline" />
- * 
+ * <Notification type="error" message="Email is required" />
+ *
  * @example
- * // Toast notification (for action feedback)
- * <Notification type="success" message="Invitation sent" mode="toast" />
+ * // For toast notifications, use imperative calls:
+ * import { notify } from '@/components/notification'
+ * notify.success('Invitation sent')
  */
 export function Notification({
   type,
   message,
-  mode = 'inline',
   id,
   className,
 }: NotificationProps) {
   const config = notificationConfig[type]
   const Icon = config.icon
 
-  // Toast mode: use sonner toast
-  if (mode === 'toast') {
-    switch (config.toastVariant) {
-      case 'error':
-        sonnerToast.error(message)
-        return null
-      case 'success':
-        sonnerToast.success(message)
-        return null
-      case 'warning':
-        sonnerToast.warning(message)
-        return null
-      case 'info':
-        sonnerToast.info(message)
-        return null
-    }
-  }
-
-  // Inline mode: render as muted notification box
+  // Render as inline notification box
   return (
     <div
       id={id}
@@ -135,36 +116,36 @@ export function Notification({
 }
 
 /**
- * Convenience functions for common notification patterns
- * These are helper functions that trigger notifications directly
- * For toast mode: triggers toast immediately
- * For inline mode: returns null (caller should use <Notification /> component directly)
+ * Imperative helper functions for toast notifications.
+ * Call these from useEffect hooks or event handlers.
+ *
+ * @example
+ * import { notify } from '@/components/notification'
+ *
+ * // In event handler
+ * const handleSubmit = () => {
+ *   notify.success('Changes saved')
+ * }
+ *
+ * // In useEffect
+ * useEffect(() => {
+ *   if (state.success) {
+ *     notify.success('Invitation sent')
+ *   }
+ * }, [state.success])
  */
 export const notify = {
-  error: (message: string, mode: NotificationMode = 'toast') => {
-    if (mode === 'toast') {
-      sonnerToast.error(message)
-    }
-    // For inline mode, caller should use <Notification type="error" message={message} mode="inline" />
-    return null
+  error: (message: string) => {
+    sonnerToast.error(message)
   },
-  success: (message: string, mode: NotificationMode = 'toast') => {
-    if (mode === 'toast') {
-      sonnerToast.success(message)
-    }
-    return null
+  success: (message: string) => {
+    sonnerToast.success(message)
   },
-  warning: (message: string, mode: NotificationMode = 'toast') => {
-    if (mode === 'toast') {
-      sonnerToast.warning(message)
-    }
-    return null
+  warning: (message: string) => {
+    sonnerToast.warning(message)
   },
-  info: (message: string, mode: NotificationMode = 'toast') => {
-    if (mode === 'toast') {
-      sonnerToast.info(message)
-    }
-    return null
+  info: (message: string) => {
+    sonnerToast.info(message)
   },
 }
 

@@ -33,10 +33,11 @@ export function CreateWorkspaceDialog({
   const router = useRouter()
 
   const { execute, status, result } = useAction(createWorkspaceAction, {
-    onSuccess: () => {
+    onSuccess: (data) => {
       setName('')
       onOpenChange(false)
-      onCreateWorkspace(name.trim())
+      // Use the workspace name from the server response to avoid stale closure
+      onCreateWorkspace(data.name)
       router.refresh()
     },
   })
@@ -44,15 +45,17 @@ export function CreateWorkspaceDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!name.trim()) {
+    const trimmedName = name.trim()
+
+    if (!trimmedName) {
       return
     }
 
-    if (name.length < 2) {
+    if (trimmedName.length < 2) {
       return
     }
 
-    execute({ name: name.trim() })
+    execute({ name: trimmedName })
   }
   
   const isPending = status === 'executing'

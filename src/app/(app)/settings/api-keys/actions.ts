@@ -31,9 +31,14 @@ const KeyActionSchema = z.object({
 export const createApiKeyAction = adminAction
   .schema(CreateApiKeySchema)
   .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
     const result = await registerAgent(
       {
-        workspace_id: data.workspaceId,
+        workspace_id: ctx.workspaceId,
         name: data.name,
         expires_in_days: data.expiresInDays,
       },
@@ -55,8 +60,13 @@ export const createApiKeyAction = adminAction
  */
 export const disableApiKeyAction = adminAction
   .schema(KeyActionSchema)
-  .action(async ({ parsedInput: data }) => {
-    await disableAgentKey(data.agentId, data.workspaceId)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
+    await disableAgentKey(data.agentId, ctx.workspaceId)
 
     revalidatePath('/settings/api-keys')
     revalidatePath('/settings/agents')
@@ -67,8 +77,13 @@ export const disableApiKeyAction = adminAction
  */
 export const enableApiKeyAction = adminAction
   .schema(KeyActionSchema)
-  .action(async ({ parsedInput: data }) => {
-    await enableAgentKey(data.agentId, data.workspaceId)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
+    await enableAgentKey(data.agentId, ctx.workspaceId)
 
     revalidatePath('/settings/api-keys')
     revalidatePath('/settings/agents')
@@ -80,7 +95,12 @@ export const enableApiKeyAction = adminAction
 export const revokeApiKeyAction = adminAction
   .schema(KeyActionSchema)
   .action(async ({ parsedInput: data, ctx }) => {
-    await revokeAgentKey(data.agentId, data.workspaceId, ctx.userId)
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
+    await revokeAgentKey(data.agentId, ctx.workspaceId, ctx.userId)
 
     revalidatePath('/settings/api-keys')
     revalidatePath('/settings/agents')
@@ -91,7 +111,12 @@ export const revokeApiKeyAction = adminAction
  */
 export const listApiKeysAction = adminAction
   .schema(z.object({ workspaceId: z.string() }))
-  .action(async ({ parsedInput: data }) => {
-    const keys = await getAgentKeys(data.workspaceId)
+  .action(async ({ parsedInput: data, ctx }) => {
+    // Security: Validate workspace matches authenticated context
+    if (data.workspaceId !== ctx.workspaceId) {
+      throw new Error('Workspace mismatch')
+    }
+
+    const keys = await getAgentKeys(ctx.workspaceId)
     return { keys }
   })

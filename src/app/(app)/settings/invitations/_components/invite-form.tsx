@@ -11,8 +11,8 @@
 
 import { useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { SettingsCard } from '@/components/settings-card'
-import { SettingsRow } from '@/components/settings-row'
+import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
+import { SettingsRow } from '@/app/(app)/settings/_components/settings-row'
 import { Button } from '@/components/button'
 import { Input } from '@/components/input'
 import {
@@ -67,11 +67,11 @@ export function InviteForm() {
 
       // Show appropriate notification
       if (state.emailSent) {
-        notify.success(`Invitation sent to ${state.invitation.email}`, 'toast')
+        notify.success(`Invitation sent to ${state.invitation.email}`)
       } else if (state.emailError) {
-        notify.warning('Invitation created but email failed to send. Copy the link below to share manually.', 'toast')
+        notify.warning('Invitation created but email failed to send. Copy the link below to share manually.')
       } else {
-        notify.success(`Invitation created. Copy the link below to share with ${state.invitation.email}.`, 'toast')
+        notify.success(`Invitation created. Copy the link below to share with ${state.invitation.email}.`)
       }
 
       // Refresh to update the pending invitations list
@@ -82,9 +82,9 @@ export function InviteForm() {
   const handleCopyLink = async (token: string) => {
     const success = await copyInvitationLink(token)
     if (success) {
-      notify.success('Invitation link copied to clipboard', 'toast')
+      notify.success('Invitation link copied to clipboard')
     } else {
-      notify.error('Failed to copy link. Please try again.', 'toast')
+      notify.error('Failed to copy link. Please try again.')
     }
   }
 
@@ -135,7 +135,6 @@ export function InviteForm() {
             <Notification
               type="error"
               message={state.message}
-              mode="inline"
               id="form-error"
             />
           </SettingsRow>
