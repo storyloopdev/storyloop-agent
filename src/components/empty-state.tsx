@@ -117,20 +117,20 @@ export function ChartEmptyState({
 }: ChartEmptyStateProps) {
   return (
     <div
-      className="flex flex-col items-center justify-center text-center gap-2"
+      className="flex flex-col items-center justify-center text-center gap-2.5"
       style={{ height }}
     >
-      <div className="rounded-full bg-muted/50 p-2.5">
+      <div className="rounded-full bg-zinc-200 p-3">
         {React.isValidElement(icon)
           ? React.cloneElement(icon, {
-              className: cn('h-4 w-4 text-muted-foreground', (icon.props as { className?: string }).className)
+              className: cn('h-5 w-5 text-zinc-600', (icon.props as { className?: string }).className)
             } as React.HTMLAttributes<HTMLElement>)
           : icon}
       </div>
       <div>
-        <p className="text-sm font-medium text-muted-foreground">{title}</p>
+        <p className="text-sm font-semibold text-zinc-700">{title}</p>
         {description && (
-          <p className="text-xs text-muted-foreground/70 mt-0.5 max-w-[200px]">
+          <p className="text-xs text-zinc-500 mt-1 max-w-[220px]">
             {description}
           </p>
         )}
