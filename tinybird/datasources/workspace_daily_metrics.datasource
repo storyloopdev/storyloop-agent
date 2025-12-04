@@ -1,6 +1,6 @@
 DESCRIPTION >
     Pre-aggregated daily metrics per workspace. Materialized view target
-    for efficient historical queries. (v2 with corrected AggregateFunction schema)
+    for efficient historical queries.
 
 SCHEMA >
     `date` Date,

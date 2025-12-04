@@ -1,11 +1,11 @@
 {
     "host": "https://api.eu-west-1.aws.tinybird.co",
-    "id": "2a4cff2a-e9e0-44be-9c70-5e213f5309f3",
+    "id": "81e3f297-50a4-4d0d-a171-f2628ec5b514",
     "name": "storyloop",
     "scope": "user",
-    "token": "p.eyJ1IjogIjJhNGNmZjJhLWU5ZTAtNDRiZS05YzcwLTVlMjEzZjUzMDlmMyIsICJpZCI6ICI5YTZlYzk2NC01Mzk5LTQ4MzktODgxNy00NTE5ZDdhZThmMjEiLCAiaG9zdCI6ICJhd3MtZXUtd2VzdC0xIn0.x4wiKQP3BV0R-WCCcFxWTJdJcYB9R0UB7bP-n7pwK58",
+    "token": "p.eyJ1IjogIjgxZTNmMjk3LTUwYTQtNGQwZC1hMTcxLWYyNjI4ZWM1YjUxNCIsICJpZCI6ICJiMDI3YzY2My0wMWQ1LTQyZDgtYWI3Yy03NzA3ZmIxODc0YzYiLCAiaG9zdCI6ICJhd3MtZXUtd2VzdC0xIn0.pX3Ny1v3SDoapv1aL4ehqw5gojSXZl9m0lf23i5CkO8",
     "tokens": {
-        "https://api.eu-west-1.aws.tinybird.co": "p.eyJ1IjogIjJhNGNmZjJhLWU5ZTAtNDRiZS05YzcwLTVlMjEzZjUzMDlmMyIsICJpZCI6ICI5YTZlYzk2NC01Mzk5LTQ4MzktODgxNy00NTE5ZDdhZThmMjEiLCAiaG9zdCI6ICJhd3MtZXUtd2VzdC0xIn0.x4wiKQP3BV0R-WCCcFxWTJdJcYB9R0UB7bP-n7pwK58"
+        "https://api.eu-west-1.aws.tinybird.co": "p.eyJ1IjogIjgxZTNmMjk3LTUwYTQtNGQwZC1hMTcxLWYyNjI4ZWM1YjUxNCIsICJpZCI6ICJiMDI3YzY2My0wMWQ1LTQyZDgtYWI3Yy03NzA3ZmIxODc0YzYiLCAiaG9zdCI6ICJhd3MtZXUtd2VzdC0xIn0.pX3Ny1v3SDoapv1aL4ehqw5gojSXZl9m0lf23i5CkO8"
     },
     "user_email": "ryan.watson@outlook.com",
     "user_id": "862ec0dd-7894-4c38-b923-c7aa62d3d971",

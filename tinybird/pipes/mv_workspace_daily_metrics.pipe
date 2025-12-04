@@ -1,6 +1,6 @@
 DESCRIPTION >
     Materialized view that pre-aggregates daily metrics per workspace.
-    Updates automatically as new vote events are ingested. (v2 pointing to corrected schema)
+    Updates automatically as new vote events are ingested.
 
 NODE aggregate
 SQL >
@@ -16,4 +16,4 @@ SQL >
     GROUP BY date, workspace_id, field_type
 
 TYPE materialized
-DATASOURCE workspace_daily_metrics_v2
+DATASOURCE workspace_daily_metrics
