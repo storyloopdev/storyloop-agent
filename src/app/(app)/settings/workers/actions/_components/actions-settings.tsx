@@ -7,6 +7,7 @@
  * to trigger worker tasks.
  */
 
+import { useState } from 'react'
 import { useAction } from 'next-safe-action/hooks'
 import { Button } from '@/components/button'
 import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
@@ -21,48 +22,54 @@ interface ActionsSettingsProps {
 }
 
 export function ActionsSettings({ workspaceId }: ActionsSettingsProps) {
-  const { execute, status } = useAction(triggerTaskAction, {
+  const [executingTask, setExecutingTask] = useState<AgentTaskType | null>(null)
+
+  const { execute } = useAction(triggerTaskAction, {
     onSuccess: ({ input }) => {
       const worker = SCHEDULED_WORKERS.find(w => w.type === input.taskType)
       toast.success(`${worker?.name ?? 'Task'} enqueued`)
+      setExecutingTask(null)
     },
     onError: ({ error, input }) => {
       const worker = SCHEDULED_WORKERS.find(w => w.type === input.taskType)
       toast.error(`Failed to enqueue ${worker?.name ?? 'task'}: ${error.serverError ?? 'Unknown error'}`)
+      setExecutingTask(null)
     },
   })
 
-  const isExecuting = status === 'executing'
-
   const handleRunAction = (taskType: AgentTaskType) => {
+    setExecutingTask(taskType)
     execute({ workspaceId, taskType })
   }
 
   return (
     <SettingsCard>
-      {SCHEDULED_WORKERS.map((worker) => (
-        <SettingsRow
-          key={worker.type}
-          label={worker.name}
-          description={worker.description}
-        >
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleRunAction(worker.type)}
-            disabled={isExecuting}
+      {SCHEDULED_WORKERS.map((worker) => {
+        const isExecuting = executingTask === worker.type
+        return (
+          <SettingsRow
+            key={worker.type}
+            label={worker.name}
+            description={worker.description}
           >
-            {isExecuting ? (
-              <>
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                Enqueueing...
-              </>
-            ) : (
-              'Enqueue'
-            )}
-          </Button>
-        </SettingsRow>
-      ))}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleRunAction(worker.type)}
+              disabled={executingTask !== null}
+            >
+              {isExecuting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Enqueueing...
+                </>
+              ) : (
+                'Enqueue'
+              )}
+            </Button>
+          </SettingsRow>
+        )
+      })}
     </SettingsCard>
   )
 }
