@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Input } from '@/components/input'
 import { Button } from '@/components/button'
-import { FilterChip, FilterChipGroup } from '@/components/filter-chip'
+import { FilterChip, FilterChipGroup } from '../../_components/filter-chip'
 import { SegmentedControl } from '@/components/segmented-control'
 import { Search, RefreshCw } from 'lucide-react'
 import { formatLogTimestamp, formatFullDate } from '@/lib/utils/date-formatting'

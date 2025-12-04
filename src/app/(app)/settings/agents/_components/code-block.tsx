@@ -7,7 +7,7 @@ import { CheckCircle, Copy, Terminal } from 'lucide-react'
 
 import { cn } from '@shared/utils'
 import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants'
-import { Button } from './button'
+import { Button } from '@/components/button'
 
 const codeBlockVariants = cva('rounded-lg overflow-hidden', {
   variants: {

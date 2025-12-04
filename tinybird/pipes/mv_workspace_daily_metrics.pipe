@@ -16,4 +16,4 @@ SQL >
     GROUP BY date, workspace_id, field_type
 
 TYPE materialized
-DATASOURCE workspace_daily_metrics
+DATASOURCE workspace_daily_metrics_v2

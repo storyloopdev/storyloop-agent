@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { WorkerCard } from '../../components/worker-card'
+import { WorkerCard } from '../../_components/worker-card'
 import { updateWorkerSettingsAction } from '../../actions'
 import { ALL_WORKERS, type WorkerSettings, type AgentTaskType } from '@/lib/db/types/agent.types'
 

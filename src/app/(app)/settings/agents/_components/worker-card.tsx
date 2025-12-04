@@ -2,8 +2,8 @@
 
 import { useTransition } from 'react'
 import { Switch } from '@/components/switch'
-import { SettingRow } from '@/components/setting-row'
-import { WorkerTypeBadge } from '@/components/worker-type-badge'
+import { SettingRow } from './setting-row'
+import { WorkerTypeBadge } from './worker-type-badge'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@shared/utils'
 import { SegmentedControl } from '@/components/segmented-control'

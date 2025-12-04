@@ -8,9 +8,9 @@ import {
   CollapsibleTrigger,
 } from '@/components/collapsible'
 import { ChevronDown, ChevronUp, Download } from 'lucide-react'
-import { CodeBlock } from '@/components/code-block'
+import { CodeBlock } from './_components/code-block'
 import { InfoBox } from '@/components/info-box'
-import { ApiKeyGenerator } from '@/components/api-key-generator'
+import { ApiKeyGenerator } from './_components/api-key-generator'
 import { SettingsCard } from '@/app/(app)/settings/_components/settings-card'
 
 interface SetupFlowProps {
