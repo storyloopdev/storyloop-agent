@@ -8,7 +8,7 @@ import {
   FAQSection,
   CTASection,
   MarketingFooter,
-} from '@/components/marketing'
+} from './_components'
 
 export default function LandingPage() {
   return (
