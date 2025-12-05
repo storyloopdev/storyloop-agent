@@ -1,9 +1,8 @@
 import { requireAuth } from '@/lib/auth/guards'
 import { getCurrentWorkspaceId } from '@/lib/workspace/context'
 import { getTopQualityPatterns } from '@/lib/db/queries/analytics'
-import { Stack, Inline } from '@/components/layout'
+import { Stack } from '@/components/layout'
 import { Heading, Text } from '@/components/typography'
-import { AnalyzeButton } from './_components/analyze-button'
 import { PatternList } from './_components/pattern-list'
 
 export const metadata = {
@@ -28,13 +27,10 @@ export default async function InsightsPage() {
 
   return (
     <Stack gap={6} maxWidth="large">
-      {/* Header with inline analyze button */}
+      {/* Header */}
       <Stack gap={1}>
-        <Inline justify="between" align="center">
-          <Heading level="page">Quality Insights</Heading>
-          <AnalyzeButton workspaceId={workspaceId} />
-        </Inline>
-        <Text variant="muted">Patterns detected from rejected work items</Text>
+        <Heading level="page">Insights</Heading>
+        <Text variant="muted">Quality patterns detected from review activity</Text>
       </Stack>
 
       {/* Pattern list */}

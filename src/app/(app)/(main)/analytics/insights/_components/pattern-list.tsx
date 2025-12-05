@@ -1,7 +1,6 @@
 import { Lightbulb } from 'lucide-react'
 import { Stack } from '@/components/layout'
-import { Text } from '@/components/typography'
-import { InfoBox } from '@/components/info-box'
+import { EmptyState } from '@/components/empty-state'
 import { QualityPatternCard } from './quality-pattern-card'
 import type { QualityPattern } from '@/lib/db/queries/analytics'
 
@@ -18,14 +17,11 @@ interface PatternListProps {
 export function PatternList({ patterns }: PatternListProps) {
   if (patterns.length === 0) {
     return (
-      <InfoBox
-        variant="muted"
-        icon={Lightbulb}
-        title="No patterns detected"
-      >
-        Run an analysis to identify quality issues in your work items.
-        Patterns are detected from items that were rejected during review.
-      </InfoBox>
+      <EmptyState
+        icon={<Lightbulb />}
+        title="No patterns detected yet"
+        description="Quality patterns are detected automatically when work items are reviewed. As your team reviews more items, patterns will appear here."
+      />
     )
   }
 

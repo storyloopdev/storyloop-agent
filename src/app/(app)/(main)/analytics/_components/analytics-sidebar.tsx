@@ -64,21 +64,21 @@ const NAV_ITEM_COLORS = {
 const navItems: NavItem[] = [
   {
     href: '/analytics',
-    label: 'Workspace Overview',
+    label: 'Workspace',
     icon: BarChart3,
     shortcut: '1',
     colorScheme: 'workspace',
   },
   {
     href: '/analytics/me',
-    label: 'Personal Stats',
+    label: 'Personal',
     icon: User,
     shortcut: '2',
     colorScheme: 'personal',
   },
   {
     href: '/analytics/insights',
-    label: 'AI Insights',
+    label: 'Insights',
     icon: Lightbulb,
     shortcut: '3',
     colorScheme: 'insights',
