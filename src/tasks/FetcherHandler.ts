@@ -3,6 +3,7 @@ import type { AgentTask } from '../api/BackendApiClient'
 import { logger } from '../utils/logger'
 import { http } from '../utils/fetch-helper'
 import { createAuthenticatedClient } from '../utils/authenticated-http'
+import { validateAdoConfig } from '../../../src/shared/validations/config'
 
 interface AdoWorkItem {
   id: number
@@ -34,16 +35,7 @@ export class FetcherHandler implements TaskHandler {
     logger.info('Starting ADO sync', { taskId: task.id, maxItems })
 
     const adoConfig = this.getAdoConfig(context)
-    if (!adoConfig.organization || !adoConfig.project || !adoConfig.patToken) {
-      throw new Error('ADO configuration is incomplete. Set ADO_ORGANIZATION, ADO_PROJECT, and ADO_PAT_TOKEN')
-    }
-
-    // Type assertion after validation
-    const validatedConfig = adoConfig as {
-      organization: string
-      project: string
-      patToken: string
-    }
+    const validatedConfig = validateAdoConfig(adoConfig)
 
     try {
       // 1. Fetch work items from ADO (with limit)

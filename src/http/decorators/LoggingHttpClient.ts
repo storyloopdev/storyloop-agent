@@ -1,6 +1,6 @@
 import type { HttpClient } from '../types'
 import { logger } from '../../utils/logger'
-import { getErrorMessage, getErrorStatus } from '../../utils/HttpError'
+import { getErrorMessage, getErrorStatus } from '../../../../src/shared/errors/http'
 
 /**
  * HTTP client decorator that adds error logging

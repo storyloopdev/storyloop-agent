@@ -4,6 +4,7 @@ import { logger } from '../utils/logger'
 import { http } from '../utils/fetch-helper'
 import { createAuthenticatedClient } from '../utils/authenticated-http'
 import { createHash } from 'crypto'
+import { validateOpenAiConfig } from '../../../src/shared/validations/config'
 
 // Suggestion rule type - pulled from server
 interface SuggestionRule {
@@ -62,17 +63,7 @@ export class SuggestionHandler implements TaskHandler {
 
     // Get Azure OpenAI configuration
     const openAiConfig = this.getOpenAiConfig(context)
-    if (!openAiConfig.endpoint || !openAiConfig.apiKey) {
-      throw new Error('Azure OpenAI configuration is incomplete. Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY')
-    }
-
-    // Type assertion after validation
-    const validatedConfig = openAiConfig as {
-      endpoint: string
-      apiKey: string
-      deployment: string
-      apiVersion: string
-    }
+    const validatedConfig = validateOpenAiConfig(openAiConfig)
 
     try {
       // 1. Fetch candidate from backend

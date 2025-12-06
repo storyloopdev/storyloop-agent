@@ -1,5 +1,5 @@
 import type { HttpClient, RetryPolicy } from '../types'
-import { getErrorStatus, getErrorMessage } from '../../utils/HttpError'
+import { getErrorStatus, getErrorMessage } from '../../../../src/shared/errors/http'
 import { logger } from '../../utils/logger'
 
 /**

@@ -1,5 +1,5 @@
 import { logger } from './logger'
-import { getErrorStatus } from './HttpError'
+import { getErrorStatus } from '../../../src/shared/errors/http'
 
 /**
  * Circuit breaker states

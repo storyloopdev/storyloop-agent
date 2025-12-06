@@ -1,164 +1,57 @@
 import type { HttpClient } from '../http/types'
 import type { ConfigVersionStore } from '../state/ConfigVersionStore'
 import { logger } from '../utils/logger'
-import { getErrorMessage, getErrorStatus, getErrorInfo } from '../utils/HttpError'
+import { getErrorInfo } from '../../../src/shared/errors/http'
 
-export interface AgentTask {
-  id: string
-  type: 'fetcher' | 'suggestion' | 'apply' | 'logger' | 'maintain'
-  payload: Record<string, any>
-  scheduled_at: string
-  priority: number
-}
+// Import from shared types (monorepo)
+// Re-export for backwards compatibility with existing agent code
+export type {
+  AgentTask,
+  AgentTaskType,
+  // Task payload types
+  FetcherTaskPayload,
+  SuggestionTaskPayload,
+  ApplyTaskPayload,
+  LoggerTaskPayload,
+  MaintainTaskPayload,
+  TaskPayloadMap,
+  TaskPayload,
+  TypedAgentTask,
+  // Version types
+  VersionInfo,
+  HealthState,
+  ServiceHealthSummary,
+  WorkspaceServiceHealth,
+  // Worker settings
+  FetcherWorkerSettings,
+  SuggestionWorkerSettings,
+  ApplyWorkerSettings,
+  LoggerWorkerSettings,
+  MaintainWorkerSettings,
+  WorkerSettings,
+  // Config types
+  AgentConfigResponse,
+  GetTasksResponse,
+  CreateTaskRequest,
+  TypedCreateTaskRequest,
+  CreateTaskResponse,
+  WorkspaceConfigResponse,
+  // Signal types
+  SignalCategory,
+  SignalEventType,
+  SignalSeverity,
+  SignalPayload,
+} from '../../../src/shared/types/agent'
 
-export interface VersionInfo {
-  recommended_version: string
-  download_url: string
-  checksum_sha256: string
-  release_notes: string | null
-  is_required: boolean
-  should_update: boolean
-}
-
-// Service health types - circuit breaker state from server
-export type HealthState = 'healthy' | 'degraded' | 'unavailable'
-
-export interface ServiceHealthSummary {
-  configured: boolean
-  state: HealthState
-  consecutiveFailures: number
-  lastFailureAt: string | null
-  lastFailureError: string | null
-  lastSuccessAt: string | null
-  circuitOpenedAt: string | null
-}
-
-export interface WorkspaceServiceHealth {
-  azure_devops: ServiceHealthSummary
-  azure_openai: ServiceHealthSummary
-}
-
-// Common fields for worker disable tracking
-interface WorkerDisableFields {
-  disabled_reason?: string
-  disabled_at?: string
-  disabled_by?: 'admin' | 'system'
-}
-
-// Worker settings types - per-worker configuration
-// schedule_interval_ms = how often the worker creates tasks
-export interface FetcherWorkerSettings extends WorkerDisableFields {
-  enabled: boolean
-  schedule_interval_ms: number  // 1h/8h/24h - how often to sync from ADO
-  max_items?: number  // Maximum items to fetch per sync (100/500/1000). Default: 500
-}
-
-export interface SuggestionWorkerSettings extends WorkerDisableFields {
-  enabled: boolean
-  active_rules?: string[]  // IDs of suggestion rules to apply
-}
-
-export interface ApplyWorkerSettings extends WorkerDisableFields {
-  enabled: boolean
-}
-
-export interface LoggerWorkerSettings extends WorkerDisableFields {
-  enabled: boolean
-  log_level: 'debug' | 'info' | 'warn' | 'error'
-  schedule_interval_ms: number  // 10s/30s/60s - how often to send logs
-}
-
-export interface MaintainWorkerSettings extends WorkerDisableFields {
-  enabled: boolean
-  retention_days: number
-  schedule_interval_ms: number  // 1h/6h/24h - how often to run cleanup
-}
-
-export interface WorkerSettings {
-  fetcher: FetcherWorkerSettings
-  suggestion: SuggestionWorkerSettings
-  apply: ApplyWorkerSettings
-  logger: LoggerWorkerSettings
-  maintain: MaintainWorkerSettings
-}
-
-export interface AgentConfigResponse {
-  heartbeat_interval_ms: number
-  task_poll_interval_ms: number  // How often to poll for tasks (5m/15m/60m)
-  max_concurrent_tasks: number
-  workers: WorkerSettings
-  limits: {
-    max_ado_syncs_per_hour: number
-    max_suggestion_requests_per_hour: number
-    max_openai_tokens_per_hour: number
-  }
-  version: string
-  version_info?: VersionInfo | null
-  service_health?: WorkspaceServiceHealth | null  // Circuit breaker state for external services
-}
-
-// Response from GET /api/agent/tasks (includes config piggyback)
-export interface GetTasksResponse {
-  tasks: AgentTask[]
-  config?: AgentConfigResponse | null  // Included when config version changes
-}
-
-// Request to create a task (used by worker schedulers)
-export interface CreateTaskRequest {
-  type: 'fetcher' | 'suggestion' | 'apply' | 'logger' | 'maintain'
-  priority?: 'low' | 'normal' | 'high'
-  payload?: Record<string, any>
-}
-
-export interface CreateTaskResponse {
-  task_id: string
-  status: 'pending' | 'already_pending'
-}
-
-export interface WorkspaceConfigResponse {
-  ado_organization: string | null
-  ado_project: string | null
-  ado_team: string | null
-  ado_pat_token: string | null
-  azure_openai_endpoint: string | null
-  azure_openai_deployment: string | null
-  azure_openai_api_key: string | null
-  azure_openai_api_version: string
-  config_status: {
-    ado_configured: boolean
-    openai_configured: boolean
-  }
-}
-
-// Signal category distinguishes operational events from application logs
-export type SignalCategory = 'event' | 'log'
-
-// Event types for operational signals (category='event')
-export type SignalEventType = 'heartbeat' | 'task_started' | 'task_completed' | 'task_failed' | 'agent_starting' | 'agent_stopping' | 'error'
-
-// Severity levels for log signals (category='log')
-export type SignalSeverity = 'debug' | 'info' | 'warn' | 'error'
-
-export interface SignalPayload {
-  // Category distinguishes events from logs
-  category: SignalCategory
-
-  // For events (category='event') - the specific event type
-  // For logs (category='log') - preserved as 'log' for backwards compatibility
-  type: SignalEventType | 'log'
-
-  // Severity level (primarily for logs, but also used for error events)
-  severity?: SignalSeverity
-
-  // Human-readable message
-  message?: string
-
-  // Structured data payload
-  payload?: Record<string, any>
-
-  // ISO timestamp (optional, server will use received_at if not provided)
-  timestamp?: string
-}
+import type {
+  AgentTask,
+  AgentConfigResponse,
+  GetTasksResponse,
+  CreateTaskRequest,
+  CreateTaskResponse,
+  WorkspaceConfigResponse,
+  SignalPayload,
+} from '../../../src/shared/types/agent'
 
 /**
  * API client for communicating with the adno backend

@@ -5,7 +5,7 @@ import { InMemoryConfigVersionStore } from '../state/ConfigVersionStore'
 import { TaskExecutor } from './TaskExecutor'
 import { VersionChecker } from '../version/VersionChecker'
 import { logger, setLogLevel, getLogLevel } from '../utils/logger'
-import { getErrorMessage } from '../utils/HttpError'
+import { getErrorMessage } from '../../../src/shared/errors/http'
 
 type WorkerType = 'fetcher' | 'suggestion' | 'apply' | 'logger' | 'maintain'
 type ServiceType = 'azure_devops' | 'azure_openai'

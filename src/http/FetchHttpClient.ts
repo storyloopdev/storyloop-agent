@@ -1,5 +1,5 @@
 import type { HttpClient } from './types'
-import { HttpError, type ProblemDetails } from '../utils/HttpError'
+import { HttpError, type ProblemDetails } from '../../../src/shared/errors/http'
 import { logger } from '../utils/logger'
 
 /**
@@ -46,7 +46,10 @@ export class FetchHttpClient implements HttpClient {
           const message = problem.detail
             ? `${problem.title}: ${problem.detail}`
             : problem.title
-          throw new HttpError(message, problem.status || response.status, problem)
+          throw new HttpError(problem.status || response.status, message, {
+            title: problem.title,
+            detail: problem.detail,
+          })
         } catch (e) {
           if (e instanceof HttpError) throw e
           // Fall through to generic handling if parsing fails
@@ -64,7 +67,7 @@ export class FetchHttpClient implements HttpClient {
         }
       }
 
-      throw new HttpError(`HTTP ${response.status}: ${errorMessage}`, response.status)
+      throw new HttpError(response.status, `HTTP ${response.status}: ${errorMessage}`)
     }
 
     return response.json() as Promise<T>
