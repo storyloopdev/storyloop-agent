@@ -1,9 +1,0 @@
-# Tinybird Environment Configuration
-# This file configures the Tinybird CLI for this project
-# See: https://www.tinybird.co/docs/forward/get-started/administration/auth
-
-# AWS EU West 1 region (compatible with Windows Schannel)
-TB_HOST=https://api.eu-west-1.aws.tinybird.co
-
-# Token is loaded from environment variable or tb auth
-# Never commit tokens to this file

@@ -1,111 +1,246 @@
-## adno
+# adno Agent
 
- adno keeps Azure DevOps backlogs naturally clear - one effortless decision at a time.
+Background processing agent for [adno](https://github.com/r-wa/adno) workspace automation.
 
-### Purpose
+## Overview
 
-Backlogs drift from clarity. Titles become shorthand, descriptions collect cruft, and acceptance criteria lose structure. adno restores alignment without adding process.
+The adno agent is a Windows service that runs in the background to process tasks for your adno workspace. It handles:
 
-The product introduces micro-validation: show a single work item field with just enough context and ask a binary question - *Is this clear?* Users tap **Yes** or **No**. "No" responses trigger silent refinement (often powered by AI) and re-presentation later. "Yes" responses reinforce what "good" looks like. The loop keeps teams in-sync while the system learns to write better support material behind the scenes.
+- **FETCHER**: Synchronizes work item metadata from Azure DevOps
+- **SUGGESTION**: Generates AI-powered improvement suggestions for unclear work items
+- **APPLY**: Evaluates voting consensus to apply approved suggestions
+- **LOGGER**: Transfers agent logs to the server for centralized viewing
+- **MAINTAIN**: Cleans up old log files based on retention policy
 
-### Stack
-
-- Next.js 16 (App Router, TypeScript, React Server Components)
-- Tailwind CSS v4 + shadcn/ui primitives
-- Supabase (PostgreSQL + Authentication)
-
-### Project Layout
-
-```
-src/
-├── app/           # Next.js App Router (routes, layouts, pages)
-├── components/    # UI components (shadcn/ui + application-specific)
-├── hooks/         # React hooks
-├── lib/           # Next.js infrastructure (actions, db, auth, workspace)
-├── shared/        # Runtime-agnostic domain logic (services, crypto, ADO)
-├── styles/        # Global styles
-└── test/          # Test utilities
-```
-
-Path aliases: `@/*` for src, `@shared/*` for runtime-agnostic code. Type-safe environment access lives in `src/shared/env.ts`.
+## Installation
 
 ### Prerequisites
 
-- Node.js 20+ and npm
-- A Supabase project (https://supabase.com)
-- Azure DevOps Personal Access Token (Work Items - Read)
-- (Optional) Azure OpenAI resource + API key if you want automated suggestion scoring
-- The following environment variables:
-  - `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
-  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Public anon key
-  - `SUPABASE_SERVICE_ROLE_KEY` - Service role key (admin access)
-  - `DATABASE_URL` - PostgreSQL connection string from Supabase
-  - `ENCRYPTION_KEY` (base64 32-byte key; generate with `openssl rand -base64 32`)
+- Windows 10/11 or Windows Server 2016+
+- Administrator privileges
+- Active adno workspace account
 
-### Getting Started
+### Quick Install (Recommended)
 
-1. **Install dependencies**
-   ```bash
-   npm install
+Download and run the installation script:
+
+```powershell
+# Download installer
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1" -OutFile "install.ps1"
+
+# Run with your API key (will prompt for admin privileges)
+.\install.ps1 -ApiKey "agnt_your-key-here"
+```
+
+**Optional parameters:**
+- `-ApiUrl` - adno server URL (required if not set in .env file)
+- `-Version` - Specific version to install (default: `latest`)
+- `-InstallDir` - Custom installation directory (default: `C:\Program Files\adno Agent`)
+
+The installer will:
+- Download the agent binary with checksum verification
+- Configure environment variables
+- Install as a Windows service with auto-restart on failure
+- Start the agent automatically
+
+### Web UI Install
+
+1. **Get your API key** from the adno web app at `/settings/agents`
+2. **Copy the installation command** provided in the UI
+3. **Paste and run** in PowerShell (will prompt for admin privileges automatically)
+
+### Manual Installation
+
+1. **Download the binary**:
+   ```powershell
+   Invoke-WebRequest -Uri "https://github.com/r-wa/adno-agent/releases/latest/download/adno-agent-windows-x64.exe" -OutFile "adno-agent.exe"
    ```
 
-2. **Create `.env.local`**
-   ```bash
-   cp .env.example .env.local
-   ```
-   Populate it with Supabase credentials, `DATABASE_URL`, and `ENCRYPTION_KEY`. (Azure DevOps values are collected during first-run registration.)
-
-3. **Run database migrations**
-   ```bash
-   npm run db:reset
-   ```
-   This resets your local database and applies all migrations. See [MIGRATIONS.md](MIGRATIONS.md) for details.
-
-4. **Launch the dev server**
-   ```bash
-   npm run dev
+2. **Verify checksum** (optional but recommended):
+   ```powershell
+   $hash = Get-FileHash -Path adno-agent.exe -Algorithm SHA256
+   $expectedHash = (Invoke-WebRequest -Uri "https://github.com/r-wa/adno-agent/releases/latest/download/adno-agent-windows-x64.exe.sha256").Content
+   if ($hash.Hash -eq $expectedHash) {
+       Write-Host "Checksum verified!" -ForegroundColor Green
+   } else {
+       Write-Host "Checksum mismatch! Do not run this binary." -ForegroundColor Red
+   }
    ```
 
-5. **Sign in with OAuth**
+3. **Configure environment variables**:
+   ```powershell
+   [Environment]::SetEnvironmentVariable('ADNO_API_KEY', 'your-api-key-here', 'Machine')
+   [Environment]::SetEnvironmentVariable('ADNO_API_URL', 'https://your-adno-instance.com', 'Machine')
+   ```
 
-   Browse to `http://localhost:3000/login` and click **Continue with GitHub** or **Continue with Microsoft**:
-   - OAuth providers handle authentication (no passwords to manage)
-   - First user is automatically assigned as OWNER of a new workspace
-   - You'll be prompted to complete your profile (name, username)
-   - After profile completion, you're redirected to `/review`
+4. **Install as Windows service**:
+   ```powershell
+   sc.exe create AdnoAgent binPath="`"$PWD\adno-agent.exe`"" DisplayName="adno Agent" start=auto
+   Start-Service AdnoAgent
+   ```
 
-6. **Configure Azure DevOps (optional)**
+## Configuration
 
-   Once signed in, navigate to `/settings/ado` to connect your Azure DevOps account:
-   - Enter your Azure DevOps organization name, project, team, and Personal Access Token (PAT)
-   - PAT is stored encrypted with AES-256-GCM
-   - Trigger manual sync to import work items
+The agent is configured via environment variables:
 
-### Manual Sync
+### Required
 
-After signing in as an admin, visit `http://localhost:3000/settings` to:
-- View sync status and Azure DevOps configuration
-- Update connection settings (Azure DevOps org, project, team, PAT)
-- Manually trigger a sync of work items from Azure DevOps
+- `ADNO_API_KEY`: Your agent API key from the adno web app
+- `ADNO_API_URL`: URL of your adno instance (e.g., `http://localhost:3000` or `https://your-adno-instance.com`)
 
-Regular users can see high-level workspace status, but only administrators can change the connection or trigger syncs.
+### Optional
 
-### Tests & linting
+- `POLL_INTERVAL_MS`: How often to check for new tasks (default: 30000 = 30 seconds)
+- `HEARTBEAT_INTERVAL_MS`: How often to send heartbeat signal (default: 60000 = 60 seconds)
+- `MAX_CONCURRENT_TASKS`: Maximum tasks to process in parallel (default: 3)
+- `LOG_LEVEL`: Logging level - `debug`, `info`, `warn`, `error` (default: `info`)
 
-- Static analysis: `npm run lint`
-- Unit tests (mocked Azure OpenAI): `npm run test`
+## Service Management
 
-### AI suggestion scoring (optional)
+### View status
+```powershell
+Get-Service -Name AdnoAgent
+```
 
-The review experience can display a Suggestion Score, rationale, and rule violations powered by Azure OpenAI. To enable it:
+### Start service
+```powershell
+Start-Service -Name AdnoAgent
+```
 
-1. Navigate to **Settings → Azure DevOps** (admin only).
-2. In the **AI Suggestions** card, toggle the feature on and provide:
-   - Azure OpenAI endpoint URL (e.g., `https://your-resource.openai.azure.com/`)
-   - Deployment name (e.g., `gpt-4o-mini` or `gpt-4o`)
-   - Azure OpenAI API key (stored encrypted at rest)
-3. Select the suggestion rules you want enforced (defaults follow INVEST, Definition of Ready, and unambiguous wording guidance).
+### Stop service
+```powershell
+Stop-Service -Name AdnoAgent
+```
 
-Once saved, every synced work item is automatically scored and cached. Reviewers can request a fresh score at any time via the **Rescore** button in the review UI. If you rotate Azure OpenAI credentials, just paste the new key and rescore as needed.
+### Restart service
+```powershell
+Restart-Service -Name AdnoAgent
+```
 
-_Tip:_ You can override the API version with `AZURE_OPENAI_API_VERSION` in your environment if you need a different preview.
+### View logs
+```powershell
+Get-EventLog -LogName Application -Source AdnoAgent -Newest 50
+```
+
+### Uninstall
+```powershell
+Stop-Service -Name AdnoAgent
+sc.exe delete AdnoAgent
+[Environment]::SetEnvironmentVariable('ADNO_API_KEY', $null, 'Machine')
+[Environment]::SetEnvironmentVariable('ADNO_API_URL', $null, 'Machine')
+```
+
+## Development
+
+### Prerequisites
+
+- Node.js 20+
+- npm or pnpm
+
+### Setup
+
+```bash
+# Install dependencies
+npm install
+
+# Run in development mode
+npm run dev
+
+# Build TypeScript
+npm run build
+
+# Run compiled version
+npm start
+
+# Type check
+npm run type-check
+```
+
+### Building Binary
+
+```bash
+# Build TypeScript first
+npm run build
+
+# Package as Windows executable
+npm run package
+
+# Output: adno-agent-windows-x64.exe
+```
+
+### Project Structure
+
+```
+adno-agent/
+├── src/
+│   ├── index.ts                 # Entry point
+│   ├── config.ts                # Configuration loader
+│   ├── api/
+│   │   └── BackendApiClient.ts  # API client for adno backend
+│   ├── runtime/
+│   │   ├── AgentRuntime.ts      # Main agent runtime
+│   │   └── TaskExecutor.ts      # Task execution engine
+│   ├── services/
+│   │   └── LogCollector.ts      # Collects logs for transfer
+│   ├── tasks/
+│   │   ├── FetcherHandler.ts    # FETCHER - Azure DevOps metadata sync
+│   │   ├── SuggestionHandler.ts # SUGGESTION - AI-powered work item improvements
+│   │   ├── ApplyHandler.ts      # APPLY - Consensus evaluation
+│   │   ├── LoggerHandler.ts     # LOGGER - Log transfer to server
+│   │   └── MaintainHandler.ts   # MAINTAIN - Log cleanup
+│   ├── utils/
+│   │   └── logger.ts            # Structured logging with Pino
+│   └── version/
+│       └── VersionChecker.ts    # Version checking
+├── logs/
+│   ├── app/                     # Application logs (Pino)
+│   └── nssm/                    # Service logs (NSSM stdout/stderr)
+├── .github/
+│   └── workflows/
+│       └── release.yml          # Automated releases
+├── package.json
+├── tsconfig.json
+└── README.md
+```
+
+## Troubleshooting
+
+### Agent won't start
+
+1. **Check service status**: `Get-Service -Name AdnoAgent`
+2. **View error logs**: `Get-EventLog -LogName Application -Source AdnoAgent -Newest 10`
+3. **Verify environment variables**:
+   ```powershell
+   [Environment]::GetEnvironmentVariable('ADNO_API_KEY', 'Machine')
+   [Environment]::GetEnvironmentVariable('ADNO_API_URL', 'Machine')
+   ```
+
+### Agent not processing tasks
+
+1. **Check dashboard**: Visit `/settings/agents` in the adno web app
+2. **Verify API key**: Ensure it hasn't been rotated
+3. **Check network**: Ensure agent can reach `ADNO_API_URL`
+4. **Restart service**: `Restart-Service -Name AdnoAgent`
+
+### High CPU/memory usage
+
+1. **Reduce concurrency**: Lower `MAX_CONCURRENT_TASKS` environment variable
+2. **Increase polling interval**: Raise `POLL_INTERVAL_MS` to reduce API calls
+3. **Check task types**: Disable unnecessary task types in the web UI
+
+## Security
+
+- **API Key**: Never commit API keys to version control. They are stored in machine-level environment variables
+- **HTTPS**: Always use HTTPS for `ADNO_API_URL` in production
+- **Permissions**: The service runs with the permissions of the installing user
+- **Updates**: Keep the agent updated to receive security patches
+
+## License
+
+MIT
+
+## Support
+
+- **Issues**: https://github.com/r-wa/adno-agent/issues
+- **Documentation**: https://github.com/r-wa/adno
+- **Main Project**: https://github.com/r-wa/adno
