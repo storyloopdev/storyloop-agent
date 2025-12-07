@@ -64,16 +64,16 @@ export class FetcherHandler implements TaskHandler {
   }
 
   /**
-   * Get ADO configuration from context
+   * Get provider configuration from context
    * Prioritizes workspace config (from backend) over agent config (from .env)
    */
   private getAdoConfig(context: TaskContext) {
     // Prefer workspace config from backend (supports admin portal changes)
     if (context.workspaceConfig) {
       return {
-        organization: context.workspaceConfig.ado_organization,
-        project: context.workspaceConfig.ado_project,
-        patToken: context.workspaceConfig.ado_pat_token,
+        organization: context.workspaceConfig.provider_organization,
+        project: context.workspaceConfig.provider_project,
+        patToken: context.workspaceConfig.provider_pat_token,
       }
     }
 
@@ -179,15 +179,15 @@ export class FetcherHandler implements TaskHandler {
    * They will be fetched on-demand by the web app
    */
   private transformWorkItems(workItems: AdoWorkItem[]): Array<{
-    ado_work_item_id: string
-    ado_changed_date: string
-    ado_created_date: string
+    source_item_id: string
+    source_updated_at: string
+    source_created_at: string
     context: Record<string, any>
   }> {
     return workItems.map(item => ({
-      ado_work_item_id: item.id.toString(),
-      ado_changed_date: item.fields['System.ChangedDate'],
-      ado_created_date: item.fields['System.CreatedDate'],
+      source_item_id: item.id.toString(),
+      source_updated_at: item.fields['System.ChangedDate'],
+      source_created_at: item.fields['System.CreatedDate'],
       context: {
         workItemType: item.fields['System.WorkItemType'],
         state: item.fields['System.State'],

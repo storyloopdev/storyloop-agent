@@ -122,13 +122,13 @@ export class BackendApiClient {
   }
 
   /**
-   * Get workspace configuration (ADO and OpenAI credentials)
+   * Get workspace configuration (provider and OpenAI credentials)
    */
   async getWorkspaceConfig(): Promise<WorkspaceConfigResponse | null> {
     try {
       const data = await this.httpClient.request<WorkspaceConfigResponse>('/api/agent/workspace-config')
       logger.info('[BackendApiClient] Fetched workspace configuration', {
-        ado_configured: data.config_status?.ado_configured,
+        provider_configured: data.config_status?.provider_configured,
         openai_configured: data.config_status?.openai_configured,
       })
       return data

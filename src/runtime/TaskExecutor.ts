@@ -54,12 +54,12 @@ export class TaskExecutor {
   }
 
   /**
-   * Set workspace configuration (ADO/OpenAI credentials)
+   * Set workspace configuration (provider/OpenAI credentials)
    */
   setWorkspaceConfig(config: WorkspaceConfigResponse): void {
     this.workspaceConfig = config
     logger.info('Workspace configuration set in TaskExecutor', {
-      ado_configured: config.config_status.ado_configured,
+      provider_configured: config.config_status.provider_configured,
       openai_configured: config.config_status.openai_configured,
     })
   }

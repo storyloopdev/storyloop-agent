@@ -208,13 +208,13 @@ export class AgentRuntime {
     this.taskExecutor.setWorkspaceConfig(config)
 
     logger.info('Workspace configuration loaded', {
-      ado_configured: config.config_status.ado_configured,
+      provider_configured: config.config_status.provider_configured,
       openai_configured: config.config_status.openai_configured,
     })
 
     // Validate required configuration
-    if (!config.config_status.ado_configured) {
-      logger.warn('Azure DevOps is not configured in workspace settings')
+    if (!config.config_status.provider_configured) {
+      logger.warn('Work item provider is not configured in workspace settings')
     }
     if (!config.config_status.openai_configured) {
       logger.warn('OpenAI is not configured in workspace settings')
