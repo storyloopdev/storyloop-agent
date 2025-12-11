@@ -1,54 +1,89 @@
 import type { TaskHandler, TaskContext } from '../runtime/TaskExecutor'
 import type { AgentTask } from '../api/BackendApiClient'
 import { logger } from '../utils/logger'
-import { http } from '../utils/fetch-helper'
 import { createAuthenticatedClient } from '../utils/authenticated-http'
-import { validateAdoConfig } from '../../../src/shared/validations/config'
-
-interface AdoWorkItem {
-  id: number
-  fields: {
-    'System.WorkItemType': string
-    'System.State': string
-    'System.AssignedTo'?: { displayName: string }
-    'System.IterationPath'?: string
-    'System.AreaPath'?: string
-    'System.ChangedDate': string
-    'System.CreatedDate': string
-    'System.Tags'?: string
-    [key: string]: any
-  }
-}
+import { createAgentProvider, getProviderConfigSummary } from '../providers'
+import type { WorkItem } from '@shared/providers/work-item-provider.interface'
 
 // Default and maximum limits for items per sync
 const DEFAULT_MAX_ITEMS = 500
 const UPSERT_BATCH_SIZE = 200  // Send candidates in batches to avoid timeout
 
+// Minimal fields - agent is a reverse proxy, only needs IDs
+const SYNC_FIELDS = [
+  'System.Id',
+  'System.CreatedDate',  // Optional metadata for audit
+]
+
 /**
- * Handler for FETCHER tasks - syncs work item metadata from Azure DevOps
- * Only fetches metadata (IDs, dates, context); content is fetched on-demand by the web app
+ * Candidate payload sent to backend for upsert
+ * Minimal data - content is fetched on-demand by web app
+ */
+interface CandidatePayload {
+  source_item_id: string
+  source_created_at: string
+  source_updated_at: string
+  context: { workItemId: string }
+}
+
+/**
+ * Handler for FETCHER tasks - syncs work item IDs from provider
+ *
+ * This handler acts as a **reverse proxy**:
+ * - Discovers work item IDs matching user's filter configuration
+ * - Sends minimal data to backend (just IDs and timestamps)
+ * - Backend creates candidate records
+ * - Web app fetches content/metadata on-demand
+ *
+ * All filtering (types, area paths, statuses) comes from user configuration.
+ * No hardcoded defaults - users must explicitly configure their rules.
  */
 export class FetcherHandler implements TaskHandler {
   async execute(task: AgentTask, context: TaskContext): Promise<Record<string, any>> {
-    // Get max_items from backend config, with fallback
-    const maxItems = context.backendConfig?.workers?.fetcher?.max_items ?? DEFAULT_MAX_ITEMS
-    logger.info('Starting ADO sync', { taskId: task.id, maxItems })
+    const workspaceConfig = context.workspaceConfig
+    if (!workspaceConfig) {
+      throw new Error('Workspace config not loaded. Cannot sync without provider configuration.')
+    }
 
-    const adoConfig = this.getAdoConfig(context)
-    const validatedConfig = validateAdoConfig(adoConfig)
+    // Log configuration summary (no secrets)
+    const configSummary = getProviderConfigSummary(workspaceConfig)
+    logger.info('Starting provider sync', {
+      taskId: task.id,
+      providerType: configSummary.type,
+      organization: configSummary.organization,
+      project: configSummary.project,
+      hasScopeRules: configSummary.hasScopeRules,
+      hasWorkItemTypeRules: configSummary.hasWorkItemTypeRules,
+      hasStatusRules: configSummary.hasStatusRules,
+    })
+
+    // User-configured fetch limit
+    const maxItems = context.backendConfig?.workers?.fetcher?.max_items ?? DEFAULT_MAX_ITEMS
+    logger.info(`Max items limit: ${maxItems}`)
 
     try {
-      // 1. Fetch work items from ADO (with limit)
-      const workItems = await this.fetchWorkItems(validatedConfig, maxItems)
-      logger.info(`Fetched ${workItems.length} work items from ADO (limit: ${maxItems})`)
+      // Create provider from workspace config (uses provider_type)
+      const provider = createAgentProvider(workspaceConfig)
 
-      // 2. Transform to candidate format
+      // Fetch work items with user-configured filters
+      // All filtering comes from workspace configuration - no hardcoded defaults
+      const workItems = await provider.fetchWorkItems({
+        limit: maxItems,
+        scopeRules: workspaceConfig.scope_rules,
+        workItemTypeRules: workspaceConfig.work_item_type_rules,
+        statusRules: workspaceConfig.status_rules,
+        fields: SYNC_FIELDS,
+      })
+
+      logger.info(`Fetched ${workItems.length} work items (max: ${maxItems})`)
+
+      // Transform to minimal payload (reverse proxy - just IDs)
       const candidates = this.transformWorkItems(workItems)
       logger.info(`Transformed ${candidates.length} candidates`)
 
-      // 3. Send to backend for persistence (in batches to avoid timeout)
+      // Backend upserts by slug - no duplicates possible
       const result = await this.sendCandidatesToBackend(context, candidates, task.payload.sync_run_id)
-      logger.info('ADO sync completed', result)
+      logger.info('Provider sync completed', result)
 
       return {
         fetched: workItems.length,
@@ -58,154 +93,39 @@ export class FetcherHandler implements TaskHandler {
         success: true,
       }
     } catch (error: any) {
-      logger.error('ADO sync failed', { error: error.message })
+      logger.error('Provider sync failed', { error: error.message })
       throw error
     }
   }
 
   /**
-   * Get provider configuration from context
-   * Prioritizes workspace config (from backend) over agent config (from .env)
+   * Transform provider work items to minimal candidate payload
+   * Only includes what's needed for upsert - content fetched on-demand
    */
-  private getAdoConfig(context: TaskContext) {
-    // Prefer workspace config from backend (supports admin portal changes)
-    if (context.workspaceConfig) {
+  private transformWorkItems(workItems: WorkItem[]): CandidatePayload[] {
+    return workItems.map(item => {
+      const createdDate = item.fields['System.CreatedDate'] as string
+      const changedDate = item.fields['System.ChangedDate'] as string
+
       return {
-        organization: context.workspaceConfig.provider_organization,
-        project: context.workspaceConfig.provider_project,
-        patToken: context.workspaceConfig.provider_pat_token,
-      }
-    }
-
-    // Fallback to agent config from .env (for backward compatibility)
-    return {
-      organization: context.config.adoOrganization,
-      project: context.config.adoProject,
-      patToken: context.config.adoPatToken,
-    }
-  }
-
-  /**
-   * Fetch work items from Azure DevOps using WIQL
-   * @param config ADO configuration
-   * @param maxItems Maximum number of items to fetch (applied after WIQL query)
-   */
-  private async fetchWorkItems(config: {
-    organization: string
-    project: string
-    patToken: string
-  }, maxItems: number): Promise<AdoWorkItem[]> {
-    const baseUrl = `https://dev.azure.com/${config.organization}/${config.project}/_apis`
-
-    // Create Basic auth header
-    const authHeader = 'Basic ' + Buffer.from(`:${config.patToken}`).toString('base64')
-
-    // Step 1: Execute WIQL query to get work item IDs
-    // For incremental sync, could add: AND [System.ChangedDate] > @lastSyncDate
-    const wiqlQuery = {
-      query: `
-        SELECT [System.Id], [System.ChangedDate]
-        FROM WorkItems
-        WHERE [System.WorkItemType] IN ('User Story', 'Task', 'Bug', 'Product Backlog Item')
-          AND [System.State] NOT IN ('Done', 'Closed', 'Removed')
-        ORDER BY [System.ChangedDate] DESC
-      `,
-    }
-
-    const wiqlResponse = await http.post<any>(
-      `${baseUrl}/wit/wiql?api-version=7.0`,
-      wiqlQuery,
-      {
-        headers: {
-          'Authorization': authHeader,
-          'Content-Type': 'application/json',
+        source_item_id: item.id,
+        source_created_at: createdDate ?? new Date().toISOString(),
+        source_updated_at: changedDate ?? createdDate ?? new Date().toISOString(),
+        context: {
+          workItemId: item.id,
         },
       }
-    )
-
-    const workItemRefs = wiqlResponse.workItems || []
-    if (workItemRefs.length === 0) {
-      return []
-    }
-
-    // Apply max items limit (WIQL returns most recently changed first)
-    const allIds = workItemRefs.map((ref: any) => ref.id)
-    const limitedIds = allIds.slice(0, maxItems)
-
-    if (allIds.length > maxItems) {
-      logger.info(`Limiting sync from ${allIds.length} to ${maxItems} work items`)
-    }
-
-    // Step 2: Fetch work item details in batches (ADO API limit is 200)
-    const batchSize = 200
-    const allWorkItems: AdoWorkItem[] = []
-
-    for (let i = 0; i < limitedIds.length; i += batchSize) {
-      const batchIds = limitedIds.slice(i, i + batchSize)
-      const idsParam = batchIds.join(',')
-
-      // MINIMAL SYNC: Only fetch metadata fields, not content
-      // Title, Description, AcceptanceCriteria will be fetched on-demand by web app
-      const fieldsParam = [
-        'System.Id',
-        'System.WorkItemType',
-        'System.State',
-        'System.AssignedTo',
-        'System.IterationPath',
-        'System.AreaPath',
-        'System.Tags',
-        'System.ChangedDate',  // For tracking changes
-        'System.CreatedDate',  // For tracking creation
-      ].join(',')
-
-      const detailsResponse = await http.get<{ value: AdoWorkItem[] }>(
-        `${baseUrl}/wit/workitems?ids=${idsParam}&fields=${fieldsParam}&api-version=7.0`,
-        {
-          headers: {
-            'Authorization': authHeader,
-          },
-        }
-      )
-
-      allWorkItems.push(...(detailsResponse.value || []))
-    }
-
-    return allWorkItems
-  }
-
-  /**
-   * Transform ADO work items to candidate format (metadata only)
-   * Content fields (title, description, acceptance_criteria) are NOT sent
-   * They will be fetched on-demand by the web app
-   */
-  private transformWorkItems(workItems: AdoWorkItem[]): Array<{
-    source_item_id: string
-    source_updated_at: string
-    source_created_at: string
-    context: Record<string, any>
-  }> {
-    return workItems.map(item => ({
-      source_item_id: item.id.toString(),
-      source_updated_at: item.fields['System.ChangedDate'],
-      source_created_at: item.fields['System.CreatedDate'],
-      context: {
-        workItemType: item.fields['System.WorkItemType'],
-        state: item.fields['System.State'],
-        assignedTo: item.fields['System.AssignedTo']?.displayName,
-        iterationPath: item.fields['System.IterationPath'],
-        areaPath: item.fields['System.AreaPath'],
-        tags: item.fields['System.Tags'],
-      },
-    }))
+    })
   }
 
   /**
    * Send candidates to backend for persistence
    * Sends in batches to avoid timeout on large payloads
+   * Backend upserts by unique slug - no duplicates possible
    */
   private async sendCandidatesToBackend(
     context: TaskContext,
-    candidates: any[],
+    candidates: CandidatePayload[],
     syncRunId?: string
   ): Promise<{ imported: number; updated: number; skipped: number }> {
     const client = createAuthenticatedClient(context)

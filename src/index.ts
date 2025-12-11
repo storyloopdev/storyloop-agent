@@ -6,7 +6,7 @@ import dotenv from 'dotenv'
 // Load .env file with override: true to prioritize .env values over system env vars
 dotenv.config({ override: true })
 
-import { AgentRuntime } from './runtime/AgentRuntime'
+import { AgentRuntime } from './runtime/agent-runtime'
 import { loadConfig, validateConfig } from './config'
 import { logger, flushLogs } from './utils/logger'
 
