@@ -6,11 +6,12 @@ import { createAuthenticatedClient } from '../utils/authenticated-http'
 import { createHash } from 'crypto'
 import { validateOpenAiConfig } from '../../../src/shared/validations/config'
 
-// Suggestion rule type - pulled from server
+// Quality standard type - pulled from server (workspace_standards table)
 interface SuggestionRule {
   id: string
   title: string
   description: string
+  severity?: 'strong' | 'suggestion' | 'info'
 }
 
 // Candidate with dynamic field support
@@ -258,16 +259,16 @@ Your role is to:
   }
 
   /**
-   * Fetch suggestion rules from server
-   * Server provides the rule definitions - agent does not duplicate them
+   * Fetch quality standards from server
+   * Server provides the standard definitions - agent does not duplicate them
    */
   private async fetchSuggestionRules(context: TaskContext): Promise<SuggestionRule[]> {
     const client = createAuthenticatedClient(context)
     try {
-      const rules = await client.get<SuggestionRule[]>('/api/agent/suggestion/rules')
-      return rules
+      const standards = await client.get<SuggestionRule[]>('/api/agent/suggestion/standards')
+      return standards
     } catch (error) {
-      logger.warn('Failed to fetch suggestion rules from server, using fallback prompt', { error })
+      logger.warn('Failed to fetch standards from server, proceeding without rules', { error })
       return []
     }
   }
