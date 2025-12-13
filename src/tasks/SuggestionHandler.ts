@@ -20,10 +20,8 @@ interface Candidate {
   title: string
   description: string
   acceptance_criteria: string
-  // Legacy field type (for backward compatibility)
-  field: 'TITLE' | 'DESCRIPTION' | 'ACCEPTANCE_CRITERIA'
-  // New dynamic field properties
-  dynamic_field_id?: string   // e.g., "system_description", "custom_repro_steps"
+  // Dynamic field properties
+  dynamic_field_id: string    // e.g., "system_description", "custom_repro_steps"
   field_content?: string      // The actual content of the target field
   field_label?: string        // Display label for the field
   // Context fields for narrative understanding (not scored)
@@ -72,7 +70,7 @@ export class SuggestionHandler implements TaskHandler {
       logger.info('Fetched candidate', {
         candidateId,
         title: candidate.title,
-        fieldId: candidate.dynamic_field_id || candidate.field,
+        fieldId: candidate.dynamic_field_id,
       })
 
       // 2. Generate suggestion evaluation using Azure OpenAI
@@ -275,26 +273,13 @@ Your role is to:
 
   /**
    * Get target field info from candidate
-   * Uses new dynamic fields if available, falls back to legacy field type
    */
   private getTargetField(candidate: Candidate): { id: string; label: string; content: string } {
-    // Prefer new dynamic field properties
-    if (candidate.dynamic_field_id && candidate.field_content) {
-      return {
-        id: candidate.dynamic_field_id,
-        label: candidate.field_label || candidate.dynamic_field_id,
-        content: candidate.field_content,
-      }
+    return {
+      id: candidate.dynamic_field_id,
+      label: candidate.field_label || candidate.dynamic_field_id,
+      content: candidate.field_content || '',
     }
-
-    // Fallback to legacy field type for backward compatibility
-    const fieldMap: Record<string, { id: string; label: string; content: string }> = {
-      TITLE: { id: 'system_title', label: 'Title', content: candidate.title },
-      DESCRIPTION: { id: 'system_description', label: 'Description', content: candidate.description },
-      ACCEPTANCE_CRITERIA: { id: 'system_acceptance_criteria', label: 'Acceptance Criteria', content: candidate.acceptance_criteria },
-    }
-
-    return fieldMap[candidate.field] || fieldMap.DESCRIPTION
   }
 
   /**
