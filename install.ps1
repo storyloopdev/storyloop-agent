@@ -1,27 +1,27 @@
-# adno Agent Installer for Windows
-# Downloads and installs the latest adno agent as a Windows service
+# Storyloop Agent Installer for Windows
+# Downloads and installs the latest Storyloop agent as a Windows service
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File install.ps1 -ApiUrl "https://app.adno.dev"
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -ApiUrl "https://app.storyloop.dev"
 #
 # Parameters:
-#   -ApiKey       (Optional) Your adno agent API key (will prompt if not provided)
-#   -ApiUrl       (Optional) adno server URL (default: https://app.adno.dev)
+#   -ApiKey       (Optional) Your Storyloop agent API key (will prompt if not provided)
+#   -ApiUrl       (Optional) Storyloop server URL (default: https://app.storyloop.dev)
 #   -Version      (Optional) Specific version to install (default: latest)
-#   -InstallDir   (Optional) Installation directory (default: C:\Program Files\adno Agent)
+#   -InstallDir   (Optional) Installation directory (default: C:\Program Files\Storyloop Agent)
 
 param(
-    [Parameter(Mandatory=$false, HelpMessage="Your adno agent API key")]
+    [Parameter(Mandatory=$false, HelpMessage="Your Storyloop agent API key")]
     [string]$ApiKey,
 
     [Parameter(Mandatory=$false)]
-    [string]$ApiUrl = "https://app.adno.dev",
+    [string]$ApiUrl = "https://app.storyloop.dev",
 
     [Parameter(Mandatory=$false)]
     [string]$Version = "latest",
 
     [Parameter(Mandatory=$false)]
-    [string]$InstallDir = "$env:ProgramFiles\adno Agent"
+    [string]$InstallDir = "$env:ProgramFiles\Storyloop Agent"
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,7 +35,7 @@ function Write-Fail { param([string]$Message) Write-Host $Message -ForegroundCol
 # Helper function: Get installed version
 function Get-InstalledVersion {
     param([string]$InstallDir)
-    $versionFile = Join-Path $InstallDir "adno-agent.exe.version"
+    $versionFile = Join-Path $InstallDir "storyloop-agent.exe.version"
     if (Test-Path $versionFile) {
         return (Get-Content $versionFile -Raw).Trim()
     }
@@ -113,7 +113,7 @@ function Download-WithRetry {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
             $webClient = New-Object System.Net.WebClient
-            $webClient.Headers.Add("User-Agent", "Adno-Installer/1.0")
+            $webClient.Headers.Add("User-Agent", "Storyloop-Installer/1.0")
 
             Register-ObjectEvent -InputObject $webClient -EventName DownloadProgressChanged -SourceIdentifier WebClient.DownloadProgressChanged -Action {
                 $percent = $EventArgs.ProgressPercentage
@@ -153,7 +153,7 @@ if (-not $isAdmin) {
 # Welcome screen
 Clear-Host
 Write-Host ""
-Write-Host "Adno Agent Installer" -ForegroundColor Cyan
+Write-Host "Storyloop Agent Installer" -ForegroundColor Cyan
 Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "This will install the workspace agent as a Windows service." -ForegroundColor White
@@ -169,13 +169,13 @@ Read-Host
 Write-Host ""
 
 # Determine download URLs
-$binaryName = "adno-agent-windows-x64.exe"
+$binaryName = "storyloop-agent-windows-x64.exe"
 if ($Version -eq "latest") {
-    $downloadUrl = "https://github.com/r-wa/adno-agent/releases/latest/download/$binaryName"
-    $checksumUrl = "https://github.com/r-wa/adno-agent/releases/latest/download/$binaryName.sha256"
+    $downloadUrl = "https://github.com/storyloopdev/storyloop-agent/releases/latest/download/$binaryName"
+    $checksumUrl = "https://github.com/storyloopdev/storyloop-agent/releases/latest/download/$binaryName.sha256"
 } else {
-    $downloadUrl = "https://github.com/r-wa/adno-agent/releases/download/$Version/$binaryName"
-    $checksumUrl = "https://github.com/r-wa/adno-agent/releases/download/$Version/$binaryName.sha256"
+    $downloadUrl = "https://github.com/storyloopdev/storyloop-agent/releases/download/$Version/$binaryName"
+    $checksumUrl = "https://github.com/storyloopdev/storyloop-agent/releases/download/$Version/$binaryName.sha256"
 }
 
 # NSSM (Non-Sucking Service Manager) for Windows service wrapper
@@ -187,8 +187,8 @@ $targetVersion = $Version
 if ($Version -eq "latest") {
     Write-Info "Resolving latest version..."
     try {
-        $latestRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/r-wa/adno-agent/releases/latest" -UseBasicParsing
-        $targetVersion = $latestRelease.tag_name -replace '^agent-v', ''
+        $latestRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/storyloopdev/storyloop-agent/releases/latest" -UseBasicParsing
+        $targetVersion = $latestRelease.tag_name -replace '^v', ''
         Write-Host "  Latest version: $targetVersion" -ForegroundColor Gray
     } catch {
         Write-Warn "  [WARN] Could not resolve latest version: $_"
@@ -229,12 +229,12 @@ try {
 }
 
 # Download binary and version file (skip if already up to date)
-$binaryPath = Join-Path $InstallDir "adno-agent.exe"
-$versionFilePath = Join-Path $InstallDir "adno-agent.exe.version"
+$binaryPath = Join-Path $InstallDir "storyloop-agent.exe"
+$versionFilePath = Join-Path $InstallDir "storyloop-agent.exe.version"
 
 if (-not $skipDownload) {
     # Stop service before replacing binary (if it exists and is running)
-    $serviceName = "AdnoAgent"
+    $serviceName = "StoryloopAgent"
     $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($existingService -and $existingService.Status -eq "Running") {
         Write-Host "  Stopping existing service..." -ForegroundColor Gray
@@ -282,9 +282,9 @@ if (-not $skipDownload) {
     # Download version file for future version checks
     try {
         $versionUrl = if ($Version -eq "latest") {
-            "https://github.com/r-wa/adno-agent/releases/latest/download/$binaryName.version"
+            "https://github.com/storyloopdev/storyloop-agent/releases/latest/download/$binaryName.version"
         } else {
-            "https://github.com/r-wa/adno-agent/releases/download/$Version/$binaryName.version"
+            "https://github.com/storyloopdev/storyloop-agent/releases/download/$Version/$binaryName.version"
         }
         Invoke-WebRequest -Uri $versionUrl -OutFile $versionFilePath -UseBasicParsing
     } catch {
@@ -334,8 +334,8 @@ if (-not $ApiKey) {
 Write-Host ""
 Write-Info "Installing service..."
 try {
-    [Environment]::SetEnvironmentVariable("ADNO_API_KEY", $ApiKey, "Machine")
-    [Environment]::SetEnvironmentVariable("ADNO_API_URL", $ApiUrl, "Machine")
+    [Environment]::SetEnvironmentVariable("STORYLOOP_API_KEY", $ApiKey, "Machine")
+    [Environment]::SetEnvironmentVariable("STORYLOOP_API_URL", $ApiUrl, "Machine")
 } catch {
     Write-Fail "  [FAIL] Failed to set environment variables: $_"
     exit 1
@@ -344,9 +344,9 @@ try {
 # Create .env file for reference
 $envFile = Join-Path $InstallDir ".env"
 $envContent = @"
-# adno Agent Configuration
-ADNO_API_KEY=$ApiKey
-ADNO_API_URL=$ApiUrl
+# Storyloop Agent Configuration
+STORYLOOP_API_KEY=$ApiKey
+STORYLOOP_API_URL=$ApiUrl
 
 # Optional: Azure DevOps Configuration
 # ADO_ORGANIZATION=your-org
@@ -367,7 +367,7 @@ LOG_LEVEL=info
 $envContent | Out-File -FilePath $envFile -Encoding UTF8
 
 # Remove existing service if it exists
-$serviceName = "AdnoAgent"
+$serviceName = "StoryloopAgent"
 $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 if ($existingService) {
     try {
@@ -384,10 +384,10 @@ if ($existingService) {
 try {
     # Install the service
     & $nssmPath install $serviceName $binaryPath 2>&1 | Out-Null
-    & $nssmPath set $serviceName DisplayName "Adno Agent" 2>&1 | Out-Null
-    & $nssmPath set $serviceName Description "Background agent for Adno workspace tasks" 2>&1 | Out-Null
+    & $nssmPath set $serviceName DisplayName "Storyloop Agent" 2>&1 | Out-Null
+    & $nssmPath set $serviceName Description "Background agent for Storyloop workspace tasks" 2>&1 | Out-Null
     & $nssmPath set $serviceName Start SERVICE_AUTO_START 2>&1 | Out-Null
-    & $nssmPath set $serviceName AppEnvironmentExtra "ADNO_API_KEY=$ApiKey" "ADNO_API_URL=$ApiUrl" 2>&1 | Out-Null
+    & $nssmPath set $serviceName AppEnvironmentExtra "STORYLOOP_API_KEY=$ApiKey" "STORYLOOP_API_URL=$ApiUrl" 2>&1 | Out-Null
 
     # Set output logging
     $logDir = Join-Path $InstallDir "logs"

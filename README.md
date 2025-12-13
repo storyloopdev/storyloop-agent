@@ -1,10 +1,10 @@
-# adno Agent
+# Storyloop Agent
 
-Background processing agent for [adno](https://github.com/r-wa/adno) workspace automation.
+Background processing agent for [Storyloop](https://github.com/storyloopdev/storyloop) workspace automation.
 
 ## Overview
 
-The adno agent is a Windows service that runs in the background to process tasks for your adno workspace. It handles:
+The Storyloop agent is a Windows service that runs in the background to process tasks for your Storyloop workspace. It handles:
 
 - **FETCHER**: Synchronizes work item metadata from Azure DevOps
 - **SUGGESTION**: Generates AI-powered improvement suggestions for unclear work items
@@ -18,7 +18,7 @@ The adno agent is a Windows service that runs in the background to process tasks
 
 - Windows 10/11 or Windows Server 2016+
 - Administrator privileges
-- Active adno workspace account
+- Active Storyloop workspace account
 
 ### Quick Install (Recommended)
 
@@ -26,16 +26,16 @@ Download and run the installation script:
 
 ```powershell
 # Download installer
-Invoke-WebRequest -Uri "https://raw.githubusercontent.com/r-wa/adno-agent/main/install.ps1" -OutFile "install.ps1"
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/storyloopdev/storyloop-agent/main/install.ps1" -OutFile "install.ps1"
 
 # Run with your API key (will prompt for admin privileges)
 .\install.ps1 -ApiKey "agnt_your-key-here"
 ```
 
 **Optional parameters:**
-- `-ApiUrl` - adno server URL (required if not set in .env file)
+- `-ApiUrl` - Storyloop server URL (required if not set in .env file)
 - `-Version` - Specific version to install (default: `latest`)
-- `-InstallDir` - Custom installation directory (default: `C:\Program Files\adno Agent`)
+- `-InstallDir` - Custom installation directory (default: `C:\Program Files\Storyloop Agent`)
 
 The installer will:
 - Download the agent binary with checksum verification
@@ -45,7 +45,7 @@ The installer will:
 
 ### Web UI Install
 
-1. **Get your API key** from the adno web app at `/settings/agents`
+1. **Get your API key** from the Storyloop web app at `/settings/agents`
 2. **Copy the installation command** provided in the UI
 3. **Paste and run** in PowerShell (will prompt for admin privileges automatically)
 
@@ -53,13 +53,13 @@ The installer will:
 
 1. **Download the binary**:
    ```powershell
-   Invoke-WebRequest -Uri "https://github.com/r-wa/adno-agent/releases/latest/download/adno-agent-windows-x64.exe" -OutFile "adno-agent.exe"
+   Invoke-WebRequest -Uri "https://github.com/storyloopdev/storyloop-agent/releases/latest/download/storyloop-agent-windows-x64.exe" -OutFile "storyloop-agent.exe"
    ```
 
 2. **Verify checksum** (optional but recommended):
    ```powershell
-   $hash = Get-FileHash -Path adno-agent.exe -Algorithm SHA256
-   $expectedHash = (Invoke-WebRequest -Uri "https://github.com/r-wa/adno-agent/releases/latest/download/adno-agent-windows-x64.exe.sha256").Content
+   $hash = Get-FileHash -Path storyloop-agent.exe -Algorithm SHA256
+   $expectedHash = (Invoke-WebRequest -Uri "https://github.com/storyloopdev/storyloop-agent/releases/latest/download/storyloop-agent-windows-x64.exe.sha256").Content
    if ($hash.Hash -eq $expectedHash) {
        Write-Host "Checksum verified!" -ForegroundColor Green
    } else {
@@ -69,14 +69,14 @@ The installer will:
 
 3. **Configure environment variables**:
    ```powershell
-   [Environment]::SetEnvironmentVariable('ADNO_API_KEY', 'your-api-key-here', 'Machine')
-   [Environment]::SetEnvironmentVariable('ADNO_API_URL', 'https://your-adno-instance.com', 'Machine')
+   [Environment]::SetEnvironmentVariable('STORYLOOP_API_KEY', 'your-api-key-here', 'Machine')
+   [Environment]::SetEnvironmentVariable('STORYLOOP_API_URL', 'https://app.storyloop.dev', 'Machine')
    ```
 
 4. **Install as Windows service**:
    ```powershell
-   sc.exe create AdnoAgent binPath="`"$PWD\adno-agent.exe`"" DisplayName="adno Agent" start=auto
-   Start-Service AdnoAgent
+   sc.exe create StoryloopAgent binPath="`"$PWD\storyloop-agent.exe`"" DisplayName="Storyloop Agent" start=auto
+   Start-Service StoryloopAgent
    ```
 
 ## Configuration
@@ -85,8 +85,8 @@ The agent is configured via environment variables:
 
 ### Required
 
-- `ADNO_API_KEY`: Your agent API key from the adno web app
-- `ADNO_API_URL`: URL of your adno instance (e.g., `http://localhost:3000` or `https://your-adno-instance.com`)
+- `STORYLOOP_API_KEY`: Your agent API key from the Storyloop web app
+- `STORYLOOP_API_URL`: URL of your Storyloop instance (e.g., `https://app.storyloop.dev`)
 
 ### Optional
 
@@ -99,35 +99,35 @@ The agent is configured via environment variables:
 
 ### View status
 ```powershell
-Get-Service -Name AdnoAgent
+Get-Service -Name StoryloopAgent
 ```
 
 ### Start service
 ```powershell
-Start-Service -Name AdnoAgent
+Start-Service -Name StoryloopAgent
 ```
 
 ### Stop service
 ```powershell
-Stop-Service -Name AdnoAgent
+Stop-Service -Name StoryloopAgent
 ```
 
 ### Restart service
 ```powershell
-Restart-Service -Name AdnoAgent
+Restart-Service -Name StoryloopAgent
 ```
 
 ### View logs
 ```powershell
-Get-EventLog -LogName Application -Source AdnoAgent -Newest 50
+Get-EventLog -LogName Application -Source StoryloopAgent -Newest 50
 ```
 
 ### Uninstall
 ```powershell
-Stop-Service -Name AdnoAgent
-sc.exe delete AdnoAgent
-[Environment]::SetEnvironmentVariable('ADNO_API_KEY', $null, 'Machine')
-[Environment]::SetEnvironmentVariable('ADNO_API_URL', $null, 'Machine')
+Stop-Service -Name StoryloopAgent
+sc.exe delete StoryloopAgent
+[Environment]::SetEnvironmentVariable('STORYLOOP_API_KEY', $null, 'Machine')
+[Environment]::SetEnvironmentVariable('STORYLOOP_API_URL', $null, 'Machine')
 ```
 
 ## Development
@@ -165,18 +165,18 @@ npm run build
 # Package as Windows executable
 npm run package
 
-# Output: adno-agent-windows-x64.exe
+# Output: storyloop-agent-windows-x64.exe
 ```
 
 ### Project Structure
 
 ```
-adno-agent/
+storyloop-agent/
 ├── src/
 │   ├── index.ts                 # Entry point
 │   ├── config.ts                # Configuration loader
 │   ├── api/
-│   │   └── BackendApiClient.ts  # API client for adno backend
+│   │   └── BackendApiClient.ts  # API client for Storyloop backend
 │   ├── runtime/
 │   │   ├── AgentRuntime.ts      # Main agent runtime
 │   │   └── TaskExecutor.ts      # Task execution engine
@@ -207,20 +207,20 @@ adno-agent/
 
 ### Agent won't start
 
-1. **Check service status**: `Get-Service -Name AdnoAgent`
-2. **View error logs**: `Get-EventLog -LogName Application -Source AdnoAgent -Newest 10`
+1. **Check service status**: `Get-Service -Name StoryloopAgent`
+2. **View error logs**: `Get-EventLog -LogName Application -Source StoryloopAgent -Newest 10`
 3. **Verify environment variables**:
    ```powershell
-   [Environment]::GetEnvironmentVariable('ADNO_API_KEY', 'Machine')
-   [Environment]::GetEnvironmentVariable('ADNO_API_URL', 'Machine')
+   [Environment]::GetEnvironmentVariable('STORYLOOP_API_KEY', 'Machine')
+   [Environment]::GetEnvironmentVariable('STORYLOOP_API_URL', 'Machine')
    ```
 
 ### Agent not processing tasks
 
-1. **Check dashboard**: Visit `/settings/agents` in the adno web app
+1. **Check dashboard**: Visit `/settings/agents` in the Storyloop web app
 2. **Verify API key**: Ensure it hasn't been rotated
-3. **Check network**: Ensure agent can reach `ADNO_API_URL`
-4. **Restart service**: `Restart-Service -Name AdnoAgent`
+3. **Check network**: Ensure agent can reach `STORYLOOP_API_URL`
+4. **Restart service**: `Restart-Service -Name StoryloopAgent`
 
 ### High CPU/memory usage
 
@@ -231,7 +231,7 @@ adno-agent/
 ## Security
 
 - **API Key**: Never commit API keys to version control. They are stored in machine-level environment variables
-- **HTTPS**: Always use HTTPS for `ADNO_API_URL` in production
+- **HTTPS**: Always use HTTPS for `STORYLOOP_API_URL` in production
 - **Permissions**: The service runs with the permissions of the installing user
 - **Updates**: Keep the agent updated to receive security patches
 
@@ -241,6 +241,6 @@ MIT
 
 ## Support
 
-- **Issues**: https://github.com/r-wa/adno-agent/issues
-- **Documentation**: https://github.com/r-wa/adno
-- **Main Project**: https://github.com/r-wa/adno
+- **Issues**: https://github.com/storyloopdev/storyloop-agent/issues
+- **Documentation**: https://github.com/storyloopdev/storyloop
+- **Main Project**: https://github.com/storyloopdev/storyloop
