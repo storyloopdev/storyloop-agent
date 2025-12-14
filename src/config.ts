@@ -34,14 +34,14 @@ export interface AgentConfig {
  * Load agent configuration from environment variables
  */
 export function loadConfig(): AgentConfig {
-  if (!process.env.ADNO_API_URL) {
-    throw new Error('ADNO_API_URL environment variable is required. Please set it in your .env file.')
+  if (!process.env.STORYLOOP_API_URL) {
+    throw new Error('STORYLOOP_API_URL environment variable is required. Please set it in your .env file.')
   }
 
   return {
     // Required
-    apiKey: process.env.ADNO_API_KEY || '',
-    apiUrl: process.env.ADNO_API_URL,
+    apiKey: process.env.STORYLOOP_API_KEY || '',
+    apiUrl: process.env.STORYLOOP_API_URL,
 
     // Agent settings (with defaults)
     pollIntervalMs: parseInt(process.env.POLL_INTERVAL_MS || '30000', 10),
@@ -72,11 +72,11 @@ export function validateConfig(config: AgentConfig): { valid: boolean; errors: s
   const errors: string[] = []
 
   if (!config.apiKey || !config.apiKey.startsWith('agnt_')) {
-    errors.push('Invalid ADNO_API_KEY (must start with "agnt_")')
+    errors.push('Invalid STORYLOOP_API_KEY (must start with "agnt_")')
   }
 
   if (!config.apiUrl || !config.apiUrl.startsWith('http')) {
-    errors.push('Invalid ADNO_API_URL (must be a valid URL)')
+    errors.push('Invalid STORYLOOP_API_URL (must be a valid URL)')
   }
 
   if (config.pollIntervalMs < 5000 || config.pollIntervalMs > 300000) {
